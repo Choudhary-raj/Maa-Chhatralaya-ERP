@@ -1,0 +1,1472 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maa Chhatralaya — Access Control & Mode Sandbox (Preview)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #4f46e5;
+      --primary-soft: #eef2ff;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --danger: #be123c;
+      --danger-soft: #fff1f2;
+      --sky: #0369a1;
+      --sky-soft: #e0f2fe;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    button, select, input { font: inherit; }
+    .topbar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 9px;
+      background: var(--primary); color: #fff;
+      display: grid; place-items: center; font-weight: 700; font-size: 13px;
+    }
+    .brand-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; background: var(--primary-soft); color: var(--primary);
+    }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .seg {
+      display: inline-flex; gap: 4px; padding: 3px;
+      background: #f1f5f9; border: 1px solid var(--border); border-radius: 8px;
+    }
+    .seg button {
+      border: 0; background: transparent; padding: 5px 10px; border-radius: 6px;
+      font-size: 12px; font-weight: 600; color: #475569; cursor: pointer;
+    }
+    .seg button.active { background: var(--primary); color: #fff; }
+    .ctrl-box {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px;
+      background: #fff; font-size: 12px;
+    }
+    .ctrl-box.sim { background: var(--warn-soft); border-color: #fde68a; }
+    .ctrl-box.priv { background: var(--danger-soft); border-color: #fecdd3; }
+    select { border: 0; background: transparent; font-weight: 600; outline: none; cursor: pointer; }
+    .shell { display: flex; min-height: calc(100vh - 63px); }
+    .sidebar {
+      width: 265px; flex-shrink: 0; background: var(--card);
+      border-right: 1px solid var(--border); padding: 14px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+    }
+    .side-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .06em; color: #94a3b8; margin: 0 0 8px 6px;
+    }
+    .nav-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      border: 0; background: transparent; padding: 8px 10px; border-radius: 8px;
+      font-size: 12px; font-weight: 600; color: #334155; cursor: pointer; text-align: left;
+      margin-bottom: 3px;
+    }
+    .nav-btn:hover { background: #f1f5f9; }
+    .nav-btn.active { background: var(--primary); color: #fff; }
+    .nav-badge {
+      font-size: 10px; padding: 2px 6px; border-radius: 4px;
+      background: #f1f5f9; color: #64748b;
+    }
+    .nav-btn.active .nav-badge { background: rgba(255,255,255,.2); color: #fff; }
+    .locked-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 10px; border-radius: 7px; background: #f8fafc;
+      font-size: 11px; color: #94a3b8; margin-bottom: 3px;
+    }
+    .user-foot {
+      border: 1px solid var(--border); background: #f8fafc; border-radius: 9px;
+      padding: 10px; font-size: 11px; color: #475569;
+    }
+    .main { flex: 1; padding: 20px; overflow-y: auto; }
+    .page-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 16px;
+    }
+    .page-head h2 { margin: 0; font-size: 18px; }
+    .page-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .btn {
+      border: 0; border-radius: 8px; padding: 8px 13px; font-size: 12px;
+      font-weight: 600; cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-warn { background: #d97706; color: #fff; }
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-soft { background: #f1f5f9; color: #334155; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .grid { display: grid; gap: 14px; }
+    .cols-2 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .cols-3 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .cols-4 { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
+    .split-layout { display: grid; gap: 16px; grid-template-columns: 310px 1fr; }
+    @media (max-width: 960px) { .split-layout { grid-template-columns: 1fr; } .shell { flex-direction: column; } .sidebar { width: 100%; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 13px; }
+    .staff-item {
+      width: 100%; text-align: left; border: 1px solid var(--border);
+      background: #fff; border-radius: 9px; padding: 9px 10px;
+      cursor: pointer; margin-bottom: 6px;
+    }
+    .staff-item.selected { border-color: var(--primary); background: var(--primary-soft); }
+    .input {
+      width: 100%; border: 1px solid var(--border); border-radius: 7px;
+      padding: 7px 9px; font-size: 12px; margin-bottom: 7px; background: #fff;
+    }
+    .input-sm {
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 4px 7px; font-size: 11px; background: #fff;
+    }
+    .perm-row {
+      display: flex; align-items: flex-start; gap: 9px;
+      border: 1px solid #f1f5f9; border-radius: 8px; padding: 8px;
+      margin-bottom: 6px; cursor: pointer; font-size: 12px;
+    }
+    .perm-row.on { border-color: #c7d2fe; background: #eef2ff70; }
+    .perm-row.disabled { opacity: .48; cursor: not-allowed; background: #f8fafc; }
+    .tag {
+      display: inline-block; font-size: 10px; font-weight: 700;
+      padding: 1px 6px; border-radius: 4px; margin-left: 4px;
+    }
+    .tag-warn { background: #fef3c7; color: #92400e; }
+    .tag-ok { background: var(--success-soft); color: var(--success); }
+    .tag-no { background: var(--danger-soft); color: var(--danger); text-decoration: line-through; }
+    .tag-info { background: var(--primary-soft); color: var(--primary); }
+    .tag-sky { background: var(--sky-soft); color: var(--sky); }
+    .floor-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid var(--border); border-radius: 7px;
+      padding: 6px 10px; font-size: 12px; background: #fff; cursor: pointer;
+    }
+    .floor-chip.on { border-color: #a5b4fc; background: var(--primary-soft); font-weight: 600; }
+    .dark-bar {
+      background: #0f172a; color: #f1f5f9; border-radius: 12px; padding: 14px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 9px 11px; border-bottom: 1px solid #f1f5f9; text-align: left; vertical-align: top; }
+    th { background: #f8fafc; color: #475569; font-weight: 600; }
+    .notice {
+      border-radius: 10px; padding: 12px 14px; font-size: 12px;
+      border: 1px solid #fde68a; background: var(--warn-soft); color: #78350f;
+    }
+    .notice.danger { border-color: #fecdd3; background: var(--danger-soft); color: var(--danger); }
+    .notice.info { border-color: #c7d2fe; background: var(--primary-soft); color: #312e81; }
+    .audit-list { max-height: 240px; overflow-y: auto; display: grid; gap: 7px; margin-top: 10px; }
+    .audit-row {
+      border: 1px solid var(--border); background: #f8fafc; border-radius: 8px;
+      padding: 8px 10px; font-size: 12px;
+    }
+    .toggle-tile {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      border: 1px solid var(--border); background: #f8fafc; border-radius: 8px;
+      padding: 8px 11px; font-size: 12px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    const BUSINESS_MODES = [
+      { id: 'ONLY_HOSTEL', label: 'Only Hostel', desc: 'Sirf hostel residents ke rooms/beds, attendance, gate-pass aur dining; external tiffin hidden.' },
+      { id: 'ONLY_MESS', label: 'Only Mess / Tiffin', desc: 'Sirf mess plans, lunch locations, delivery routes aur ration; room/bed aur gate-pass hidden.' },
+      { id: 'COMBINED', label: 'Combined (Hostel + Mess)', desc: 'Hostel + External Mess unified dashboard, P&L aur Mess-Only ↔ Resident upgrade support.' },
+    ];
+
+    const MODE_MODULES = {
+      ONLY_HOSTEL: ['sandbox_overview','super_admin_tenants','staff_roles','owner_pnl','rooms_beds','admissions_fees','attendance_gatepass','mess_kitchen','parent_portal'],
+      ONLY_MESS: ['sandbox_overview','super_admin_tenants','staff_roles','owner_pnl','admissions_fees','mess_kitchen','delivery_routes','parent_portal'],
+      COMBINED: ['sandbox_overview','super_admin_tenants','staff_roles','owner_pnl','rooms_beds','admissions_fees','attendance_gatepass','mess_kitchen','delivery_routes','parent_portal'],
+    };
+
+    const NAV_ITEMS = [
+      { id: 'sandbox_overview', label: 'Access & Mode Overview', badge: '' },
+      { id: 'super_admin_tenants', label: 'SaaS Tenants & Privacy', badge: 'SaaS' },
+      { id: 'staff_roles', label: 'Staff & Custom Roles', badge: 'Point 01' },
+      { id: 'owner_pnl', label: 'Owner P&L & Approvals', badge: 'Finance' },
+      { id: 'rooms_beds', label: 'Rooms & Floor Map', badge: 'Hostel' },
+      { id: 'admissions_fees', label: 'Admissions & Fee/PDC', badge: '' },
+      { id: 'attendance_gatepass', label: 'Attendance & Gate Pass', badge: 'Hostel' },
+      { id: 'mess_kitchen', label: 'Mess, Meal & Ration', badge: 'Point 04' },
+      { id: 'delivery_routes', label: 'Tiffin Delivery Routes', badge: 'Runner' },
+      { id: 'parent_portal', label: 'Parent / Student Portal', badge: 'Portal' },
+    ];
+
+    const MODULE_PERMS = {
+      sandbox_overview: 'ANY',
+      super_admin_tenants: ['saas.manage_tenants'],
+      staff_roles: ['staff.manage_roles'],
+      owner_pnl: ['pnl.view', 'fees.view_bank', 'fees.approve_discount'],
+      rooms_beds: ['rooms.allocate'],
+      admissions_fees: ['admissions.manage', 'fees.collect_cash', 'fees.approve_discount'],
+      attendance_gatepass: ['attendance.mark', 'gatepass.approve'],
+      mess_kitchen: ['mess.meal_counts', 'mess.ration_stock'],
+      delivery_routes: ['delivery.route_update'],
+      parent_portal: ['portal.view_self'],
+    };
+
+    const PERM_CATALOG = [
+      { key: 'admissions.manage', group: 'Operations', label: 'Admission Entry & Student Edit', desc: 'Naye student/member ki entry aur profile update.' },
+      { key: 'rooms.allocate', group: 'Operations', label: 'Room / Bed Allocation', desc: 'Hostel room aur bed assign/shift karna.', modes: ['ONLY_HOSTEL','COMBINED'] },
+      { key: 'attendance.mark', group: 'Operations', label: 'Daily Attendance & Roll-Call', desc: 'Morning, evening aur night bed-check attendance.', modes: ['ONLY_HOSTEL','COMBINED'] },
+      { key: 'gatepass.approve', group: 'Operations', label: 'Gate Pass & Outing Approval', desc: 'Local outing aur leave gate-pass issue karna.', modes: ['ONLY_HOSTEL','COMBINED'] },
+      { key: 'portal.view_self', group: 'Operations', label: 'Parent / Student Self Portal', desc: 'Ward ki attendance, lunch update aur leave request.' },
+      { key: 'fees.collect_cash', group: 'Fees & Finance', label: 'Fee / Cash Collection', desc: 'Cash/UPI/PDC receipt entry banana.', sensitive: true },
+      { key: 'fees.approve_discount', group: 'Fees & Finance', label: 'Discount & PDC Waiver Approval', desc: 'Discount ya PDC bounce penalty waive (Owner-level).', sensitive: true },
+      { key: 'fees.view_bank', group: 'Fees & Finance', label: 'Bank Balance & Settlement Access', desc: 'Bank accounts aur direct ledger dekhna.', sensitive: true },
+      { key: 'pnl.view', group: 'Fees & Finance', label: 'Profit & Loss (P&L) Reports', desc: 'Branch-wise aur combined P&L dekhna.', sensitive: true },
+      { key: 'records.delete', group: 'Fees & Finance', label: 'Hard Delete Records', desc: 'Records delete karne ka right (restricted).', sensitive: true },
+      { key: 'mess.meal_counts', group: 'Mess & Delivery', label: 'Meal Plan & Lunch Location Count', desc: 'Stay/4-meal & Dining/School Bulk/Tiffin split.' },
+      { key: 'mess.ration_stock', group: 'Mess & Delivery', label: 'Ration & Grocery Stock Entry', desc: 'Daily stock-in, consumption aur wastage entry.' },
+      { key: 'delivery.route_update', group: 'Mess & Delivery', label: 'Route Tiffin & Container Return', desc: 'Delivery aur empty container return mark karna.', modes: ['ONLY_MESS','COMBINED'] },
+      { key: 'staff.manage_roles', group: 'Admin & SaaS', label: 'Staff & Custom Role Manager', desc: 'Staff create karna, permissions aur floor scope set karna.', sensitive: true },
+      { key: 'saas.manage_tenants', group: 'Admin & SaaS', label: 'SaaS Tenant Plans & Privacy', desc: 'Multi-tenant plans/validity aur Full/Masked/Approval.', sensitive: true },
+    ];
+
+    function permsFrom(keys) {
+      const obj = {};
+      PERM_CATALOG.forEach(p => { obj[p.key] = keys.includes(p.key); });
+      return obj;
+    }
+
+    const state = {
+      tenants: [
+        {
+          id: 'tenant-maa',
+          name: 'Maa Chhatralaya (Primary Reference)',
+          plan: 'Enterprise',
+          validityEnd: '2027-03-31',
+          businessMode: 'COMBINED',
+          privacyMode: 'MASKED',
+          ownerApprovalGranted: false,
+          saasFeatures: {
+            setupPreset: 'HOSTEL',
+            strictGatePass: true,
+            immediateLeaveAlert: true,
+            lunchContainerDelivery: true,
+          },
+          branches: [
+            {
+              id: 'branch-main',
+              name: 'Maa Chhatralaya — Main Campus',
+              buildings: [{
+                id: 'bldg-a',
+                name: 'Main Wing A',
+                floors: [
+                  { id: 'fl-1', name: 'Floor 1 (Junior Batch)', rooms: 8, cap: 36 },
+                  { id: 'fl-2', name: 'Floor 2 (Senior Batch)', rooms: 8, cap: 36 },
+                  { id: 'fl-3', name: 'Floor 3 (AC / Special)', rooms: 6, cap: 36 },
+                ]
+              }],
+              routes: [
+                { id: 'route-school', name: 'Route A — Morning School Bulk Containers' },
+                { id: 'route-east', name: 'Route B — Individual Tiffin East Zone' },
+              ]
+            },
+            {
+              id: 'branch-ext',
+              name: 'Maa Chhatralaya — Annexe Branch',
+              buildings: [{
+                id: 'bldg-b',
+                name: 'Annexe Block B',
+                floors: [
+                  { id: 'fl-b1', name: 'Annexe Floor 1', rooms: 5, cap: 24 },
+                  { id: 'fl-b2', name: 'Annexe Floor 2', rooms: 5, cap: 24 },
+                ]
+              }],
+              routes: [{ id: 'route-west', name: 'Route C — Annexe Individual Tiffins' }]
+            }
+          ]
+        },
+        {
+          id: 'tenant-vidya',
+          name: 'Vidya Boys Hostel',
+          plan: 'Pro',
+          validityEnd: '2027-01-15',
+          businessMode: 'ONLY_HOSTEL',
+          privacyMode: 'APPROVAL',
+          ownerApprovalGranted: false,
+          saasFeatures: {
+            setupPreset: 'COLLEGE',
+            strictGatePass: false,
+            immediateLeaveAlert: true,
+            lunchContainerDelivery: false,
+          },
+          branches: [{ id: 'v1', name: 'Vidya Main Hostel', buildings: [{ id: 'vb1', name: 'Block 1', floors: [{ id: 'vf1', name: 'Floor 1', rooms: 10, cap: 40 }] }], routes: [] }]
+        },
+        {
+          id: 'tenant-annapurna',
+          name: 'Annapurna Tiffin & Mess Center',
+          plan: 'Basic',
+          validityEnd: '2026-12-20',
+          businessMode: 'ONLY_MESS',
+          privacyMode: 'FULL',
+          ownerApprovalGranted: true,
+          saasFeatures: {
+            setupPreset: 'PG',
+            strictGatePass: false,
+            immediateLeaveAlert: false,
+            lunchContainerDelivery: true,
+          },
+          branches: [{ id: 'a1', name: 'Central Kitchen Hub', buildings: [], routes: [{ id: 'ar1', name: 'College Gate Route' }] }]
+        }
+      ],
+      activeTenantId: 'tenant-maa',
+      activeBranchId: 'ALL',
+      activeUserId: 'usr-owner',
+      selectedStaffId: 'usr-asst-warden',
+      activeModule: 'staff_roles',
+      newStaffName: '',
+      newStaffTitle: '',
+      newStaffBase: 'WARDEN_MANAGER',
+      overrideReason: '',
+      supportAccessReason: '',
+      supportUnlockedTenantId: null,
+      showAllAudit: false,
+      ownerApprovals: [
+        { id: 'apr-1', tenantId: 'tenant-maa', title: 'Sibling Discount Request — Floor 1 Admission', amount: 5000, kind: 'DISCOUNT', status: 'PENDING' },
+        { id: 'apr-2', tenantId: 'tenant-maa', title: 'PDC Bounce Penalty Waiver — Student #104 (Sneha Joshi)', amount: 500, kind: 'PDC_PENALTY_WAIVER', status: 'PENDING' }
+      ],
+      staffList: [
+        { id: 'usr-super', name: 'Aarav Mehta', title: 'Platform Super Admin', baseRole: 'SUPER_ADMIN', permissions: permsFrom(['saas.manage_tenants']), branchIds: 'ALL', floorAssignments: [], routeIds: [] },
+        { id: 'usr-owner', name: 'Rajesh Choudhary', title: 'Hostel Owner / Managing Admin', baseRole: 'OWNER_ADMIN', permissions: permsFrom(['admissions.manage','rooms.allocate','attendance.mark','gatepass.approve','fees.collect_cash','fees.view_bank','fees.approve_discount','records.delete','pnl.view','mess.meal_counts','mess.ration_stock','delivery.route_update','staff.manage_roles']), branchIds: 'ALL', floorAssignments: [], routeIds: [] },
+        { id: 'usr-warden', name: 'Suresh Sharma', title: 'Chief Hostel Warden', baseRole: 'WARDEN_MANAGER', permissions: permsFrom(['admissions.manage','rooms.allocate','attendance.mark','gatepass.approve','fees.collect_cash']), branchIds: ['branch-main'], floorAssignments: [], routeIds: [] },
+        { id: 'usr-asst-warden', name: 'Vikram Patel', title: 'Assistant Warden (Floor 1 & 2)', baseRole: 'WARDEN_MANAGER', permissions: permsFrom(['admissions.manage','rooms.allocate','attendance.mark','gatepass.approve']), branchIds: ['branch-main'], floorAssignments: [{ branchId: 'branch-main', buildingId: 'bldg-a', floorIds: ['fl-1','fl-2'] }], routeIds: [] },
+        { id: 'usr-mess', name: 'Kailash Joshi', title: 'Mess & Kitchen Incharge', baseRole: 'MESS_INCHARGE', permissions: permsFrom(['mess.meal_counts','mess.ration_stock']), branchIds: ['branch-main'], floorAssignments: [], routeIds: [] },
+        { id: 'usr-runner', name: 'Ramesh Yadav', title: 'Delivery Runner (Route A)', baseRole: 'DELIVERY_STAFF', permissions: permsFrom(['delivery.route_update']), branchIds: ['branch-main'], floorAssignments: [], routeIds: ['route-school'] },
+        { id: 'usr-parent', name: 'Sunita Verma (Parent)', title: 'Parent / Student Portal', baseRole: 'PARENT_STUDENT', permissions: permsFrom(['portal.view_self']), branchIds: ['branch-main'], floorAssignments: [], routeIds: [] },
+      ],
+      students: [
+        {
+          id: 'stu-101', name: 'Rohan Deshmukh', memberType: 'HOSTEL_RESIDENT', floorLabel: 'Floor 1', routeId: 'route-school',
+          meals: { onlyStay: false, breakfast: true, lunch: true, snacks: true, dinner: true },
+          lunchLocation: 'SCHOOL_BULK',
+          leave: { onLeave: false, outTime: '08:25 AM', leaveDate: '2026-12-02', expectedReturnDate: '2026-12-04', notes: 'Family function (parent verified)' }
+        },
+        {
+          id: 'stu-102', name: 'Ananya Kulkarni', memberType: 'HOSTEL_RESIDENT', floorLabel: 'Floor 2', routeId: '',
+          meals: { onlyStay: true, breakfast: false, lunch: false, snacks: false, dinner: false },
+          lunchLocation: 'HOSTEL_DINING',
+          leave: { onLeave: false, outTime: '10:00 AM', leaveDate: '2026-12-02', expectedReturnDate: '2026-12-03', notes: 'Local guardian visit' }
+        },
+        {
+          id: 'stu-103', name: 'Kabir Sharma', memberType: 'HOSTEL_RESIDENT', floorLabel: 'Floor 1', routeId: '',
+          meals: { onlyStay: false, breakfast: true, lunch: true, snacks: false, dinner: true },
+          lunchLocation: 'HOSTEL_DINING',
+          leave: { onLeave: false, outTime: '09:15 AM', leaveDate: '2026-12-02', expectedReturnDate: '2026-12-05', notes: 'Home weekend leave' }
+        },
+        {
+          id: 'stu-104', name: 'Sneha Joshi', memberType: 'HOSTEL_RESIDENT', floorLabel: 'Floor 2', routeId: 'route-school',
+          meals: { onlyStay: false, breakfast: true, lunch: true, snacks: true, dinner: true },
+          lunchLocation: 'SCHOOL_BULK',
+          leave: { onLeave: true, outTime: '07:45 AM', leaveDate: '2026-12-02', expectedReturnDate: '2026-12-04', notes: 'Approved home leave — father picked up' }
+        },
+        {
+          id: 'stu-105', name: 'Pratik Verma', memberType: 'EXTERNAL_MESS', floorLabel: 'External Tiffin', routeId: 'route-east',
+          meals: { onlyStay: false, breakfast: false, lunch: true, snacks: false, dinner: true },
+          lunchLocation: 'INDIVIDUAL_TIFFIN',
+          leave: { onLeave: false, outTime: '01:00 PM', leaveDate: '2026-12-02', expectedReturnDate: '2026-12-03', notes: 'Out of station' }
+        },
+        {
+          id: 'stu-106', name: 'Meera Patil', memberType: 'EXTERNAL_MESS', floorLabel: 'External Tiffin', routeId: 'route-west',
+          meals: { onlyStay: false, breakfast: false, lunch: true, snacks: false, dinner: false },
+          lunchLocation: 'INDIVIDUAL_TIFFIN',
+          leave: { onLeave: false, outTime: '12:30 PM', leaveDate: '2026-12-02', expectedReturnDate: '2026-12-03', notes: 'Skipped tiffin for today' }
+        }
+      ],
+      leaveAlerts: [
+        {
+          id: 'alert-1',
+          studentId: 'stu-104',
+          studentName: 'Sneha Joshi',
+          outTime: '07:45 AM',
+          leaveDate: '2026-12-02',
+          expectedReturnDate: '2026-12-04',
+          notes: 'Approved home leave — father picked up',
+          dispatchedAt: '07:46 AM',
+          alertStatus: 'SENT_REALTIME'
+        }
+      ],
+      routeDeliveries: [
+        { routeId: 'route-school', routeName: 'Route A — Morning School Bulk Containers', delivered: false, deliveredAt: '', dispatchedCount: 1, emptyReturnedCount: 0 },
+        { routeId: 'route-east', routeName: 'Route B — Individual Tiffin East Zone', delivered: true, deliveredAt: '12:25 PM', dispatchedCount: 1, emptyReturnedCount: 0 },
+        { routeId: 'route-west', routeName: 'Route C — Annexe Individual Tiffins', delivered: false, deliveredAt: '', dispatchedCount: 1, emptyReturnedCount: 0 }
+      ],
+      auditLogs: [
+        {
+          id: 'aud-platform-1',
+          timestamp: '08:55 AM',
+          scope: 'PLATFORM_SUPER_ADMIN',
+          tenantId: 'tenant-maa',
+          actorName: 'Aarav Mehta',
+          actorRole: 'Platform Super Admin',
+          category: 'SUPPORT_ACCESS',
+          summary: 'Platform Super Admin session started — Tenant list viewed',
+          reason: 'Routine SaaS subscription health check'
+        },
+        {
+          id: 'aud-1',
+          timestamp: '09:10 AM',
+          scope: 'TENANT',
+          tenantId: 'tenant-maa',
+          actorName: 'Rajesh Choudhary',
+          actorRole: 'Hostel Owner / Admin',
+          category: 'SCOPE',
+          summary: 'Vikram Patel ko Main Wing A -> Floor 1 & Floor 2 par restrict kiya',
+          reason: 'Junior & Senior wing night supervision allocation'
+        },
+        {
+          id: 'aud-2',
+          timestamp: '07:46 AM',
+          scope: 'TENANT',
+          tenantId: 'tenant-maa',
+          actorName: 'Suresh Sharma',
+          actorRole: 'Chief Hostel Warden',
+          category: 'LEAVE',
+          summary: 'Sneha Joshi ko Leave par mark kiya (4 meals auto-deducted)',
+          reason: 'Approved home leave — father picked up'
+        }
+      ]
+    };
+
+    function getActiveTenant() { return state.tenants.find(t => t.id === state.activeTenantId) || state.tenants[0]; }
+    function getActiveUser() { return state.staffList.find(s => s.id === state.activeUserId) || state.staffList[0]; }
+    function getSelectedStaff() { return state.staffList.find(s => s.id === state.selectedStaffId) || state.staffList[0]; }
+    function nowTime() { return new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }); }
+
+    function addAudit(category, summary, explicitReason, actorOverride, tenantIdOverride) {
+      const actor = actorOverride || getActiveUser();
+      const scope = actor.baseRole === 'SUPER_ADMIN' ? 'PLATFORM_SUPER_ADMIN' : 'TENANT';
+      const reason = (explicitReason !== undefined ? explicitReason : state.overrideReason).trim();
+      state.auditLogs.unshift({
+        id: 'aud-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        timestamp: nowTime(),
+        scope,
+        tenantId: tenantIdOverride || getActiveTenant().id,
+        actorName: actor.name,
+        actorRole: actor.title,
+        category,
+        summary,
+        reason
+      });
+      if (explicitReason === undefined && state.overrideReason.trim()) {
+        state.overrideReason = '';
+      }
+    }
+
+    function canAccessModule(user, moduleId, mode) {
+      if (!MODE_MODULES[mode].includes(moduleId)) return { allowed: false, reason: 'Hidden in ' + mode + ' mode' };
+      const req = MODULE_PERMS[moduleId];
+      if (req === 'ANY') return { allowed: true };
+      const ok = req.some(k => user.permissions[k]);
+      return ok ? { allowed: true } : { allowed: false, reason: 'Missing role/checkbox permission' };
+    }
+
+    function canAccessFloor(user, branchId, buildingId, floorId) {
+      if (user.branchIds !== 'ALL' && !user.branchIds.includes(branchId)) return false;
+      if (user.floorAssignments.length === 0) return true;
+      return user.floorAssignments.some(fa => fa.branchId === branchId && fa.buildingId === buildingId && fa.floorIds.includes(floorId));
+    }
+
+    function esc(str) {
+      return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function getVisibleStudents(mode) {
+      return state.students.filter(s => {
+        if (mode === 'ONLY_HOSTEL') return s.memberType === 'HOSTEL_RESIDENT';
+        if (mode === 'ONLY_MESS') return s.memberType === 'EXTERNAL_MESS' || !s.meals.onlyStay;
+        return true;
+      });
+    }
+
+    function renderAuditCard(categories, title, forcedScope) {
+      const user = getActiveUser();
+      const tenant = getActiveTenant();
+      const targetScope = (forcedScope === 'PLATFORM_SUPER_ADMIN' && user.baseRole === 'SUPER_ADMIN')
+        ? 'PLATFORM_SUPER_ADMIN'
+        : 'TENANT';
+
+      const scopedLogs = state.auditLogs.filter(l => {
+        if (l.scope !== targetScope) return false;
+        if (targetScope === 'TENANT' && l.tenantId && l.tenantId !== tenant.id) return false;
+        return true;
+      });
+
+      const logs = (state.showAllAudit || !categories || !categories.length)
+        ? scopedLogs
+        : scopedLogs.filter(l => categories.includes(l.category));
+
+      const catBadgeClass = {
+        PERMISSION: 'tag-info',
+        SCOPE: 'tag-info',
+        PRIVACY: 'tag-no',
+        MEAL: 'tag-ok',
+        LEAVE: 'tag-warn',
+        DELIVERY: 'tag-sky',
+        SAAS_TOGGLE: 'tag-warn',
+        PENALTY_RULE: 'tag-warn',
+        SUPPORT_ACCESS: 'tag-info'
+      };
+
+      return `
+        <div class="card" style="margin-top:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <h3 style="margin:0;">${esc(title || 'Audit Log & Override Trail')}</h3>
+                <span class="tag ${targetScope==='PLATFORM_SUPER_ADMIN'?'tag-info':'tag-ok'}" style="text-decoration:none;margin-left:0;">
+                  ${targetScope==='PLATFORM_SUPER_ADMIN' ? 'Platform Isolated (Hidden from Tenants)' : 'Tenant Audit Trail'}
+                </span>
+              </div>
+              <div style="font-size:11px;color:var(--muted);">
+                ${targetScope==='PLATFORM_SUPER_ADMIN'
+                  ? 'Sirf Super Admin login, support data access aur SaaS plan/privacy logs yahan dikhte hain.'
+                  : 'Hostel Owner / Staff ke rule, penalty, permission, meal aur leave badlav — Super Admin logs yahan hidden hain.'}
+              </div>
+            </div>
+            ${categories && categories.length ? `
+              <button id="toggleAuditScopeBtn" class="btn btn-soft" style="padding:5px 9px;font-size:11px;">
+                ${state.showAllAudit ? 'Show Context Only' : 'Show All (' + scopedLogs.length + ')'}
+              </button>
+            ` : ''}
+          </div>
+          <div style="margin-top:9px;">
+            <input id="overrideReasonInput" class="input" style="margin-bottom:0;background:#f8fafc;" placeholder="Optional Override / Access Reason (agli action ke saath save hoga)..." value="${esc(state.overrideReason)}" />
+          </div>
+          <div class="audit-list">
+            ${logs.length === 0 ? `<div style="font-size:11px;color:var(--muted);padding:8px;">Is section ke liye abhi koi audit entry nahi hai.</div>` : logs.slice(0, 12).map(l => `
+              <div class="audit-row">
+                <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <div>
+                    <span class="tag ${catBadgeClass[l.category] || 'tag-info'}" style="margin-left:0;text-decoration:none;">${esc(l.category)}</span>
+                    <strong style="margin-left:4px;">${esc(l.actorName)}</strong>
+                    <span style="color:var(--muted);font-size:11px;">(${esc(l.actorRole)})</span>
+                  </div>
+                  <span style="color:var(--muted);font-size:11px;">${esc(l.timestamp)}</span>
+                </div>
+                <div style="margin-top:4px;">${esc(l.summary)}</div>
+                ${l.reason ? `<div style="margin-top:2px;font-size:11px;color:var(--primary);">Reason / Note: ${esc(l.reason)}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const tenant = getActiveTenant();
+      const user = getActiveUser();
+      const canSwitchBranches = user.baseRole === 'OWNER_ADMIN' || user.baseRole === 'SUPER_ADMIN' || user.branchIds === 'ALL';
+
+      const navEval = NAV_ITEMS.map(item => ({ ...item, access: canAccessModule(user, item.id, tenant.businessMode) }));
+      const visibleNav = navEval.filter(i => i.access.allowed);
+      const lockedNav = navEval.filter(i => !i.access.allowed);
+
+      const topbarHtml = `
+        <header class="topbar">
+          <div class="brand">
+            <div class="logo">MC</div>
+            <div>
+              <div class="brand-title">${esc(tenant.name)} <span class="pill">${esc(tenant.plan)}</span></div>
+              <div class="brand-sub">Point 01 + Point 04 Sandbox — Access Control, Meal/Leave & Audit Trail</div>
+            </div>
+          </div>
+          <div class="controls">
+            <div class="seg">
+              ${BUSINESS_MODES.map(m => `<button data-mode="${m.id}" class="${tenant.businessMode === m.id ? 'active' : ''}">${esc(m.label)}</button>`).join('')}
+            </div>
+            <div class="ctrl-box">
+              <span>Branch:</span>
+              <select id="branchSelect" ${canSwitchBranches ? '' : 'disabled'}>
+                ${canSwitchBranches ? `<option value="ALL" ${state.activeBranchId==='ALL'?'selected':''}>Combined (All Branches)</option>` : ''}
+                ${tenant.branches.map(b => `<option value="${b.id}" ${state.activeBranchId===b.id?'selected':''}>${esc(b.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="ctrl-box sim">
+              <span>Simulate:</span>
+              <select id="roleSelect">
+                ${state.staffList.map(s => `<option value="${s.id}" ${s.id===user.id?'selected':''}>${esc(s.name)} — ${esc(s.title)}</option>`).join('')}
+              </select>
+            </div>
+            ${user.baseRole === 'SUPER_ADMIN' ? `
+              <div class="ctrl-box priv">
+                <span>Privacy:</span>
+                ${['FULL','MASKED','APPROVAL'].map(pm => `<button data-priv="${pm}" class="btn ${tenant.privacyMode===pm?'btn-danger':'btn-soft'}" style="padding:3px 7px;font-size:11px;">${pm}</button>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </header>
+      `;
+
+      const sidebarHtml = `
+        <aside class="sidebar">
+          <div>
+            <div class="side-label">Active Modules (${visibleNav.length})</div>
+            ${visibleNav.map(item => `
+              <button class="nav-btn ${state.activeModule===item.id?'active':''}" data-nav="${item.id}">
+                <span>${esc(item.label)}</span>
+                ${item.badge ? `<span class="nav-badge">${esc(item.badge)}</span>` : ''}
+              </button>
+            `).join('')}
+            ${lockedNav.length ? `
+              <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px;">
+                <div class="side-label">Hidden / Restricted (${lockedNav.length})</div>
+                ${lockedNav.map(item => `<div class="locked-item" title="${esc(item.access.reason)}"><span>${esc(item.label)}</span><span>🔒</span></div>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+          <div class="user-foot">
+            <strong>${esc(user.name)}</strong><br/>
+            ${esc(user.title)}<br/>
+            <span style="color:#64748b;">Floor Scope: ${user.floorAssignments.length === 0 ? 'All Permitted Floors' : user.floorAssignments.map(f => f.floorIds.length + ' floor(s)').join(', ')}</span>
+          </div>
+        </aside>
+      `;
+
+      const mainHtml = renderModule(tenant, user);
+      document.getElementById('app').innerHTML = `${topbarHtml}<div class="shell">${sidebarHtml}<main class="main">${mainHtml}</main></div>`;
+      bindEvents();
+    }
+
+    function renderModule(tenant, user) {
+      const access = canAccessModule(user, state.activeModule, tenant.businessMode);
+      if (!access.allowed) {
+        return `<div class="notice"><strong>Module Restricted or Hidden:</strong> ${esc(access.reason)}<br/><br/><button class="btn btn-dark" data-nav="sandbox_overview">Back to Overview</button></div>`;
+      }
+
+      if (state.activeModule === 'staff_roles') {
+        const sel = getSelectedStaff();
+        const isMessOnly = tenant.businessMode === 'ONLY_MESS';
+        const groups = ['Operations','Fees & Finance','Mess & Delivery','Admin & SaaS'];
+        return `
+          <div class="page-head">
+            <div>
+              <h2>Dynamic Staff & Custom Role Manager</h2>
+              <p>Checkboxes aur floor restrictions badlein, aur turant "Preview as Staff" test karein.</p>
+            </div>
+            <button id="previewStaffBtn" class="btn ${user.id===sel.id?'btn-success':'btn-primary'}">
+              ${user.id===sel.id ? 'Currently Simulating: ' + esc(sel.name) : 'Preview as ' + esc(sel.name)}
+            </button>
+          </div>
+          <div class="split-layout">
+            <div>
+              <div class="card" style="margin-bottom:14px;">
+                <h3>Staff & Role Templates</h3>
+                ${state.staffList.map(m => `
+                  <button class="staff-item ${m.id===sel.id?'selected':''}" data-select-staff="${m.id}">
+                    <div style="font-size:12px;font-weight:700;">${esc(m.name)} ${m.id===user.id?'<span class="tag tag-warn">Active</span>':''}</div>
+                    <div style="font-size:11px;color:var(--muted);">${esc(m.title)}</div>
+                  </button>
+                `).join('')}
+              </div>
+              <div class="card">
+                <h3>Add Custom Staff / Role</h3>
+                <input class="input" id="newNameInput" placeholder="Staff Name (e.g. Fee Clerk)" value="${esc(state.newStaffName)}" />
+                <input class="input" id="newTitleInput" placeholder="Custom Role Title" value="${esc(state.newStaffTitle)}" />
+                <select class="input" id="newBaseSelect">
+                  <option value="WARDEN_MANAGER" ${state.newStaffBase==='WARDEN_MANAGER'?'selected':''}>Base: Warden / Manager</option>
+                  <option value="MESS_INCHARGE" ${state.newStaffBase==='MESS_INCHARGE'?'selected':''}>Base: Mess Incharge</option>
+                  <option value="DELIVERY_STAFF" ${state.newStaffBase==='DELIVERY_STAFF'?'selected':''}>Base: Delivery Runner</option>
+                  <option value="OWNER_ADMIN" ${state.newStaffBase==='OWNER_ADMIN'?'selected':''}>Base: Owner / Admin</option>
+                </select>
+                <button id="addStaffBtn" class="btn btn-dark" style="width:100%;">+ Create Staff Role</button>
+              </div>
+            </div>
+            <div class="grid">
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                  <div>
+                    <h3 style="margin:0;">Branch & Floor-Wise Scope Assignment</h3>
+                    <div style="font-size:11px;color:var(--muted);">Assistant Wardens ke liye specific Building/Floor lock karein.</div>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button id="allBranchBtn" class="btn ${sel.branchIds==='ALL'?'btn-primary':'btn-soft'}">All Branches</button>
+                    <button id="allFloorBtn" class="btn ${sel.floorAssignments.length===0?'btn-success':'btn-soft'}" ${isMessOnly?'disabled':''}>All Floors</button>
+                  </div>
+                </div>
+                ${isMessOnly ? `<div class="notice">Hostel Floors hidden hain kyunki mode abhi <strong>ONLY_MESS</strong> hai.</div>` : tenant.branches.map(b => b.buildings.map(bld => {
+                  const fa = sel.floorAssignments.find(x => x.branchId===b.id && x.buildingId===bld.id);
+                  const assigned = fa ? fa.floorIds : [];
+                  return `
+                    <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:8px;">
+                      <div style="font-size:12px;font-weight:700;margin-bottom:8px;">${esc(b.name)} → ${esc(bld.name)}</div>
+                      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                        ${bld.floors.map(fl => {
+                          const on = assigned.includes(fl.id);
+                          return `<label class="floor-chip ${on?'on':''}">
+                            <input type="checkbox" data-floor-toggle="${b.id}|${bld.id}|${fl.id}" ${on?'checked':''}/>
+                            <span>${esc(fl.name)} (${fl.cap} beds)</span>
+                          </label>`;
+                        }).join('')}
+                      </div>
+                    </div>
+                  `;
+                }).join('')).join('')}
+              </div>
+
+              <div class="grid cols-2">
+                ${groups.map(grp => `
+                  <div class="card">
+                    <h3>${esc(grp)}</h3>
+                    ${PERM_CATALOG.filter(p => p.group===grp).map(p => {
+                      const modeBlocked = p.modes && !p.modes.includes(tenant.businessMode);
+                      const checked = !!sel.permissions[p.key];
+                      return `
+                        <label class="perm-row ${modeBlocked?'disabled':(checked?'on':'')}">
+                          <input type="checkbox" data-perm-toggle="${p.key}" ${checked?'checked':''} ${modeBlocked?'disabled':''} />
+                          <div>
+                            <div style="font-weight:600;">${esc(p.label)} ${p.sensitive?'<span class="tag tag-warn">Sensitive</span>':''}</div>
+                            <div style="font-size:11px;color:var(--muted);">${esc(p.desc)}</div>
+                            ${modeBlocked ? `<div style="font-size:10px;color:var(--danger);font-weight:600;">Disabled in ${tenant.businessMode}</div>` : ''}
+                          </div>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="dark-bar">
+                <div style="font-size:11px;font-weight:700;color:#a5b4fc;text-transform:uppercase;">Live Effective Scope Preview — ${esc(sel.name)}</div>
+                <div style="margin-top:8px;font-size:12px;">
+                  P&L: <strong>${sel.permissions['pnl.view']?'Allowed':'Blocked'}</strong> •
+                  Cash: <strong>${sel.permissions['fees.collect_cash']?'Allowed':'Blocked'}</strong> •
+                  Delete: <strong>${sel.permissions['records.delete']?'Allowed':'Blocked'}</strong>
+                </div>
+                <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;">
+                  ${tenant.branches.flatMap(b => b.buildings.flatMap(bld => bld.floors.map(fl => {
+                    const ok = canAccessFloor(sel, b.id, bld.id, fl.id);
+                    return `<span class="tag ${ok?'tag-ok':'tag-no'}">${esc(fl.name)}</span>`;
+                  }))).join('')}
+                </div>
+              </div>
+
+              ${renderAuditCard(['PERMISSION','SCOPE'], 'Permission & Scope Audit Log')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeModule === 'super_admin_tenants') {
+        const masked = tenant.privacyMode === 'MASKED';
+        const verdictCanInspect = tenant.privacyMode !== 'APPROVAL' || tenant.ownerApprovalGranted;
+        const supportOverride = state.supportUnlockedTenantId === tenant.id;
+        const canViewData = verdictCanInspect || supportOverride;
+        const totalBeds = tenant.branches.reduce((s, b) => s + b.buildings.reduce((bs, bld) => bs + bld.floors.reduce((fs, fl) => fs + fl.cap, 0), 0), 0);
+
+        return `
+          <div class="page-head">
+            <div><h2>Super Admin — SaaS Tenants, Data Inspection & Privacy</h2><p>Kisi bhi tenant ka data inspect karein, plan/privacy badlein, aur isolated Platform Audit Log track karein.</p></div>
+          </div>
+          <div class="card" style="padding:0;overflow:hidden;margin-bottom:14px;">
+            <table>
+              <thead><tr><th>Tenant / Hostel</th><th>Mode</th><th>Plan</th><th>Validity</th><th>Privacy</th><th>Action</th></tr></thead>
+              <tbody>
+                ${state.tenants.map(t => `
+                  <tr style="${t.id===tenant.id?'background:#eef2ff55;':''}">
+                    <td><strong>${esc(t.name)}</strong></td>
+                    <td><span class="pill">${esc(t.businessMode)}</span></td>
+                    <td>
+                      <select data-plan-select="${t.id}" style="border:1px solid var(--border);border-radius:6px;padding:3px 6px;">
+                        ${['Basic','Pro','Enterprise'].map(pl => `<option ${t.plan===pl?'selected':''}>${pl}</option>`).join('')}
+                      </select>
+                    </td>
+                    <td>${esc(t.validityEnd)}</td>
+                    <td><strong>${esc(t.privacyMode)}</strong></td>
+                    <td><button class="btn ${t.id===tenant.id?'btn-primary':'btn-soft'}" data-inspect-tenant="${t.id}">${t.id===tenant.id?'Inspecting':'Inspect Data'}</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <div>
+                <h3 style="margin:0;">Super Admin Data Access & Privacy — ${esc(tenant.name)}</h3>
+                <div style="font-size:11px;color:var(--muted);">Full / Masked / Approval controls + logged support inspection.</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                ${['FULL','MASKED','APPROVAL'].map(pm => `<button data-priv="${pm}" class="btn ${tenant.privacyMode===pm?'btn-primary':'btn-soft'}">${pm}</button>`).join('')}
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+              <input id="supportAccessReasonInput" class="input" style="flex:1;min-width:220px;margin-bottom:0;background:#f8fafc;" placeholder="Support / Inspection Reason (e.g. Ticket #402 billing audit)..." value="${esc(state.supportAccessReason)}" />
+              <button id="supportAccessBtn" class="btn btn-dark">Log & Inspect Tenant Data</button>
+            </div>
+
+            <div style="margin-top:12px;">
+              ${!canViewData ? `
+                <div class="notice danger" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <span><strong>Approval Mode Active:</strong> Owner OK ya upar "Log & Inspect Tenant Data" se logged support access kholein.</span>
+                  <button id="toggleApprovalBtn" class="btn btn-danger">Simulate Owner Approval</button>
+                </div>
+              ` : `
+                <div style="font-size:11px;font-weight:600;color:var(--muted);margin-bottom:8px;">
+                  Live Tenant Data Snapshot (${esc(tenant.privacyMode)}${supportOverride && !verdictCanInspect ? ' • Support Override Logged' : ''})
+                </div>
+                <div class="grid cols-4">
+                  <div class="card"><strong>Branches / Beds</strong><br/>${tenant.branches.length} branch • ${totalBeds} beds</div>
+                  <div class="card"><strong>Sample Student</strong><br/>${masked ? 'Ro*** De******' : 'Rohan Deshmukh'}</div>
+                  <div class="card"><strong>Parent Phone</strong><br/>${masked ? '******6789' : '9823456789'}</div>
+                  <div class="card"><strong>Monthly Collection</strong><br/>${masked ? '₹••,•••' : '₹4,85,000'}</div>
+                </div>
+                ${tenant.privacyMode==='APPROVAL' && verdictCanInspect ? `<div style="margin-top:10px;"><button id="toggleApprovalBtn" class="btn btn-soft">Revoke Owner Approval</button></div>` : ''}
+              `}
+            </div>
+          </div>
+          ${renderAuditCard(['SUPPORT_ACCESS','PRIVACY','SAAS_TOGGLE'], 'Platform Super Admin Audit Log (Isolated)', 'PLATFORM_SUPER_ADMIN')}
+        `;
+      }
+
+      if (state.activeModule === 'owner_pnl') {
+        const comb = state.activeBranchId === 'ALL';
+        return `
+          <div class="page-head"><div><h2>Owner / Admin — P&L, Penalty Waivers & Approvals</h2><p>View: ${comb?'Combined (All Branches)':'Single Branch'}</p></div></div>
+          ${user.permissions['pnl.view'] ? `
+            <div class="grid cols-3" style="margin-bottom:14px;">
+              <div class="card"><div style="color:var(--muted);font-size:12px;">Gross Income</div><div style="font-size:20px;font-weight:700;color:var(--success);">${comb?'₹7,45,000':'₹5,10,000'}</div></div>
+              <div class="card"><div style="color:var(--muted);font-size:12px;">Expenses</div><div style="font-size:20px;font-weight:700;">${comb?'₹4,12,000':'₹2,84,000'}</div></div>
+              <div class="card"><div style="color:var(--muted);font-size:12px;">Net Profit (P&L)</div><div style="font-size:20px;font-weight:700;color:var(--primary);">${comb?'₹3,33,000':'₹2,26,000'}</div></div>
+            </div>
+          ` : `<div class="notice danger" style="margin-bottom:14px;">P&L aur Bank access is role ke liye locked hai.</div>`}
+
+          ${user.permissions['fees.approve_discount'] ? `
+            <div class="card">
+              <h3>Owner Rule, Discount & PDC Penalty Approvals</h3>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Neeche Audit card mein optional reason likh kar approve/waive karein — har override Tenant Audit Log mein save hoga.</div>
+              ${state.ownerApprovals.map(a => `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--border);background:#f8fafc;border-radius:8px;padding:9px;margin-bottom:6px;font-size:12px;">
+                  <div>
+                    <strong>${esc(a.title)}</strong>
+                    <div style="font-size:11px;color:var(--muted);">Amount: ₹${a.amount.toLocaleString('en-IN')} • Status: <strong>${esc(a.status)}</strong></div>
+                  </div>
+                  ${a.status==='PENDING'
+                    ? `<button data-owner-approve="${a.id}" class="btn btn-primary">${a.kind==='PDC_PENALTY_WAIVER'?'Waive Penalty':'Approve Discount'}</button>`
+                    : `<span class="tag tag-ok">${esc(a.status)} ✓</span>`}
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${renderAuditCard(['PENALTY_RULE','PERMISSION','SCOPE'], 'Owner & Tenant Governance Audit Log', 'TENANT')}
+        `;
+      }
+
+      if (['rooms_beds','admissions_fees','attendance_gatepass'].includes(state.activeModule)) {
+        const branches = tenant.branches.filter(b => state.activeBranchId === 'ALL' || b.id === state.activeBranchId);
+        return `
+          <div class="page-head">
+            <div>
+              <h2>Warden / Operations Desk (Floor-Scoped Preview)</h2>
+              <p>P&L: ${user.permissions['pnl.view']?'Allowed':'Blocked'} • Gate Pass: <strong>${tenant.saasFeatures.strictGatePass?'Strict Approval':'Simplified'}</strong> • Mode: Biometric/RFID/QR/Manual</p>
+            </div>
+            <label class="toggle-tile">
+              <span>Strict Gate Pass (${esc(tenant.saasFeatures.setupPreset)})</span>
+              <input type="checkbox" data-saas-feature="strictGatePass" ${tenant.saasFeatures.strictGatePass?'checked':''} />
+            </label>
+          </div>
+          <div class="card">
+            <h3>Assigned Floor Visibility</h3>
+            ${branches.map(b => b.buildings.map(bld => `
+              <div style="margin-top:10px;">
+                <div style="font-size:12px;font-weight:700;margin-bottom:6px;">${esc(b.name)} — ${esc(bld.name)}</div>
+                <div class="grid cols-3">
+                  ${bld.floors.map(fl => {
+                    const ok = canAccessFloor(user, b.id, bld.id, fl.id);
+                    return `<div class="card" style="background:${ok?'var(--success-soft)':'#f1f5f9'};color:${ok?'var(--text)':'#94a3b8'};">
+                      <strong>${esc(fl.name)} ${ok?'':'🔒'}</strong><br/>
+                      <span style="font-size:11px;">${ok ? fl.rooms + ' rooms • ' + fl.cap + ' beds accessible' : 'Locked by Floor Assignment'}</span>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </div>
+            `).join('')).join('')}
+          </div>
+          ${renderAuditCard(['LEAVE','SCOPE','SAAS_TOGGLE'], 'Operations & Leave Audit Log')}
+        `;
+      }
+
+      if (state.activeModule === 'mess_kitchen') {
+        const list = getVisibleStudents(tenant.businessMode);
+        const activeList = list.filter(s => !s.leave.onLeave && !s.meals.onlyStay);
+        const onLeaveCount = list.filter(s => s.leave.onLeave && !s.meals.onlyStay).length;
+        const bCount = activeList.filter(s => s.meals.breakfast).length;
+        const lCount = activeList.filter(s => s.meals.lunch).length;
+        const sCount = activeList.filter(s => s.meals.snacks).length;
+        const dCount = activeList.filter(s => s.meals.dinner).length;
+        const diningCount = activeList.filter(s => s.meals.lunch && s.lunchLocation === 'HOSTEL_DINING').length;
+        const bulkCount = activeList.filter(s => s.meals.lunch && s.lunchLocation === 'SCHOOL_BULK').length;
+        const tiffinCount = activeList.filter(s => s.meals.lunch && s.lunchLocation === 'INDIVIDUAL_TIFFIN').length;
+        const showDeliveryLocs = tenant.businessMode !== 'ONLY_HOSTEL' && tenant.saasFeatures.lunchContainerDelivery;
+
+        return `
+          <div class="page-head">
+            <div>
+              <h2>Mess / Kitchen — 2-Step Meals, Leave Auto-Deduction & Lunch Split</h2>
+              <p>Only Stay ya independent B/L/S/D checkboxes badlein. Leave par jaate hi meal counts apne aap ghatenge.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <label class="toggle-tile">
+                <span>Lunch/Container Delivery</span>
+                <input type="checkbox" data-saas-feature="lunchContainerDelivery" ${tenant.saasFeatures.lunchContainerDelivery?'checked':''} />
+              </label>
+              <label class="toggle-tile">
+                <span>Immediate Leave Alert</span>
+                <input type="checkbox" data-saas-feature="immediateLeaveAlert" ${tenant.saasFeatures.immediateLeaveAlert?'checked':''} />
+              </label>
+            </div>
+          </div>
+
+          <div class="grid cols-4" style="margin-bottom:14px;">
+            <div class="card">Breakfast ${onLeaveCount?'<span class="tag tag-warn">-' + onLeaveCount + ' leave</span>':''}<br/><strong style="font-size:20px;">${bCount}</strong></div>
+            <div class="card">Lunch Active<br/><strong style="font-size:20px;">${lCount}</strong></div>
+            <div class="card">Evening Snacks<br/><strong style="font-size:20px;">${sCount}</strong></div>
+            <div class="card">Dinner<br/><strong style="font-size:20px;">${dCount}</strong></div>
+          </div>
+
+          <div class="card" style="margin-bottom:14px;">
+            <h3>Lunch Location Headcount Split</h3>
+            <div class="grid cols-3">
+              <div class="card" style="background:#f8fafc;">Hostel Dining Hall<br/><strong style="font-size:17px;">${diningCount} plates</strong></div>
+              ${showDeliveryLocs ? `
+                <div class="card" style="background:var(--primary-soft);">School Bulk Container<br/><strong style="font-size:17px;color:var(--primary);">${bulkCount} packs</strong></div>
+                <div class="card" style="background:var(--warn-soft);">Individual Tiffin<br/><strong style="font-size:17px;color:var(--warn);">${tiffinCount} tiffins</strong></div>
+              ` : `
+                <div class="notice" style="grid-column:span 2;">School Bulk / Individual Tiffin delivery off hai (${esc(tenant.businessMode)} / Delivery Toggle OFF).</div>
+              `}
+            </div>
+          </div>
+
+          <div class="card" style="padding:0;overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Student / Member</th>
+                  <th>Step 1: Only Stay</th>
+                  <th>Step 2: Independent Meals</th>
+                  <th>Lunch Location</th>
+                  <th>Leave Entry (Out / Return / Notes)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${list.map(stu => {
+                  const slotCount = stu.meals.onlyStay ? 0 : ['breakfast','lunch','snacks','dinner'].filter(k => stu.meals[k]).length;
+                  const estMessFee = slotCount * 1200;
+                  return `
+                    <tr style="${stu.leave.onLeave ? 'background:#fffbeb99;' : ''}">
+                      <td>
+                        <strong>${esc(stu.name)}</strong><br/>
+                        <span style="font-size:11px;color:var(--muted);">${esc(stu.floorLabel)} • Est. Mess Fee: ₹${estMessFee}/mo</span>
+                      </td>
+                      <td>
+                        <label style="cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+                          <input type="checkbox" data-only-stay="${stu.id}" ${stu.meals.onlyStay?'checked':''} />
+                          <span>Only Stay</span>
+                        </label>
+                      </td>
+                      <td>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;opacity:${stu.meals.onlyStay?'.4':'1'};">
+                          ${['breakfast','lunch','snacks','dinner'].map(mk => `
+                            <label style="cursor:${stu.meals.onlyStay?'not-allowed':'pointer'};display:inline-flex;align-items:center;gap:3px;">
+                              <input type="checkbox" data-meal-toggle="${stu.id}|${mk}" ${stu.meals[mk]?'checked':''} ${stu.meals.onlyStay?'disabled':''} />
+                              <span>${mk[0].toUpperCase() + mk.slice(1, 3)}</span>
+                            </label>
+                          `).join('')}
+                        </div>
+                      </td>
+                      <td>
+                        <select class="input-sm" data-lunch-loc="${stu.id}" ${stu.meals.onlyStay || !stu.meals.lunch ? 'disabled' : ''}>
+                          <option value="HOSTEL_DINING" ${stu.lunchLocation==='HOSTEL_DINING'?'selected':''}>Hostel Dining</option>
+                          <option value="SCHOOL_BULK" ${stu.lunchLocation==='SCHOOL_BULK'?'selected':''}>School Bulk Container</option>
+                          <option value="INDIVIDUAL_TIFFIN" ${stu.lunchLocation==='INDIVIDUAL_TIFFIN'?'selected':''}>Individual Tiffin</option>
+                        </select>
+                      </td>
+                      <td>
+                        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                          <input class="input-sm" style="width:74px;" data-leave-field="${stu.id}|outTime" value="${esc(stu.leave.outTime)}" placeholder="Out time" />
+                          <input class="input-sm" type="date" data-leave-field="${stu.id}|expectedReturnDate" value="${esc(stu.leave.expectedReturnDate)}" />
+                          <button data-leave-toggle="${stu.id}" class="btn ${stu.leave.onLeave?'btn-warn':'btn-soft'}" style="padding:5px 9px;font-size:11px;">
+                            ${stu.leave.onLeave ? 'On Leave (Return)' : 'Mark Leave'}
+                          </button>
+                        </div>
+                        <div style="font-size:10px;color:var(--muted);margin-top:3px;">Note: ${esc(stu.leave.notes)}</div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          ${renderAuditCard(['MEAL','LEAVE','SAAS_TOGGLE'], 'Mess, Meal & Leave Audit Log')}
+        `;
+      }
+
+      if (state.activeModule === 'delivery_routes') {
+        if (!tenant.saasFeatures.lunchContainerDelivery) {
+          return `
+            <div class="notice">Lunch / Container Delivery is currently turned <strong>OFF</strong> for this ${esc(tenant.saasFeatures.setupPreset)} setup.</div>
+            ${renderAuditCard(['DELIVERY','SAAS_TOGGLE'], 'Runner Delivery Audit Log')}
+          `;
+        }
+        const tenantRouteIds = tenant.branches.flatMap(b => b.routes.map(r => r.id));
+        const visibleRoutes = state.routeDeliveries.filter(rd =>
+          tenantRouteIds.includes(rd.routeId) && (user.routeIds.length === 0 || user.routeIds.includes(rd.routeId))
+        );
+        return `
+          <div class="page-head">
+            <div>
+              <h2>Delivery Staff (Runner) — One-Touch Confirmation & Empty Container Return</h2>
+              <p>Leave par gaye students apne aap route pack count se deduct ho jaate hain.</p>
+            </div>
+          </div>
+          <div class="grid">
+            ${visibleRoutes.map(r => {
+              const activePacks = state.students.filter(s => !s.leave.onLeave && !s.meals.onlyStay && s.meals.lunch && s.routeId === r.routeId).length;
+              const totalDispatched = Math.max(activePacks, r.dispatchedCount);
+              const pending = Math.max(0, totalDispatched - r.emptyReturnedCount);
+              return `
+                <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                  <div>
+                    <strong>${esc(r.routeName)}</strong>
+                    <div style="font-size:12px;color:var(--muted);margin-top:2px;">
+                      Active Lunch Packs: <strong>${activePacks}</strong> • Empty Returned: <strong>${r.emptyReturnedCount}/${totalDispatched}</strong>
+                      ${r.delivered && r.deliveredAt ? `<span style="color:var(--success);font-weight:600;"> • Delivered at ${esc(r.deliveredAt)}</span>` : ''}
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <button data-confirm-delivery="${r.routeId}" class="btn ${r.delivered?'btn-success':'btn-primary'}">
+                      ${r.delivered ? 'Delivered ✓' : 'Confirm Delivery'}
+                    </button>
+                    <div class="ctrl-box" style="padding:3px 8px;">
+                      <span>Empty Return:</span>
+                      <button data-return-delta="${r.routeId}|-1" class="btn btn-soft" style="padding:2px 8px;">-</button>
+                      <button data-return-delta="${r.routeId}|1" class="btn btn-soft" style="padding:2px 8px;">+</button>
+                    </div>
+                    <span class="tag ${pending===0?'tag-ok':'tag-warn'}">${pending===0 ? 'All Returned' : pending + ' Pending'}</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          ${renderAuditCard(['DELIVERY'], 'Runner Delivery & Container Audit Log')}
+        `;
+      }
+
+      if (state.activeModule === 'parent_portal') {
+        const ward = state.students[0];
+        const wardRoute = state.routeDeliveries.find(r => r.routeId === ward.routeId);
+        return `
+          <div class="page-head">
+            <div>
+              <h2>Parent / Student Portal — Real-Time Leave Alerts & Lunch Updates</h2>
+              <p>Leave entry par parent ko immediate out time, leave date, expected return aur notes ke saath alert milta hai.</p>
+            </div>
+          </div>
+          <div class="grid cols-2" style="margin-bottom:14px;">
+            ${tenant.businessMode !== 'ONLY_MESS' ? `
+              <div class="card">
+                <strong>Ward Attendance & Gate Pass</strong>
+                <p style="font-size:12px;margin:6px 0 0;">${esc(ward.name)}: ${ward.leave.onLeave ? '<strong>ON LEAVE</strong>' : 'Morning Departure Present (08:25 AM)'} • Gate Pass: ${tenant.saasFeatures.strictGatePass ? 'Strict' : 'Simplified'}</p>
+              </div>
+            ` : ''}
+            <div class="card">
+              <strong>Lunch Delivery Update</strong>
+              <p style="font-size:12px;margin:6px 0 0;">${ward.meals.onlyStay ? 'Only Stay selected' : (wardRoute && wardRoute.delivered ? 'Delivered (' + esc(wardRoute.routeName) + ') at ' + esc(wardRoute.deliveredAt) : 'Scheduled: ' + esc(ward.lunchLocation) + ' (Pending runner confirmation)')}</p>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <h3 style="margin:0;">Quick Leave Entry & Parent Alert Test (${esc(ward.name)})</h3>
+              <span class="tag ${tenant.saasFeatures.immediateLeaveAlert?'tag-ok':'tag-warn'}">Immediate Leave Alert: ${tenant.saasFeatures.immediateLeaveAlert?'ON':'OFF'}</span>
+            </div>
+            <div class="grid cols-4" style="margin-top:10px;">
+              <input class="input" data-leave-field="${ward.id}|outTime" value="${esc(ward.leave.outTime)}" placeholder="Out Time" />
+              <input class="input" type="date" data-leave-field="${ward.id}|leaveDate" value="${esc(ward.leave.leaveDate)}" />
+              <input class="input" type="date" data-leave-field="${ward.id}|expectedReturnDate" value="${esc(ward.leave.expectedReturnDate)}" />
+              <input class="input" data-leave-field="${ward.id}|notes" value="${esc(ward.leave.notes)}" placeholder="Approval / Notes" />
+            </div>
+            <button data-leave-toggle="${ward.id}" class="btn ${ward.leave.onLeave?'btn-success':'btn-warn'}">
+              ${ward.leave.onLeave ? 'Mark Returned (Restore Meals)' : 'Submit Leave & Dispatch Parent Alert'}
+            </button>
+          </div>
+
+          <div class="card">
+            <h3>Parent Leave Alert Feed</h3>
+            <div style="display:grid;gap:8px;margin-top:8px;">
+              ${state.leaveAlerts.map(a => `
+                <div style="border:1px solid #fde68a;background:var(--warn-soft);border-radius:8px;padding:10px;font-size:12px;">
+                  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                    <strong>${esc(a.studentName)}</strong>
+                    <span class="tag ${a.alertStatus==='SENT_REALTIME'?'tag-ok':'tag-no'}" style="text-decoration:none;">
+                      ${a.alertStatus==='SENT_REALTIME' ? 'Alert Sent @ ' + esc(a.dispatchedAt) : 'Alert Skipped (Setting OFF)'}
+                    </span>
+                  </div>
+                  <div style="margin-top:4px;">Out Time: <strong>${esc(a.outTime)}</strong> • Leave Date: <strong>${esc(a.leaveDate)}</strong> • Expected Return: <strong>${esc(a.expectedReturnDate)}</strong></div>
+                  <div style="font-size:11px;color:var(--muted);margin-top:2px;">Notes: ${esc(a.notes)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          ${renderAuditCard(['LEAVE','DELIVERY'], 'Portal Leave & Delivery Audit Log')}
+        `;
+      }
+
+      const modeMeta = BUSINESS_MODES.find(m => m.id === tenant.businessMode);
+      const enabledPerms = PERM_CATALOG.filter(p => user.permissions[p.key]);
+      const sf = tenant.saasFeatures;
+      return `
+        <div class="notice info" style="margin-bottom:14px;">
+          <strong>Access Control, Business Mode & SaaS Setup Sandbox:</strong> Top bar se <strong>Business Mode</strong>, <strong>Branch</strong>, ya <strong>Role</strong> badlein aur neeche Hostel / PG / College toggles test karein.
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 style="margin:0;">Hostel / PG / College Setup Toggles (Point 04 SaaS Flexibility)</h3>
+              <div style="font-size:11px;color:var(--muted);">Strict gate-pass, immediate leave alert aur lunch/container delivery ON/OFF karein.</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              ${['HOSTEL','PG','COLLEGE'].map(pr => `<button data-preset="${pr}" class="btn ${sf.setupPreset===pr?'btn-primary':'btn-soft'}" style="padding:5px 10px;font-size:11px;">${pr} Preset</button>`).join('')}
+            </div>
+          </div>
+          <div class="grid cols-3" style="margin-top:10px;">
+            <label class="toggle-tile"><span>Strict Gate Pass</span><input type="checkbox" data-saas-feature="strictGatePass" ${sf.strictGatePass?'checked':''} /></label>
+            <label class="toggle-tile"><span>Immediate Leave Parent Alert</span><input type="checkbox" data-saas-feature="immediateLeaveAlert" ${sf.immediateLeaveAlert?'checked':''} /></label>
+            <label class="toggle-tile"><span>Lunch / Container Delivery</span><input type="checkbox" data-saas-feature="lunchContainerDelivery" ${sf.lunchContainerDelivery?'checked':''} /></label>
+          </div>
+        </div>
+
+        <div class="grid cols-3" style="margin-bottom:14px;">
+          <div class="card"><strong>Business Mode</strong><div style="margin-top:4px;">${esc(modeMeta.label)}</div><div style="font-size:11px;color:var(--muted);">${esc(modeMeta.desc)}</div></div>
+          <div class="card"><strong>Active Persona</strong><div style="margin-top:4px;">${esc(user.name)}</div><div style="font-size:11px;color:var(--muted);">${esc(user.title)} • ${enabledPerms.length} perms</div></div>
+          <div class="card"><strong>SaaS Plan & Privacy</strong><div style="margin-top:4px;">${esc(tenant.plan)} (${esc(tenant.validityEnd)})</div><div style="font-size:11px;color:var(--muted);">Privacy: ${esc(tenant.privacyMode)}</div></div>
+        </div>
+        <div class="card">
+          <h3>Active Permission Checkboxes <button class="btn btn-soft" data-nav="staff_roles" style="float:right;padding:4px 8px;font-size:11px;">Edit in Role Manager →</button></h3>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">
+            ${enabledPerms.map(p => `<span class="tag tag-ok">${esc(p.label)}</span>`).join('')}
+          </div>
+        </div>
+
+        ${renderAuditCard(
+          null,
+          user.baseRole === 'SUPER_ADMIN'
+            ? 'Platform Super Admin Audit Log (Isolated)'
+            : 'Tenant Governance & Operations Audit Log',
+          user.baseRole === 'SUPER_ADMIN' ? 'PLATFORM_SUPER_ADMIN' : 'TENANT'
+        )}
+      `;
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('[data-mode]').forEach(btn => btn.onclick = () => {
+        const mode = btn.getAttribute('data-mode');
+        const t = getActiveTenant();
+        t.businessMode = mode;
+        addAudit('SAAS_TOGGLE', t.name + ' business mode changed to ' + mode);
+        render();
+      });
+
+      const brSel = document.getElementById('branchSelect');
+      if (brSel) brSel.onchange = () => { state.activeBranchId = brSel.value; render(); };
+
+      const rlSel = document.getElementById('roleSelect');
+      if (rlSel) rlSel.onchange = () => {
+        state.activeUserId = rlSel.value;
+        const nextUser = getActiveUser();
+        if (nextUser.baseRole === 'SUPER_ADMIN') {
+          addAudit('SUPPORT_ACCESS', 'Super Admin (' + nextUser.name + ') switched into Platform Control View', 'Super Admin login / session active', nextUser);
+        }
+        render();
+      };
+
+      document.querySelectorAll('[data-priv]').forEach(btn => btn.onclick = () => {
+        const t = getActiveTenant();
+        const pm = btn.getAttribute('data-priv');
+        t.privacyMode = pm;
+        if (pm === 'FULL') t.ownerApprovalGranted = true;
+        addAudit('PRIVACY', 'Tenant privacy mode set to ' + pm);
+        render();
+      });
+
+      document.querySelectorAll('[data-nav]').forEach(btn => btn.onclick = () => {
+        state.activeModule = btn.getAttribute('data-nav');
+        render();
+      });
+
+      document.querySelectorAll('[data-select-staff]').forEach(btn => btn.onclick = () => {
+        state.selectedStaffId = btn.getAttribute('data-select-staff');
+        render();
+      });
+
+      const prevBtn = document.getElementById('previewStaffBtn');
+      if (prevBtn) prevBtn.onclick = () => { state.activeUserId = getSelectedStaff().id; render(); };
+
+      document.querySelectorAll('[data-perm-toggle]').forEach(chk => chk.onchange = () => {
+        const sel = getSelectedStaff();
+        const k = chk.getAttribute('data-perm-toggle');
+        sel.permissions[k] = !sel.permissions[k];
+        addAudit('PERMISSION', sel.name + ': "' + k + '" ' + (sel.permissions[k] ? 'ENABLED' : 'DISABLED'));
+        render();
+      });
+
+      document.querySelectorAll('[data-floor-toggle]').forEach(chk => chk.onchange = () => {
+        const [branchId, buildingId, floorId] = chk.getAttribute('data-floor-toggle').split('|');
+        const sel = getSelectedStaff();
+        let fa = sel.floorAssignments.find(x => x.branchId===branchId && x.buildingId===buildingId);
+        if (!fa) { fa = { branchId, buildingId, floorIds: [] }; sel.floorAssignments.push(fa); }
+        fa.floorIds = fa.floorIds.includes(floorId)
+          ? fa.floorIds.filter(id => id !== floorId)
+          : [...fa.floorIds, floorId];
+        sel.floorAssignments = sel.floorAssignments.filter(x => x.floorIds.length > 0);
+        addAudit('SCOPE', sel.name + ': floor assignment updated (' + (fa.floorIds.join(', ') || 'none') + ')');
+        render();
+      });
+
+      const allBranchBtn = document.getElementById('allBranchBtn');
+      if (allBranchBtn) allBranchBtn.onclick = () => {
+        const sel = getSelectedStaff();
+        sel.branchIds = 'ALL';
+        addAudit('SCOPE', sel.name + ': branch scope set to ALL Branches');
+        render();
+      };
+
+      const allFloorBtn = document.getElementById('allFloorBtn');
+      if (allFloorBtn) allFloorBtn.onclick = () => {
+        const sel = getSelectedStaff();
+        sel.floorAssignments = [];
+        addAudit('SCOPE', sel.name + ': floor scope reset to All Floors');
+        render();
+      };
+
+      const nName = document.getElementById('newNameInput');
+      if (nName) nName.oninput = () => { state.newStaffName = nName.value; };
+      const nTitle = document.getElementById('newTitleInput');
+      if (nTitle) nTitle.oninput = () => { state.newStaffTitle = nTitle.value; };
+      const nBase = document.getElementById('newBaseSelect');
+      if (nBase) nBase.onchange = () => { state.newStaffBase = nBase.value; };
+
+      const addBtn = document.getElementById('addStaffBtn');
+      if (addBtn) addBtn.onclick = () => {
+        if (!state.newStaffName.trim()) return;
+        const baseDefaults = {
+          WARDEN_MANAGER: ['admissions.manage','rooms.allocate','attendance.mark','gatepass.approve','fees.collect_cash'],
+          MESS_INCHARGE: ['mess.meal_counts','mess.ration_stock'],
+          DELIVERY_STAFF: ['delivery.route_update'],
+          OWNER_ADMIN: ['admissions.manage','rooms.allocate','attendance.mark','gatepass.approve','fees.collect_cash','fees.view_bank','fees.approve_discount','pnl.view','staff.manage_roles'],
+        };
+        const created = {
+          id: 'usr-' + Date.now(),
+          name: state.newStaffName.trim(),
+          title: state.newStaffTitle.trim() || state.newStaffBase,
+          baseRole: state.newStaffBase,
+          permissions: permsFrom(baseDefaults[state.newStaffBase] || []),
+          branchIds: ['branch-main'],
+          floorAssignments: [],
+          routeIds: [],
+        };
+        state.staffList.push(created);
+        state.selectedStaffId = created.id;
+        addAudit('PERMISSION', 'Created custom staff role: ' + created.name + ' (' + created.title + ')');
+        state.newStaffName = '';
+        state.newStaffTitle = '';
+        render();
+      };
+
+      document.querySelectorAll('[data-inspect-tenant]').forEach(btn => btn.onclick = () => {
+        const tid = btn.getAttribute('data-inspect-tenant');
+        state.activeTenantId = tid;
+        state.activeBranchId = 'ALL';
+        const t = getActiveTenant();
+        if (getActiveUser().baseRole === 'SUPER_ADMIN') {
+          addAudit('SUPPORT_ACCESS', 'Inspected tenant data: ' + t.name + ' (Privacy: ' + t.privacyMode + ')', state.supportAccessReason || state.overrideReason, getActiveUser(), t.id);
+        }
+        render();
+      });
+
+      const supInp = document.getElementById('supportAccessReasonInput');
+      if (supInp) supInp.oninput = () => { state.supportAccessReason = supInp.value; };
+
+      const supBtn = document.getElementById('supportAccessBtn');
+      if (supBtn) supBtn.onclick = () => {
+        const t = getActiveTenant();
+        state.supportUnlockedTenantId = t.id;
+        addAudit('SUPPORT_ACCESS', 'Inspected tenant data: ' + t.name + ' (Privacy: ' + t.privacyMode + ')', state.supportAccessReason.trim() || 'Super Admin direct tenant inspection', getActiveUser(), t.id);
+        state.supportAccessReason = '';
+        render();
+      };
+
+      document.querySelectorAll('[data-owner-approve]').forEach(btn => btn.onclick = () => {
+        const id = btn.getAttribute('data-owner-approve');
+        const item = state.ownerApprovals.find(a => a.id === id);
+        if (!item || item.status !== 'PENDING') return;
+        item.status = item.kind === 'PDC_PENALTY_WAIVER' ? 'WAIVED' : 'APPROVED';
+        addAudit('PENALTY_RULE', item.status + ': ' + item.title + ' (₹' + item.amount.toLocaleString('en-IN') + ')');
+        render();
+      });
+
+      document.querySelectorAll('[data-plan-select]').forEach(sel => sel.onchange = () => {
+        const t = state.tenants.find(x => x.id === sel.getAttribute('data-plan-select'));
+        if (t) {
+          t.plan = sel.value;
+          addAudit('SAAS_TOGGLE', t.name + ' SaaS plan changed to ' + sel.value);
+        }
+        render();
+      });
+
+      const appBtn = document.getElementById('toggleApprovalBtn');
+      if (appBtn) appBtn.onclick = () => {
+        const t = getActiveTenant();
+        t.ownerApprovalGranted = !t.ownerApprovalGranted;
+        addAudit('PRIVACY', 'Owner support approval ' + (t.ownerApprovalGranted ? 'GRANTED' : 'REVOKED') + ' for ' + t.name);
+        render();
+      };
+
+      document.querySelectorAll('[data-preset]').forEach(btn => btn.onclick = () => {
+        const preset = btn.getAttribute('data-preset');
+        const map = {
+          HOSTEL: { setupPreset: 'HOSTEL', strictGatePass: true, immediateLeaveAlert: true, lunchContainerDelivery: true },
+          PG: { setupPreset: 'PG', strictGatePass: false, immediateLeaveAlert: false, lunchContainerDelivery: true },
+          COLLEGE: { setupPreset: 'COLLEGE', strictGatePass: false, immediateLeaveAlert: true, lunchContainerDelivery: false }
+        };
+        const t = getActiveTenant();
+        t.saasFeatures = map[preset];
+        addAudit('SAAS_TOGGLE', 'Applied ' + preset + ' setup preset for ' + t.name);
+        render();
+      });
+
+      document.querySelectorAll('[data-saas-feature]').forEach(chk => chk.onchange = () => {
+        const key = chk.getAttribute('data-saas-feature');
+        const t = getActiveTenant();
+        t.saasFeatures[key] = !t.saasFeatures[key];
+        addAudit('SAAS_TOGGLE', 'Toggled ' + key + ' -> ' + (t.saasFeatures[key] ? 'ON' : 'OFF'));
+        render();
+      });
+
+      document.querySelectorAll('[data-only-stay]').forEach(chk => chk.onchange = () => {
+        const stu = state.students.find(s => s.id === chk.getAttribute('data-only-stay'));
+        if (!stu) return;
+        const nextOnly = !stu.meals.onlyStay;
+        stu.meals = nextOnly
+          ? { onlyStay: true, breakfast: false, lunch: false, snacks: false, dinner: false }
+          : { onlyStay: false, breakfast: true, lunch: true, snacks: false, dinner: true };
+        addAudit('MEAL', stu.name + ': switched to ' + (nextOnly ? 'Only Stay (0 meals)' : 'Active Meal Plan'));
+        render();
+      });
+
+      document.querySelectorAll('[data-meal-toggle]').forEach(chk => chk.onchange = () => {
+        const [sid, mk] = chk.getAttribute('data-meal-toggle').split('|');
+        const stu = state.students.find(s => s.id === sid);
+        if (!stu || stu.meals.onlyStay) return;
+        stu.meals[mk] = !stu.meals[mk];
+        addAudit('MEAL', stu.name + ': ' + mk + ' ' + (stu.meals[mk] ? 'ON' : 'OFF'));
+        render();
+      });
+
+      document.querySelectorAll('[data-lunch-loc]').forEach(sel => sel.onchange = () => {
+        const stu = state.students.find(s => s.id === sel.getAttribute('data-lunch-loc'));
+        if (!stu) return;
+        stu.lunchLocation = sel.value;
+        addAudit('MEAL', stu.name + ': lunch location -> ' + sel.value);
+        render();
+      });
+
+      document.querySelectorAll('[data-leave-field]').forEach(inp => inp.oninput = () => {
+        const [sid, field] = inp.getAttribute('data-leave-field').split('|');
+        const stu = state.students.find(s => s.id === sid);
+        if (stu) stu.leave[field] = inp.value;
+      });
+
+      document.querySelectorAll('[data-leave-toggle]').forEach(btn => btn.onclick = () => {
+        const stu = state.students.find(s => s.id === btn.getAttribute('data-leave-toggle'));
+        if (!stu) return;
+        stu.leave.onLeave = !stu.leave.onLeave;
+        const t = getActiveTenant();
+        if (stu.leave.onLeave) {
+          state.leaveAlerts.unshift({
+            id: 'alert-' + Date.now(),
+            studentId: stu.id,
+            studentName: stu.name,
+            outTime: stu.leave.outTime,
+            leaveDate: stu.leave.leaveDate,
+            expectedReturnDate: stu.leave.expectedReturnDate,
+            notes: stu.leave.notes,
+            dispatchedAt: nowTime(),
+            alertStatus: t.saasFeatures.immediateLeaveAlert ? 'SENT_REALTIME' : 'SKIPPED_SETTING_OFF'
+          });
+          addAudit('LEAVE', stu.name + ' marked ON LEAVE (Out ' + stu.leave.outTime + ', Return ' + stu.leave.expectedReturnDate + ') — meals auto-deducted', (stu.leave.notes || state.overrideReason).trim());
+        } else {
+          addAudit('LEAVE', stu.name + ' returned from leave — meals restored');
+        }
+        render();
+      });
+
+      document.querySelectorAll('[data-confirm-delivery]').forEach(btn => btn.onclick = () => {
+        const rid = btn.getAttribute('data-confirm-delivery');
+        const rd = state.routeDeliveries.find(x => x.routeId === rid);
+        if (!rd) return;
+        rd.delivered = true;
+        rd.deliveredAt = nowTime();
+        addAudit('DELIVERY', 'Confirmed lunch delivery for ' + rd.routeName + ' at ' + rd.deliveredAt);
+        render();
+      });
+
+      document.querySelectorAll('[data-return-delta]').forEach(btn => btn.onclick = () => {
+        const [rid, deltaStr] = btn.getAttribute('data-return-delta').split('|');
+        const delta = parseInt(deltaStr, 10);
+        const rd = state.routeDeliveries.find(x => x.routeId === rid);
+        if (!rd) return;
+        const activePacks = state.students.filter(s => !s.leave.onLeave && !s.meals.onlyStay && s.meals.lunch && s.routeId === rid).length;
+        const maxCap = Math.max(activePacks, rd.dispatchedCount);
+        rd.emptyReturnedCount = Math.max(0, Math.min(maxCap, rd.emptyReturnedCount + delta));
+        addAudit('DELIVERY', rd.routeName + ': empty containers returned updated to ' + rd.emptyReturnedCount + '/' + maxCap);
+        render();
+      });
+
+      const reasonInp = document.getElementById('overrideReasonInput');
+      if (reasonInp) reasonInp.oninput = () => { state.overrideReason = reasonInp.value; };
+
+      const auditScopeBtn = document.getElementById('toggleAuditScopeBtn');
+      if (auditScopeBtn) auditScopeBtn.onclick = () => { state.showAllAudit = !state.showAllAudit; render(); };
+    }
+
+    render();
+  </script>
+</body>
+</html>
