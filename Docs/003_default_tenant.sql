@@ -1,80 +1,69 @@
 -- ============================================================================
--- Maa Chhatralaya Management Software (SaaS-Ready)
--- File: database/seeds/003_default_tenant.sql
--- Purpose: Seed baseline tenant (Maa Chhatralaya) and default main branch
+-- Maa Chhatralaya Management Software
+-- File: 003_default_tenant.sql
+-- Purpose: Create Default Tenant and Main Branch
+-- Compatible With: SCHEMA_v1.6_complete-v7.sql
 -- ============================================================================
 
-INSERT INTO tenants (
-    tenant_id,
+BEGIN;
+
+-- ============================================================================
+-- DEFAULT TENANT
+-- ============================================================================
+
+INSERT INTO tenants
+(
     tenant_code,
-    tenant_name,
+    organization_name,
     business_mode,
-    plan_type,
-    is_active,
-    settings,
-    created_by,
-    updated_by,
-    created_at,
-    updated_at
+    flat_mode_enabled,
+    is_active
 )
-VALUES (
-    '00000000-0000-4000-8000-000000000001'::uuid,
+SELECT
     'MAA_CHHATRALAYA',
     'Maa Chhatralaya',
     'COMBINED',
-    'ENTERPRISE',
     TRUE,
-    '{
-        "currency": "INR",
-        "timezone": "Asia/Kolkata",
-        "meal_cutoff_time": "20:00",
-        "leave_overdue_grace_minutes": 30,
-        "deposit_settlement_order": ["UNPAID_FEES", "INCIDENT_DAMAGES", "REFUND_REMAINDER"]
-    }'::jsonb,
-    'SYSTEM',
-    'SYSTEM',
-    NOW(),
-    NOW()
-)
-ON CONFLICT (tenant_id) DO UPDATE SET
-    tenant_name = EXCLUDED.tenant_name,
-    business_mode = EXCLUDED.business_mode,
-    plan_type = EXCLUDED.plan_type,
-    settings = EXCLUDED.settings,
-    is_active = EXCLUDED.is_active,
-    updated_by = 'SYSTEM',
-    updated_at = NOW();
+    TRUE
+WHERE NOT EXISTS
+(
+    SELECT 1
+    FROM tenants
+    WHERE tenant_code = 'MAA_CHHATRALAYA'
+);
 
-INSERT INTO branches (
-    branch_id,
+-- ============================================================================
+-- DEFAULT MAIN BRANCH
+-- ============================================================================
+
+INSERT INTO branches
+(
     tenant_id,
     branch_code,
     branch_name,
-    business_mode,
     address,
-    is_active,
-    created_by,
-    updated_by,
-    created_at,
-    updated_at
+    city,
+    state,
+    pincode,
+    is_active
 )
-VALUES (
-    '44444444-4444-4444-8444-000000000001'::uuid,
-    '00000000-0000-4000-8000-000000000001'::uuid,
-    'BR-MAIN-01',
-    'Maa Chhatralaya - Main Campus',
-    'COMBINED',
-    'Kanchanwadi, Chhatrapati Sambhajinagar, Maharashtra',
-    TRUE,
-    'SYSTEM',
-    'SYSTEM',
-    NOW(),
-    NOW()
-)
-ON CONFLICT (branch_id) DO UPDATE SET
-    branch_name = EXCLUDED.branch_name,
-    business_mode = EXCLUDED.business_mode,
-    address = EXCLUDED.address,
-    is_active = EXCLUDED.is_active,
-    updated_by = 'SYSTEM',
-    updated_at = NOW();
+SELECT
+    t.tenant_id,
+    'MAIN',
+    'Maa Chhatralaya Main Campus',
+    'Kanchanwadi',
+    'Chhatrapati Sambhajinagar',
+    'Maharashtra',
+    '431001',
+    TRUE
+FROM tenants t
+WHERE t.tenant_code = 'MAA_CHHATRALAYA'
+AND NOT EXISTS
+(
+    SELECT 1
+    FROM branches b
+    WHERE b.tenant_id = t.tenant_id
+      AND b.branch_code = 'MAIN'
+);
+
+COMMIT;

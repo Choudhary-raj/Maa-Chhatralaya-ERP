@@ -1,20 +1,53 @@
 -- ============================================================================
--- Maa Chhatralaya Management Software (SaaS-Ready)
--- File: database/seeds/master_seed.sql
--- Purpose: Orchestrate ordered, transactional seed execution with RLS context
--- Execution: psql -v ON_ERROR_STOP=1 -h <host> -U <user> -d <db> -f database/seeds/master_seed.sql
+-- Maa Chhatralaya Management Software
+-- File: master_seed.sql
+-- Purpose: Execute all seed files in correct dependency order
+-- Compatible With: PostgreSQL 16+
 -- ============================================================================
 
-BEGIN;
+\echo ''
+\echo '============================================='
+\echo 'Maa Chhatralaya Master Seed Started'
+\echo '============================================='
+\echo ''
 
--- Set seed/super-admin context for Row-Level Security (RLS) policies
-SELECT set_config('app.is_platform_super_admin', 'true', true);
-SELECT set_config('app.current_tenant_id', '', true);
+-- --------------------------------------------------------------------------
+-- STEP 1 : Tenant Foundation
+-- --------------------------------------------------------------------------
 
-\ir 001_roles.sql
-\ir 002_chart_of_accounts.sql
-\ir 003_default_tenant.sql
-\ir 004_privacy_settings.sql
-\ir 005_notification_templates.sql
+\echo 'Executing 003_default_tenant.sql'
+\i 003_default_tenant.sql
 
-COMMIT;
+-- --------------------------------------------------------------------------
+-- STEP 2 : System Roles
+-- --------------------------------------------------------------------------
+
+\echo 'Executing 001_roles.sql'
+\i 001_roles.sql
+
+-- --------------------------------------------------------------------------
+-- STEP 3 : Chart Of Accounts
+-- --------------------------------------------------------------------------
+
+\echo 'Executing 002_chart_of_accounts.sql'
+\i 002_chart_of_accounts.sql
+
+-- --------------------------------------------------------------------------
+-- STEP 4 : Privacy Defaults
+-- --------------------------------------------------------------------------
+
+\echo 'Executing 004_privacy_settings.sql'
+\i 004_privacy_settings.sql
+
+-- --------------------------------------------------------------------------
+-- STEP 5 : Notification Templates
+-- --------------------------------------------------------------------------
+
+\echo 'Executing 005_notification_templates.sql'
+\i 005_notification_templates.sql
+
+\echo ''
+\echo '============================================='
+\echo 'Master Seed Completed Successfully'
+\echo '============================================='
+\echo ''

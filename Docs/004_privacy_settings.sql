@@ -1,37 +1,41 @@
 -- ============================================================================
--- Maa Chhatralaya Management Software (SaaS-Ready)
--- File: database/seeds/004_privacy_settings.sql
--- Purpose: Seed default tenant privacy configuration (FULL / MASKED / APPROVAL)
+-- Maa Chhatralaya Management Software
+-- File: 004_privacy_settings.sql
+-- Purpose: Default Privacy Configuration
+-- Depends On: 003_default_tenant.sql
+-- Compatible With: SCHEMA_v1.6_complete-v7.sql
 -- ============================================================================
 
-INSERT INTO tenant_privacy_settings (
-    privacy_setting_id,
+BEGIN;
+
+INSERT INTO tenant_privacy_settings
+(
     tenant_id,
     default_privacy_mode,
     require_owner_approval,
     mask_pii_fields,
     mask_financial_summary,
-    created_by,
-    updated_by,
-    created_at,
+    updated_by_user_id,
     updated_at
 )
-VALUES (
-    '33333333-3333-4333-8333-000000000001'::uuid,
-    '00000000-0000-4000-8000-000000000001'::uuid,
+SELECT
+    t.tenant_id,
     'MASKED',
     TRUE,
     TRUE,
     FALSE,
-    'SYSTEM',
-    'SYSTEM',
-    NOW(),
+    NULL,
     NOW()
-)
-ON CONFLICT (tenant_id) DO UPDATE SET
-    default_privacy_mode = EXCLUDED.default_privacy_mode,
-    require_owner_approval = EXCLUDED.require_owner_approval,
-    mask_pii_fields = EXCLUDED.mask_pii_fields,
-    mask_financial_summary = EXCLUDED.mask_financial_summary,
-    updated_by = 'SYSTEM',
-    updated_at = NOW();
+FROM tenants t
+WHERE t.tenant_code = 'MAA_CHHATRALAYA'
+
+ON CONFLICT (tenant_id)
+DO UPDATE
+SET
+    default_privacy_mode    = EXCLUDED.default_privacy_mode,
+    require_owner_approval  = EXCLUDED.require_owner_approval,
+    mask_pii_fields         = EXCLUDED.mask_pii_fields,
+    mask_financial_summary  = EXCLUDED.mask_financial_summary,
+    updated_at              = NOW();
+
+COMMIT;
