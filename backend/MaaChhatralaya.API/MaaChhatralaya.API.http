@@ -1,0 +1,6 @@
+@MaaChhatralaya.API_HostAddress = http://localhost:5282
+
+GET {{MaaChhatralaya.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
