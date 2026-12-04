@@ -10,6 +10,14 @@ public class HostelDbContext : DbContext
     {
     }
 
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(HostelDbContext).Assembly);
+
+        base.OnModelCreating(modelBuilder);
+    }
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
     public DbSet<SystemRole> SystemRoles => Set<SystemRole>();
