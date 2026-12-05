@@ -1,4 +1,5 @@
 using MaaChhatralaya.Domain.Entities;
+using MaaChhatralaya.Application.Security;
 
 namespace MaaChhatralaya.Application.Contracts;
 
@@ -9,4 +10,8 @@ public interface IUserService
     Task<User?> GetByUsernameAsync(string username);
 
     Task CreateAsync(User user);
+
+    Task<User?> LoginAsync(
+        string username,
+        string password);
 }

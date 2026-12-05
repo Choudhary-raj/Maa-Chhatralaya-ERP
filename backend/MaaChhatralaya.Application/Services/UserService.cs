@@ -1,6 +1,7 @@
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Domain.Interfaces;
+using MaaChhatralaya.Application.Security;
 
 namespace MaaChhatralaya.Application.Services;
 
@@ -27,8 +28,34 @@ public class UserService : IUserService
     }
 
     public async Task CreateAsync(User user)
+{
+    user.PasswordHash =
+        PasswordHasher.Hash(user.PasswordHash);
+
+    await _userRepository.AddAsync(user);
+}
+public async Task<User?> LoginAsync(
+    string username,
+    string password)
+{
+    var user = await _userRepository
+        .GetByUsernameAsync(username);
+
+    if (user is null)
     {
-        await _userRepository
-            .AddAsync(user);
+        return null;
     }
+
+    var isValidPassword =
+        PasswordHasher.Verify(
+            password,
+            user.PasswordHash);
+
+    if (!isValidPassword)
+    {
+        return null;
+    }
+
+    return user;
+}
 }
