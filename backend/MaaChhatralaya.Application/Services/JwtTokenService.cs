@@ -35,6 +35,12 @@ public sealed class JwtTokenService : IJwtTokenService
                 user.RoleId.ToString()),
 
             new Claim(
+                ClaimTypes.Role,
+                 user.RoleId == 1
+                  ? "SUPER_ADMIN"
+                  : "USER"),
+
+            new Claim(
                 "username",
                 user.Username)
         };

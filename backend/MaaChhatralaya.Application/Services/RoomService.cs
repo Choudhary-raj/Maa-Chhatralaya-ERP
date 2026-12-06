@@ -1,0 +1,55 @@
+using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Contracts;
+
+using MaaChhatralaya.Domain.Entities;
+using MaaChhatralaya.Domain.Interfaces;
+
+namespace MaaChhatralaya.Application.Services;
+
+public class RoomService : IRoomService
+{
+    private readonly IRoomRepository _roomRepository;
+
+    private readonly ICurrentUserService _currentUserService;
+
+    public RoomService(
+        IRoomRepository roomRepository,
+        ICurrentUserService currentUserService)
+    {
+        _roomRepository = roomRepository;
+        _currentUserService = currentUserService;
+    }
+
+    public async Task CreateAsync(
+        Room room)
+    {
+        room.TenantId =
+            _currentUserService.TenantId;
+
+        room.CreatedAt =
+            DateTime.UtcNow;
+
+        room.IsActive = true;
+
+        await _roomRepository
+            .AddAsync(room);
+    }
+
+    public async Task<Room?> GetByIdAsync(
+        long roomId)
+    {
+        return await _roomRepository
+            .GetByIdAsync(
+                roomId,
+                _currentUserService.TenantId);
+    }
+
+    public async Task<List<Room>> GetByBranchAsync(
+        long branchId)
+    {
+        return await _roomRepository
+            .GetByBranchAsync(
+                branchId,
+                _currentUserService.TenantId);
+    }
+}

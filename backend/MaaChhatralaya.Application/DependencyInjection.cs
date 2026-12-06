@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.Services;
 
@@ -9,9 +10,53 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(
         this IServiceCollection services)
     {
-        services.AddScoped<ITenantService, TenantService>();
+        services.AddScoped<
+            ITenantService,
+            TenantService>();
 
-        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<
+            IUserService,
+            UserService>();
+
+        services.AddScoped<
+            IBranchService,
+            BranchService>();
+
+        services.AddScoped<
+            IRoomService,
+            RoomService>();
+
+        services.AddScoped<
+            IJwtTokenService,
+            JwtTokenService>();
+
+        services.AddScoped<
+            IBedService,
+            BedService>();
+
+        services.AddScoped<
+            IStudentService,
+            StudentService>();
+
+        services.AddScoped<
+            IBedAllocationService,
+            BedAllocationService>();
+
+        services.AddScoped<
+            IFeeTransactionService,
+            FeeTransactionService>();
+
+        services.AddScoped<
+            IDashboardService,
+            DashboardService>();
+
+        services.AddScoped<
+            IFeeStructureService,
+            FeeStructureService>();
+
+        services.AddScoped<
+            IFinanceService,
+            FinanceService>();
 
         return services;
     }

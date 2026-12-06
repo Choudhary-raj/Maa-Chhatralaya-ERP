@@ -1,0 +1,43 @@
+using Microsoft.EntityFrameworkCore;
+
+using MaaChhatralaya.Domain.Entities;
+using MaaChhatralaya.Domain.Interfaces;
+using MaaChhatralaya.Persistence.Contexts;
+
+namespace MaaChhatralaya.Persistence.Repositories;
+
+public class StudentRepository : IStudentRepository
+{
+    private readonly HostelDbContext _context;
+
+    public StudentRepository(
+        HostelDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task AddAsync(Student student)
+    {
+        await _context.Students.AddAsync(student);
+
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task<Student?> GetByIdAsync(
+        long studentId,
+        long tenantId)
+    {
+        return await _context.Students
+            .FirstOrDefaultAsync(x =>
+                x.StudentId == studentId &&
+                x.TenantId == tenantId);
+    }
+
+    public async Task<List<Student>> GetAllAsync(
+        long tenantId)
+    {
+        return await _context.Students
+            .Where(x => x.TenantId == tenantId)
+            .ToListAsync();
+    }
+}

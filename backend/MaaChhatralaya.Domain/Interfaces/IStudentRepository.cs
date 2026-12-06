@@ -1,0 +1,15 @@
+using MaaChhatralaya.Domain.Entities;
+
+namespace MaaChhatralaya.Domain.Interfaces;
+
+public interface IStudentRepository
+{
+    Task AddAsync(Student student);
+
+    Task<Student?> GetByIdAsync(
+        long studentId,
+        long tenantId);
+
+    Task<List<Student>> GetAllAsync(
+        long tenantId);
+}
