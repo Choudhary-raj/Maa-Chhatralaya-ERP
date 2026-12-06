@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using MaaChhatralaya.API.Middlewares;
 
 using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Infrastructure.Services;
@@ -60,6 +61,8 @@ builder.Services.AddApplication();
 builder.Services.AddPersistence();
 
 var app = builder.Build();
+
+app.UseGlobalExceptionHandling();
 
 app.UseSwagger();
 
