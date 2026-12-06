@@ -1,5 +1,6 @@
 using MaaChhatralaya.Application.Contracts;
 using Microsoft.AspNetCore.Mvc;
+using MaaChhatralaya.Application.DTOs;
 
 namespace MaaChhatralaya.API.Controllers;
 
@@ -17,21 +18,17 @@ public class FeeCollectionController
     }
 
     [HttpPost("pay")]
-    public async Task<IActionResult> Pay(
-        long tenantId,
-        long studentId,
-        decimal amount,
-        string paymentMode,
-        string remarks)
-    {
-        await _service.PayFeeAsync(
-            tenantId,
-            studentId,
-            amount,
-            paymentMode,
-            remarks);
+public async Task<IActionResult> Pay(
+    CreateFeePaymentDto dto)
+{
+    await _service.PayFeeAsync(
+        dto.TenantId,
+        dto.StudentId,
+        dto.Amount,
+        dto.PaymentMode,
+        dto.Remarks);
 
-        return Ok(
-            "Fee collected successfully.");
-    }
+    return Ok(
+        "Fee collected successfully.");
+}
 }

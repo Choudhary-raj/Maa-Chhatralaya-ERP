@@ -1,12 +1,13 @@
+using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.DTOs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class FinanceController
-    : ControllerBase
+public class FinanceController : ControllerBase
 {
     private readonly IFinanceService _service;
 
@@ -26,6 +27,13 @@ public class FinanceController
                 .GetStudentLedgerAsync(
                     studentId);
 
-        return Ok(data);
+        return Ok(
+            new ApiResponse<StudentLedgerDto>
+            {
+                Success = true,
+                Message =
+                    "Student ledger retrieved successfully.",
+                Data = data
+            });
     }
 }
