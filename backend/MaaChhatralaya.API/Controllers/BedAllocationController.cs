@@ -29,4 +29,17 @@ public class BedAllocationController : ControllerBase
         return Ok(
             "Bed allocated successfully.");
     }
+
+    [HttpPost("checkout")]
+public async Task<IActionResult> Checkout(
+    long tenantId,
+    long studentId)
+{
+    await _service.CheckoutAsync(
+        tenantId,
+        studentId);
+
+    return Ok(
+        "Student checkout successful.");
+}
 }
