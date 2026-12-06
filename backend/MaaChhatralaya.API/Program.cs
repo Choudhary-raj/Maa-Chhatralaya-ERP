@@ -1,79 +1,116 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Serilog;
 using System.Text;
-using MaaChhatralaya.API.Middlewares;
 
+using MaaChhatralaya.API.Middlewares;
 using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Infrastructure.Services;
 using MaaChhatralaya.Application;
 using MaaChhatralaya.Persistence;
 
-var builder = WebApplication.CreateBuilder(args);
+Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .WriteTo.Console()
+    .WriteTo.File(
+        "logs/app-.txt",
+        rollingInterval: RollingInterval.Day)
+    .CreateLogger();
 
-builder.Services.AddControllers();
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-
-
-builder.Services.AddScoped<
-    ICurrentUserService,
-    CurrentUserService>();
-
-builder.Services.Configure<JwtSettings>(
-    builder.Configuration.GetSection("Jwt"));
-
-var jwtSettings =
-    builder.Configuration.GetSection("Jwt");
-
-var key =
-    jwtSettings["Key"];
-
-builder.Services.AddAuthentication(
-    JwtBearerDefaults.AuthenticationScheme)
-.AddJwtBearer(options =>
+try
 {
-    options.TokenValidationParameters =
-        new TokenValidationParameters
-        {
-            ValidateIssuer = true,
+    Log.Information(
+        "Starting MaaChhatralaya API");
 
-            ValidateAudience = true,
+    var builder =
+        WebApplication.CreateBuilder(args);
 
-            ValidateLifetime = true,
+    builder.Host.UseSerilog();
 
-            ValidateIssuerSigningKey = true,
+    builder.Services.AddControllers();
 
-            ValidIssuer = jwtSettings["Issuer"],
+    builder.Services.AddHttpContextAccessor();
 
-            ValidAudience = jwtSettings["Audience"],
+    builder.Services.AddEndpointsApiExplorer();
 
-            IssuerSigningKey =
-                new SymmetricSecurityKey(
-                    Encoding.UTF8.GetBytes(key!))
-        };
-});
+    builder.Services.AddSwaggerGen();
 
-builder.Services.AddAuthorization();
+    builder.Services.AddScoped<
+        ICurrentUserService,
+        CurrentUserService>();
 
-builder.Services.AddApplication();
+    builder.Services.Configure<JwtSettings>(
+        builder.Configuration.GetSection("Jwt"));
 
-builder.Services.AddPersistence();
+    var jwtSettings =
+        builder.Configuration
+            .GetSection("Jwt");
 
-var app = builder.Build();
+    var key =
+        jwtSettings["Key"];
 
-app.UseGlobalExceptionHandling();
+    builder.Services.AddAuthentication(
+        JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
 
-app.UseSwagger();
+                ValidateAudience = true,
 
-app.UseSwaggerUI();
+                ValidateLifetime = true,
 
-app.UseHttpsRedirection();
+                ValidateIssuerSigningKey = true,
 
-app.UseAuthentication();
+                ValidIssuer =
+                    jwtSettings["Issuer"],
 
-app.UseAuthorization();
+                ValidAudience =
+                    jwtSettings["Audience"],
 
-app.MapControllers();
+                IssuerSigningKey =
+                    new SymmetricSecurityKey(
+                        Encoding.UTF8.GetBytes(
+                            key!))
+            };
+    });
 
-app.Run();
+    builder.Services.AddAuthorization();
+
+    builder.Services.AddApplication();
+
+    builder.Services.AddPersistence();
+
+    var app = builder.Build();
+
+    app.UseGlobalExceptionHandling();
+
+    app.UseSwagger();
+
+    app.UseSwaggerUI();
+
+    app.UseHttpsRedirection();
+
+    app.UseAuthentication();
+
+    app.UseAuthorization();
+
+    app.MapControllers();
+
+    Log.Information(
+        "MaaChhatralaya API Started Successfully");
+
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(
+        ex,
+        "Application startup failed");
+}
+finally
+{
+    Log.CloseAndFlush();
+}

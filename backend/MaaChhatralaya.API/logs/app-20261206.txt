@@ -1,0 +1,7 @@
+2026-12-06 16:01:49.206 +05:30 [INF] Starting MaaChhatralaya API
+2026-12-06 16:01:50.041 +05:30 [INF] MaaChhatralaya API Started Successfully
+2026-12-06 16:01:50.058 +05:30 [INF] User profile is available. Using 'C:\Users\choud\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-12-06 16:01:50.132 +05:30 [INF] Now listening on: http://localhost:5282
+2026-12-06 16:01:50.135 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-06 16:01:50.136 +05:30 [INF] Hosting environment: Development
+2026-12-06 16:01:50.136 +05:30 [INF] Content root path: C:\Dev\Maa-Chhatralaya-Hostel-App\backend\MaaChhatralaya.API
