@@ -45,6 +45,31 @@ public class UserService : IUserService
         await _userRepository.AddAsync(user);
     }
 
+public async Task<User?> LoginAsync(
+    string username,
+    string password)
+{
+    var user = await _userRepository
+        .GetByUsernameAsync(username);
+
+    if (user is null)
+    {
+        return null;
+    }
+
+    var isValidPassword =
+        PasswordHasher.Verify(
+            password,
+            user.PasswordHash);
+
+    if (!isValidPassword)
+    {
+        return null;
+    }
+
+    return user;
+}
+
     public async Task AssignRoleAsync(
         long userId,
         long roleId)

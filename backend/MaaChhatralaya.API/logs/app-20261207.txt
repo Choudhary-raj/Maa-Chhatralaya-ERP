@@ -264,3 +264,11 @@ LIMIT 1
 2026-12-07 19:50:15.979 +05:30 [INF] Executed endpoint 'MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API)'
 2026-12-07 19:50:15.981 +05:30 [INF] Request finished HTTP/1.1 POST http://localhost:5282/api/Auth/login - 200 null application/json; charset=utf-8 300.8193ms
 2026-12-07 21:20:45.246 +05:30 [INF] Application is shutting down...
+2026-12-07 21:21:08.969 +05:30 [INF] Starting MaaChhatralaya API
+2026-12-07 21:21:09.174 +05:30 [INF] MaaChhatralaya API Started Successfully
+2026-12-07 21:21:09.189 +05:30 [INF] User profile is available. Using 'C:\Users\choud\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-12-07 21:21:09.259 +05:30 [INF] Now listening on: http://localhost:5282
+2026-12-07 21:21:09.262 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-07 21:21:09.263 +05:30 [INF] Hosting environment: Development
+2026-12-07 21:21:09.264 +05:30 [INF] Content root path: C:\Dev\Maa-Chhatralaya-Hostel-App\backend\MaaChhatralaya.API
+2026-12-07 21:30:00.014 +05:30 [INF] Application is shutting down...
