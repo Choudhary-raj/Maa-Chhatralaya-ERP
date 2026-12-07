@@ -272,3 +272,27 @@ LIMIT 1
 2026-12-07 21:21:09.263 +05:30 [INF] Hosting environment: Development
 2026-12-07 21:21:09.264 +05:30 [INF] Content root path: C:\Dev\Maa-Chhatralaya-Hostel-App\backend\MaaChhatralaya.API
 2026-12-07 21:30:00.014 +05:30 [INF] Application is shutting down...
+2026-12-07 22:02:08.068 +05:30 [INF] Starting MaaChhatralaya API
+2026-12-07 22:02:08.770 +05:30 [INF] MaaChhatralaya API Started Successfully
+2026-12-07 22:02:08.789 +05:30 [INF] User profile is available. Using 'C:\Users\choud\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-12-07 22:02:08.860 +05:30 [INF] Now listening on: http://localhost:5282
+2026-12-07 22:02:08.863 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-07 22:02:08.864 +05:30 [INF] Hosting environment: Development
+2026-12-07 22:02:08.864 +05:30 [INF] Content root path: C:\Dev\Maa-Chhatralaya-Hostel-App\backend\MaaChhatralaya.API
+2026-12-07 22:02:16.185 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.html - null null
+2026-12-07 22:02:16.320 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.html - 304 null null 138.3984ms
+2026-12-07 22:02:16.360 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui.css - null null
+2026-12-07 22:02:16.362 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.css - null null
+2026-12-07 22:02:16.364 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.js - null null
+2026-12-07 22:02:16.364 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-standalone-preset.js - null null
+2026-12-07 22:02:16.364 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-bundle.js - null null
+2026-12-07 22:02:16.371 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.js - 304 null null 7.0654ms
+2026-12-07 22:02:16.378 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui.css - 304 null null 18.8451ms
+2026-12-07 22:02:16.378 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.css - 304 null null 15.6884ms
+2026-12-07 22:02:16.380 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-standalone-preset.js - 304 null null 16.5347ms
+2026-12-07 22:02:16.402 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-bundle.js - 304 null null 38.1199ms
+2026-12-07 22:02:16.575 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/v1/swagger.json - null null
+2026-12-07 22:02:16.582 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/favicon-32x32.png - null null
+2026-12-07 22:02:16.593 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/favicon-32x32.png - 304 null null 10.6099ms
+2026-12-07 22:02:16.748 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/v1/swagger.json - 200 null application/json;charset=utf-8 172.7468ms
+2026-12-07 22:05:15.766 +05:30 [INF] Application is shutting down...

@@ -18,6 +18,8 @@ public class User
 
     public long RoleId { get; set; }
 
+    public SystemRole? Role { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime CreatedAt { get; set; }

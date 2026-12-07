@@ -17,15 +17,15 @@ public class UserRepository : IUserRepository
     }
 
     public async Task<User?> GetByIdAsync(
-        long userId,
-        long tenantId)
-    {
-        return await _context.Users
-            .FirstOrDefaultAsync(
-                x =>
-                    x.UserId == userId &&
-                    x.TenantId == tenantId);
-    }
+    long userId,
+    long tenantId)
+{
+    return await _context.Users
+        .FirstOrDefaultAsync(
+            x =>
+                x.UserId == userId &&
+                x.TenantId == tenantId);
+}
 
     public async Task<User?> GetByUsernameAsync(
         string username)

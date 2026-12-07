@@ -42,12 +42,12 @@ public sealed class JwtTokenService : IJwtTokenService
         user.TenantId.ToString()),
 
     new Claim(
-        "RoleId",
-        user.RoleId.ToString()),
+    "RoleId",
+    user.RoleId.ToString()),
 
-    new Claim(
-        ClaimTypes.Role,
-        user.RoleId.ToString())
+new Claim(
+    ClaimTypes.Role,
+    user.Role?.RoleCode ?? string.Empty)
 };
         var key = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(
