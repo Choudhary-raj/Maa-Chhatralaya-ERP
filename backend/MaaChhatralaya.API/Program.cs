@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using FluentValidation;
+using FluentValidation.AspNetCore;
 
+using MaaChhatralaya.Application.Validators;
 using Serilog;
 using System.Text;
 
@@ -28,7 +31,15 @@ try
 
     builder.Host.UseSerilog();
 
-    builder.Services.AddControllers();
+    builder.Services
+    .AddControllers();
+
+builder.Services
+    .AddFluentValidationAutoValidation();
+
+builder.Services
+    .AddValidatorsFromAssemblyContaining<
+        CreateStudentRequestValidator>();
 
     builder.Services.AddHttpContextAccessor();
 
