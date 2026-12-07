@@ -1,0 +1,76 @@
+using MaaChhatralaya.API.Models;
+using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.DTOs.Attendance;
+using MaaChhatralaya.Domain.Entities;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MaaChhatralaya.API.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class AttendanceController : ControllerBase
+{
+    private readonly IAttendanceService _attendanceService;
+
+    public AttendanceController(
+        IAttendanceService attendanceService)
+    {
+        _attendanceService = attendanceService;
+    }
+
+    [HttpPost("mark")]
+    public async Task<IActionResult> MarkAttendance(
+        MarkAttendanceRequest request)
+    {
+        var attendance = new Attendance
+        {
+            StudentId = request.StudentId,
+            IsPresent = request.IsPresent,
+            Remarks = request.Remarks
+        };
+
+        await _attendanceService
+            .MarkAttendanceAsync(
+                attendance);
+
+        return Ok(
+            ApiResponse<bool>
+                .SuccessResponse(
+                    true,
+                    "Attendance marked successfully."));
+    }
+
+    [HttpGet("student/{studentId:long}")]
+    public async Task<IActionResult> GetByStudent(
+        long studentId)
+    {
+        var records =
+            await _attendanceService
+                .GetByStudentIdAsync(
+                    studentId);
+
+        return Ok(
+            ApiResponse<IEnumerable<Attendance>>
+                .SuccessResponse(
+                    records,
+                    "Attendance history retrieved successfully."));
+    }
+
+    [HttpGet("date/{date}")]
+    public async Task<IActionResult> GetByDate(
+        DateTime date)
+    {
+        var records =
+            await _attendanceService
+                .GetByDateAsync(
+                    date);
+
+        return Ok(
+            ApiResponse<IEnumerable<Attendance>>
+                .SuccessResponse(
+                    records,
+                    "Attendance records retrieved successfully."));
+    }
+}
