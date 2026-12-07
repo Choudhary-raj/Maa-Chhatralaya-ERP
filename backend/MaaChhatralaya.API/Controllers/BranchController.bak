@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs.Beds;
-
 using MaaChhatralaya.Domain.Entities;
 
 namespace MaaChhatralaya.API.Controllers;
@@ -11,15 +11,6 @@ namespace MaaChhatralaya.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class BedController : ControllerBase
-{
-    private readonly IBedService _bedService;
-
-    public BedController(
-        IBedService bedService)
-    {
-        _bedService = bedService;
-    }
 
     [HttpPost]
     public async Task<IActionResult> Create(
@@ -33,7 +24,11 @@ public class BedController : ControllerBase
 
         await _bedService.CreateAsync(bed);
 
-        return Ok("Bed Created Successfully");
+        return Ok(
+            ApiResponse<bool>
+                .SuccessResponse(
+                    true,
+                    "Bed created successfully."));
     }
 
     [HttpGet("{id:long}")]
@@ -45,10 +40,13 @@ public class BedController : ControllerBase
 
         if (bed is null)
         {
-            return NotFound();
+            return NotFound(
+                ApiResponse<object>
+                    .FailureResponse(
+                        "Bed not found."));
         }
 
-        return Ok(new BedResponse
+        var response = new BedResponse
         {
             BedId = bed.BedId,
             TenantId = bed.TenantId,
@@ -56,7 +54,13 @@ public class BedController : ControllerBase
             BedNumber = bed.BedNumber,
             IsOccupied = bed.IsOccupied,
             IsActive = bed.IsActive
-        });
+        };
+
+        return Ok(
+            ApiResponse<BedResponse>
+                .SuccessResponse(
+                    response,
+                    "Bed retrieved successfully."));
     }
 
     [HttpGet("room/{roomId:long}")]
@@ -67,7 +71,7 @@ public class BedController : ControllerBase
             await _bedService
                 .GetByRoomAsync(roomId);
 
-        return Ok(
+        var response =
             beds.Select(x =>
                 new BedResponse
                 {
@@ -77,6 +81,12 @@ public class BedController : ControllerBase
                     BedNumber = x.BedNumber,
                     IsOccupied = x.IsOccupied,
                     IsActive = x.IsActive
-                }));
+                });
+
+        return Ok(
+            ApiResponse<IEnumerable<BedResponse>>
+                .SuccessResponse(
+                    response,
+                    "Beds retrieved successfully."));
     }
 }

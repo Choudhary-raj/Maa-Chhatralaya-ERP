@@ -1,13 +1,14 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+
 using Serilog;
 using System.Text;
 
 using MaaChhatralaya.API.Middlewares;
 using MaaChhatralaya.Application.Common;
-using MaaChhatralaya.Infrastructure.Services;
 using MaaChhatralaya.Application;
 using MaaChhatralaya.Persistence;
+using MaaChhatralaya.Infrastructure.Services;
 
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information()
@@ -34,13 +35,14 @@ try
     builder.Services.AddEndpointsApiExplorer();
 
     builder.Services.AddSwaggerGen();
-
+        
     builder.Services.AddScoped<
         ICurrentUserService,
         CurrentUserService>();
 
     builder.Services.Configure<JwtSettings>(
-        builder.Configuration.GetSection("Jwt"));
+        builder.Configuration
+            .GetSection("Jwt"));
 
     var jwtSettings =
         builder.Configuration
@@ -57,11 +59,8 @@ try
             new TokenValidationParameters
             {
                 ValidateIssuer = true,
-
                 ValidateAudience = true,
-
                 ValidateLifetime = true,
-
                 ValidateIssuerSigningKey = true,
 
                 ValidIssuer =

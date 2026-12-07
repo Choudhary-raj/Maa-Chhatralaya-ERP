@@ -1,12 +1,16 @@
-using MaaChhatralaya.Application.Contracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+
+using MaaChhatralaya.API.Models;
+using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.DTOs;
 
 namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class DashboardController
-    : ControllerBase
+[Authorize(Roles = "SUPER_ADMIN")]
+public class DashboardController : ControllerBase
 {
     private readonly IDashboardService _service;
 
@@ -24,6 +28,10 @@ public class DashboardController
             await _service
                 .GetSummaryAsync();
 
-        return Ok(data);
+        return Ok(
+            ApiResponse<DashboardSummaryDto>
+                .SuccessResponse(
+                    data,
+                    "Dashboard summary retrieved successfully."));
     }
 }

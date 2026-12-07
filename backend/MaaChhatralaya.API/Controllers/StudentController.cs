@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs.Students;
-
 using MaaChhatralaya.Domain.Entities;
 
 namespace MaaChhatralaya.API.Controllers;
@@ -38,7 +38,11 @@ public class StudentController : ControllerBase
 
         await _studentService.CreateAsync(student);
 
-        return Ok("Student Admitted Successfully");
+        return Ok(
+            ApiResponse<bool>
+                .SuccessResponse(
+                    true,
+                    "Student admitted successfully."));
     }
 
     [HttpGet("{id:long}")]
@@ -50,10 +54,17 @@ public class StudentController : ControllerBase
 
         if (student is null)
         {
-            return NotFound();
+            return NotFound(
+                ApiResponse<object>
+                    .FailureResponse(
+                        "Student not found."));
         }
 
-        return Ok(student);
+        return Ok(
+            ApiResponse<Student>
+                .SuccessResponse(
+                    student,
+                    "Student retrieved successfully."));
     }
 
     [HttpGet]
@@ -62,6 +73,10 @@ public class StudentController : ControllerBase
         var students =
             await _studentService.GetAllAsync();
 
-        return Ok(students);
+        return Ok(
+            ApiResponse<IEnumerable<Student>>
+                .SuccessResponse(
+                    students,
+                    "Students retrieved successfully."));
     }
 }

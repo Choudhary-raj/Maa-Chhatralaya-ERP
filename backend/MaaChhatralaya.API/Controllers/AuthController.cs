@@ -1,8 +1,7 @@
-using MaaChhatralaya.Application.DTOs.Users;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs.Auth;
+using MaaChhatralaya.Application.DTOs.Users;
 using Microsoft.AspNetCore.Mvc;
-
 
 namespace MaaChhatralaya.API.Controllers;
 
@@ -11,7 +10,7 @@ namespace MaaChhatralaya.API.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IUserService _userService;
-private readonly IJwtTokenService _jwtTokenService;
+    private readonly IJwtTokenService _jwtTokenService;
 
     public AuthController(
         IUserService userService,
@@ -36,15 +35,15 @@ private readonly IJwtTokenService _jwtTokenService;
         }
 
         var token = _jwtTokenService
-    .GenerateToken(user);
+            .GenerateToken(user);
 
-return Ok(new LoginResponse
-{
-    Token = token,
-    UserId = user.UserId,
-    TenantId = user.TenantId,
-    RoleId = user.RoleId,
-    Username = user.Username
-});
+        return Ok(new LoginResponse
+        {
+            Token = token,
+            UserId = user.UserId,
+            TenantId = user.TenantId,
+            RoleId = user.RoleId,
+            Username = user.Username
+        });
     }
 }
