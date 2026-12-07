@@ -1,9 +1,10 @@
-using System.Net;
 using System.Text.Json;
+
+using MaaChhatralaya.API.Models;
 
 namespace MaaChhatralaya.API.Middlewares;
 
-public class ExceptionMiddleware
+public sealed class ExceptionMiddleware
 {
     private readonly RequestDelegate _next;
 
@@ -22,22 +23,24 @@ public class ExceptionMiddleware
         }
         catch (Exception ex)
         {
+            context.Response.StatusCode = 500;
+
             context.Response.ContentType =
                 "application/json";
 
-            context.Response.StatusCode =
-                (int)HttpStatusCode.BadRequest;
-
             var response =
-                new
+                new ErrorResponse
                 {
                     Success = false,
                     Message = ex.Message
                 };
 
-            await context.Response.WriteAsync(
+            var json =
                 JsonSerializer.Serialize(
-                    response));
+                    response);
+
+            await context.Response
+                .WriteAsync(json);
         }
     }
 }

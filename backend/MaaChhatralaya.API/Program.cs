@@ -92,6 +92,8 @@ try
 
     app.UseHttpsRedirection();
 
+    app.UseGlobalExceptionHandling();
+    
     app.UseAuthentication();
 
     app.UseAuthorization();
