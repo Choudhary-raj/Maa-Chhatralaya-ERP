@@ -66,4 +66,120 @@ public async Task<IActionResult> GetAll()
                 "Beds retrieved successfully."));
 }
 
+[HttpGet("{id:long}")]
+public async Task<IActionResult> GetById(
+    long id)
+{
+    var bed =
+        await _bedService
+            .GetByIdAsync(id);
+
+    if (bed is null)
+    {
+        return NotFound(
+            ApiResponse<object>
+                .FailureResponse(
+                    "Bed not found."));
+    }
+
+    var response = new BedResponse
+    {
+        BedId = bed.BedId,
+        TenantId = bed.TenantId,
+        RoomId = bed.RoomId,
+        BedNumber = bed.BedNumber,
+        IsOccupied = bed.IsOccupied,
+        IsActive = bed.IsActive
+    };
+
+    return Ok(
+        ApiResponse<BedResponse>
+            .SuccessResponse(
+                response,
+                "Bed retrieved successfully."));
+}
+
+[HttpGet("room/{roomId:long}")]
+public async Task<IActionResult> GetByRoom(
+    long roomId)
+{
+    var beds =
+        await _bedService
+            .GetByRoomAsync(roomId);
+
+    var response =
+        beds.Select(x =>
+            new BedResponse
+            {
+                BedId = x.BedId,
+                TenantId = x.TenantId,
+                RoomId = x.RoomId,
+                BedNumber = x.BedNumber,
+                IsOccupied = x.IsOccupied,
+                IsActive = x.IsActive
+            });
+
+    return Ok(
+        ApiResponse<IEnumerable<BedResponse>>
+            .SuccessResponse(
+                response,
+                "Beds retrieved successfully."));
+}
+
+[HttpPut("{id:long}")]
+public async Task<IActionResult> Update(
+    long id,
+    UpdateBedRequest request)
+{
+    var bed =
+        await _bedService
+            .GetByIdAsync(id);
+
+    if (bed is null)
+    {
+        return NotFound(
+            ApiResponse<object>
+                .FailureResponse(
+                    "Bed not found."));
+    }
+
+    bed.BedNumber =
+        request.BedNumber;
+
+    await _bedService
+        .UpdateAsync(bed);
+
+    return Ok(
+        ApiResponse<bool>
+            .SuccessResponse(
+                true,
+                "Bed updated successfully."));
+}
+
+[HttpPatch("{id:long}/deactivate")]
+public async Task<IActionResult> Deactivate(
+    long id)
+{
+    var bed =
+        await _bedService
+            .GetByIdAsync(id);
+
+    if (bed is null)
+    {
+        return NotFound(
+            ApiResponse<object>
+                .FailureResponse(
+                    "Bed not found."));
+    }
+
+    await _bedService
+        .DeactivateAsync(bed);
+
+    return Ok(
+        ApiResponse<bool>
+            .SuccessResponse(
+                true,
+                "Bed deactivated successfully."));
+}
+
 }
