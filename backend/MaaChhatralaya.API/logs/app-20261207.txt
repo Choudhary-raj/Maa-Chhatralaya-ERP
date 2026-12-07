@@ -1,0 +1,72 @@
+2026-12-07 18:16:40.310 +05:30 [INF] Starting MaaChhatralaya API
+2026-12-07 18:16:41.090 +05:30 [INF] MaaChhatralaya API Started Successfully
+2026-12-07 18:16:41.109 +05:30 [INF] User profile is available. Using 'C:\Users\choud\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-12-07 18:16:41.175 +05:30 [INF] Now listening on: http://localhost:5282
+2026-12-07 18:16:41.179 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-07 18:16:41.180 +05:30 [INF] Hosting environment: Development
+2026-12-07 18:16:41.180 +05:30 [INF] Content root path: C:\Dev\Maa-Chhatralaya-Hostel-App\backend\MaaChhatralaya.API
+2026-12-07 18:16:49.473 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.html - null null
+2026-12-07 18:16:49.593 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.html - 304 null null 120.9358ms
+2026-12-07 18:16:49.645 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.css - null null
+2026-12-07 18:16:49.645 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.js - null null
+2026-12-07 18:16:49.645 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-standalone-preset.js - null null
+2026-12-07 18:16:49.645 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-bundle.js - null null
+2026-12-07 18:16:49.645 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui.css - null null
+2026-12-07 18:16:49.653 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.js - 304 null null 9.1638ms
+2026-12-07 18:16:49.659 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.css - 304 null null 15.0134ms
+2026-12-07 18:16:49.662 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-standalone-preset.js - 304 null null 17.3662ms
+2026-12-07 18:16:49.684 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-bundle.js - 304 null null 40.1231ms
+2026-12-07 18:16:49.686 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui.css - 304 null null 40.8856ms
+2026-12-07 18:16:49.829 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/v1/swagger.json - null null
+2026-12-07 18:16:49.833 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/favicon-32x32.png - null null
+2026-12-07 18:16:49.840 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/favicon-32x32.png - 304 null null 6.3285ms
+2026-12-07 18:16:49.935 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/v1/swagger.json - 200 null application/json;charset=utf-8 106.2558ms
+2026-12-07 18:17:03.761 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/api/Dashboard/summary - null null
+2026-12-07 18:17:03.773 +05:30 [WRN] Failed to determine the https port for redirect.
+2026-12-07 18:17:03.825 +05:30 [INF] Authorization failed. These requirements were not met:
+RolesAuthorizationRequirement:User.IsInRole must be true for one of the following roles: (SUPER_ADMIN)
+2026-12-07 18:17:03.832 +05:30 [INF] AuthenticationScheme: Bearer was challenged.
+2026-12-07 18:17:03.834 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/api/Dashboard/summary - 401 0 null 73.0113ms
+2026-12-07 18:20:35.791 +05:30 [INF] Request starting HTTP/1.1 POST http://localhost:5282/api/Auth/login - application/json 52
+2026-12-07 18:20:35.814 +05:30 [INF] Executing endpoint 'MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API)'
+2026-12-07 18:20:35.852 +05:30 [INF] Route matched with {action = "Login", controller = "Auth"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] Login(MaaChhatralaya.Application.DTOs.Auth.LoginRequest) on controller MaaChhatralaya.API.Controllers.AuthController (MaaChhatralaya.API).
+2026-12-07 18:20:36.476 +05:30 [INF] Executed action MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API) in 615.0526ms
+2026-12-07 18:20:36.478 +05:30 [INF] Executed endpoint 'MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API)'
+2026-12-07 18:20:36.488 +05:30 [INF] Request finished HTTP/1.1 POST http://localhost:5282/api/Auth/login - 500 null application/json 696.9562ms
+2026-12-07 18:37:22.108 +05:30 [INF] Starting MaaChhatralaya API
+2026-12-07 18:37:22.546 +05:30 [INF] MaaChhatralaya API Started Successfully
+2026-12-07 18:37:22.575 +05:30 [INF] User profile is available. Using 'C:\Users\choud\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-12-07 18:37:22.705 +05:30 [INF] Now listening on: http://localhost:5282
+2026-12-07 18:37:22.712 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-07 18:37:22.715 +05:30 [INF] Hosting environment: Development
+2026-12-07 18:37:22.718 +05:30 [INF] Content root path: C:\Dev\Maa-Chhatralaya-Hostel-App\backend\MaaChhatralaya.API
+2026-12-07 18:38:51.034 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.html - null null
+2026-12-07 18:38:51.167 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.html - 304 null null 135.7927ms
+2026-12-07 18:38:51.201 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-standalone-preset.js - null null
+2026-12-07 18:38:51.201 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.js - null null
+2026-12-07 18:38:51.201 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui.css - null null
+2026-12-07 18:38:51.201 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-bundle.js - null null
+2026-12-07 18:38:51.201 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.css - null null
+2026-12-07 18:38:51.208 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.js - 304 null null 6.7926ms
+2026-12-07 18:38:51.214 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.css - 304 null null 13.2591ms
+2026-12-07 18:38:51.214 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui.css - 304 null null 13.2657ms
+2026-12-07 18:38:51.214 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-standalone-preset.js - 304 null null 13.0226ms
+2026-12-07 18:38:51.224 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-bundle.js - 304 null null 22.7511ms
+2026-12-07 18:38:51.358 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/v1/swagger.json - null null
+2026-12-07 18:38:51.363 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/favicon-32x32.png - null null
+2026-12-07 18:38:51.369 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/favicon-32x32.png - 304 null null 6.5572ms
+2026-12-07 18:38:51.496 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/v1/swagger.json - 200 null application/json;charset=utf-8 138.2764ms
+2026-12-07 18:39:24.951 +05:30 [INF] Request starting HTTP/1.1 POST http://localhost:5282/api/Auth/login - application/json 52
+2026-12-07 18:39:24.961 +05:30 [WRN] Failed to determine the https port for redirect.
+2026-12-07 18:39:24.990 +05:30 [INF] Executing endpoint 'MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API)'
+2026-12-07 18:39:25.010 +05:30 [INF] Route matched with {action = "Login", controller = "Auth"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] Login(MaaChhatralaya.Application.DTOs.Auth.LoginRequest) on controller MaaChhatralaya.API.Controllers.AuthController (MaaChhatralaya.API).
+2026-12-07 18:39:26.155 +05:30 [INF] Executed DbCommand (51ms) [Parameters=[@username='?'], CommandType='"Text"', CommandTimeout='30']
+SELECT u."UserId", u."CreatedAt", u."Email", u."FullName", u."IsActive", u."PasswordHash", u."Phone", u."RoleId", u."TenantId", u."Username"
+FROM users AS u
+WHERE u."Username" = @username
+LIMIT 1
+2026-12-07 18:39:26.492 +05:30 [INF] Executing ObjectResult, writing value of type 'Microsoft.AspNetCore.Mvc.ProblemDetails'.
+2026-12-07 18:39:26.532 +05:30 [INF] Executed action MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API) in 1518.0151ms
+2026-12-07 18:39:26.534 +05:30 [INF] Executed endpoint 'MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API)'
+2026-12-07 18:39:26.544 +05:30 [INF] Request finished HTTP/1.1 POST http://localhost:5282/api/Auth/login - 401 null application/problem+json; charset=utf-8 1593.3607ms
+2026-12-07 19:06:31.886 +05:30 [INF] Application is shutting down...

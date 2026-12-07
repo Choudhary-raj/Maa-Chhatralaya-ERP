@@ -10,7 +10,6 @@ namespace MaaChhatralaya.Application.Services;
 public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
-
     private readonly ICurrentUserService _currentUserService;
 
     public UserService(
@@ -23,20 +22,18 @@ public class UserService : IUserService
 
     public async Task<User?> GetByIdAsync(long userId)
     {
-        var tenantId =
-            _currentUserService.TenantId;
+        var tenantId = _currentUserService.TenantId;
 
-        return await _userRepository
-            .GetByIdAsync(
-                userId,
-                tenantId);
+        return await _userRepository.GetByIdAsync(
+            userId,
+            tenantId);
     }
 
     public async Task<User?> GetByUsernameAsync(
         string username)
     {
-        return await _userRepository
-            .GetByUsernameAsync(username);
+        return await _userRepository.GetByUsernameAsync(
+            username);
     }
 
     public async Task CreateAsync(User user)
@@ -45,8 +42,7 @@ public class UserService : IUserService
             PasswordHasher.Hash(
                 user.PasswordHash);
 
-        await _userRepository
-            .AddAsync(user);
+        await _userRepository.AddAsync(user);
     }
 
     public async Task<User?> LoginAsync(
@@ -77,37 +73,33 @@ public class UserService : IUserService
     public async Task AssignRoleAsync(
         long userId,
         long roleId)
-{
-        await _userRepository
-            .AssignRoleAsync(
-                userId,
-                roleId);
-}
+    {
+        await _userRepository.AssignRoleAsync(
+            userId,
+            roleId);
+    }
 
-public async Task<List<User>> GetAllAsync()
-{
-    return await _userRepository
-        .GetAllAsync();
-}
+    public async Task<List<User>> GetAllAsync()
+    {
+        return await _userRepository.GetAllAsync();
+    }
 
-public async Task<bool> UsernameExistsAsync(
-    string username)
-{
-    var user = await _userRepository
-        .GetByUsernameAsync(username);
+    public async Task<bool> UsernameExistsAsync(
+        string username)
+    {
+        var user = await _userRepository
+            .GetByUsernameAsync(username);
 
-    return user is not null;
-}
+        return user is not null;
+    }
 
-public async Task UpdateAsync(User user)
-{
-    await _userRepository
-        .UpdateAsync(user);
-}
+    public async Task UpdateAsync(User user)
+    {
+        await _userRepository.UpdateAsync(user);
+    }
 
-public async Task DeactivateAsync(User user)
-{
-    await _userRepository
-        .DeactivateAsync(user);
-}
+    public async Task DeactivateAsync(User user)
+    {
+        await _userRepository.DeactivateAsync(user);
+    }
 }
