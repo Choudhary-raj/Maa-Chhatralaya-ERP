@@ -68,7 +68,7 @@ public class BedAllocationService : IBedAllocationService
         {
             StudentId = studentId,
             BedId = bedId,
-            AllocationDate = DateTime.UtcNow,
+            AllocatedDate = DateTime.UtcNow,
             IsActive = true
         };
 
@@ -120,7 +120,7 @@ public class BedAllocationService : IBedAllocationService
             "Bed not found.");
     }
 
-    allocation.CheckoutDate =
+    allocation.ReleasedDate =
         DateTime.UtcNow;
 
     allocation.IsActive = false;

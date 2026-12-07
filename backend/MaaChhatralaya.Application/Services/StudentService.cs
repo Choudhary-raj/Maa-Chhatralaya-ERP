@@ -11,14 +11,17 @@ public class StudentService : IStudentService
     private readonly IStudentRepository _studentRepository;
 
     private readonly ICurrentUserService _currentUserService;
+    private readonly IAuditLogService _auditLogService;
 
     public StudentService(
-        IStudentRepository studentRepository,
-        ICurrentUserService currentUserService)
-    {
-        _studentRepository = studentRepository;
-        _currentUserService = currentUserService;
-    }
+    IStudentRepository studentRepository,
+    ICurrentUserService currentUserService,
+    IAuditLogService auditLogService)
+{
+    _studentRepository = studentRepository;
+    _currentUserService = currentUserService;
+    _auditLogService = auditLogService;
+}
 
     public async Task CreateAsync(Student student)
     {
@@ -28,9 +31,37 @@ public class StudentService : IStudentService
         student.IsActive = true;
         student.CreatedAt = DateTime.UtcNow;
 
-        await _studentRepository.AddAsync(student);
+        await _studentRepository
+    .UpdateAsync(student);
+
+await _auditLogService.LogAsync(
+    "Student",
+    "Update",
+    "Student",
+    student.StudentId,
+    $"Student '{student.FullName}' updated.");
+    
+    await _studentRepository.AddAsync(student);
+        await _auditLogService.LogAsync(
+        "Student",
+        "Create",
+        "Student",
+        student.StudentId,
+        $"Student '{student.FullName}' admitted.");
+
+await _studentRepository
+    .DeactivateAsync(student);
+
+await _auditLogService.LogAsync(
+    "Student",
+    "Deactivate",
+    "Student",
+    student.StudentId,
+    $"Student '{student.FullName}' deactivated.");
+
     }
 
+    
     public async Task<Student?> GetByIdAsync(
         long studentId)
     {
@@ -44,4 +75,19 @@ public class StudentService : IStudentService
         return await _studentRepository.GetAllAsync(
             _currentUserService.TenantId);
     }
+
+    public async Task UpdateAsync(
+    Student student)
+{
+    await _studentRepository
+        .UpdateAsync(student);
+}
+
+public async Task DeactivateAsync(
+    Student student)
+{
+    await _studentRepository
+        .DeactivateAsync(student);
+}
+
 }

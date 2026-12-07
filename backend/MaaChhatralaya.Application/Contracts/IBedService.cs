@@ -11,4 +11,11 @@ public interface IBedService
 
     Task<List<Bed>> GetByRoomAsync(
         long roomId);
+
+    Task<List<Bed>> GetAllAsync();
+
+    Task UpdateAsync(Bed bed);
+
+    Task DeactivateAsync(Bed bed);
+    
 }

@@ -58,6 +58,36 @@ public static class DependencyInjection
             IFinanceService,
             FinanceService>();
 
+        services.AddScoped<
+            IRoleService,
+            RoleService>();
+
+        services.AddScoped<
+            IAttendanceService,
+            AttendanceService>();
+
+        services.AddScoped<
+            IVisitorService,
+            VisitorService>();
+
+        services.AddScoped<
+            IComplaintService,
+            ComplaintService>();
+
+        services.AddScoped<
+            IInventoryService,
+            InventoryService>();
+
+        services.AddScoped<
+            IAuditLogService,
+            AuditLogService>();
+        services.AddScoped<
+            INotificationService,
+            NotificationService>();
+
+
         return services;
+
+
     }
 }

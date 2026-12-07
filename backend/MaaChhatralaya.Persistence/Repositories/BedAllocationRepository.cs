@@ -49,7 +49,8 @@ public class BedAllocationRepository
 {
     return await _context.BedAllocations
         .FirstOrDefaultAsync(
-            x => x.Id == allocationId);
+            x => x.AllocationId == allocationId
+);
 }
 
 public Task UpdateAsync(

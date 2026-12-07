@@ -48,4 +48,32 @@ public class BedService : IBedService
             roomId,
             _currentUserService.TenantId);
     }
+
+    public async Task<List<Bed>> GetAllAsync()
+{
+    return await _bedRepository
+        .GetAllAsync(
+            _currentUserService.TenantId);
+}
+
+public async Task UpdateAsync(
+    Bed bed)
+{
+    await _bedRepository
+        .UpdateAsync(bed);
+
+    await _bedRepository
+        .SaveChangesAsync();
+}
+
+public async Task DeactivateAsync(
+    Bed bed)
+{
+    await _bedRepository
+        .DeactivateAsync(bed);
+
+    await _bedRepository
+        .SaveChangesAsync();
+}
+
 }

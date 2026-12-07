@@ -40,4 +40,25 @@ public class StudentRepository : IStudentRepository
             .Where(x => x.TenantId == tenantId)
             .ToListAsync();
     }
+
+    public async Task UpdateAsync(
+    Student student)
+{
+    _context.Students.Update(student);
+
+    await _context.SaveChangesAsync();
+}
+
+public async Task DeactivateAsync(
+    Student student)
+{
+    student.IsActive = false;
+
+    _context.Students.Update(student);
+
+    await _context.SaveChangesAsync();
+}
+
+
+
 }

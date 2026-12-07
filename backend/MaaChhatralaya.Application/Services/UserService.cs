@@ -73,4 +73,41 @@ public class UserService : IUserService
 
         return user;
     }
+
+    public async Task AssignRoleAsync(
+        long userId,
+        long roleId)
+{
+        await _userRepository
+            .AssignRoleAsync(
+                userId,
+                roleId);
+}
+
+public async Task<List<User>> GetAllAsync()
+{
+    return await _userRepository
+        .GetAllAsync();
+}
+
+public async Task<bool> UsernameExistsAsync(
+    string username)
+{
+    var user = await _userRepository
+        .GetByUsernameAsync(username);
+
+    return user is not null;
+}
+
+public async Task UpdateAsync(User user)
+{
+    await _userRepository
+        .UpdateAsync(user);
+}
+
+public async Task DeactivateAsync(User user)
+{
+    await _userRepository
+        .DeactivateAsync(user);
+}
 }

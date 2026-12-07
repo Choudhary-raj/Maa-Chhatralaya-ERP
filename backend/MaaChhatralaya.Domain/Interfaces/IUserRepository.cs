@@ -12,4 +12,14 @@ public interface IUserRepository
         string username);
 
     Task AddAsync(User user);
+
+    Task AssignRoleAsync(
+    long userId,
+    long roleId);
+
+Task<List<User>> GetAllAsync();
+Task UpdateAsync(User user);
+
+Task DeactivateAsync(User user);
+
 }

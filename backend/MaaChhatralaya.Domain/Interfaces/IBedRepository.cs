@@ -14,7 +14,12 @@ public interface IBedRepository
         long roomId,
         long tenantId);
 
+    Task<List<Bed>> GetAllAsync(
+        long tenantId);
+
     Task UpdateAsync(Bed bed);
+
+    Task DeactivateAsync(Bed bed);
 
     Task SaveChangesAsync();
 }

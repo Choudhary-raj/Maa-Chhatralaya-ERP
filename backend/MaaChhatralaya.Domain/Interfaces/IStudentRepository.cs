@@ -12,4 +12,10 @@ public interface IStudentRepository
 
     Task<List<Student>> GetAllAsync(
         long tenantId);
+
+    Task UpdateAsync(Student student);
+    
+    Task DeactivateAsync(Student student);
+    
+        
 }

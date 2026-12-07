@@ -14,4 +14,14 @@ public interface IUserService
     Task<User?> LoginAsync(
         string username,
         string password);
+
+    Task AssignRoleAsync(
+        long userId,
+        long roleId);
+    
+    Task<List<User>> GetAllAsync();
+    Task<bool> UsernameExistsAsync(
+    string username);
+    Task UpdateAsync(User user);
+    Task DeactivateAsync(User user);
 }

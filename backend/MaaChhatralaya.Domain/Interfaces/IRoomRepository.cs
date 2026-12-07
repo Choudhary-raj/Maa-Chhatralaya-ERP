@@ -13,4 +13,11 @@ public interface IRoomRepository
     Task<List<Room>> GetByBranchAsync(
         long branchId,
         long tenantId);
+
+    Task<List<Room>> GetAllAsync(
+        long tenantId);
+
+    Task UpdateAsync(Room room);
+
+    Task DeactivateAsync(Room room);
 }

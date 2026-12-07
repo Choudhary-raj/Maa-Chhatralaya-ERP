@@ -10,4 +10,18 @@ public interface IFeeStructureRepository
     Task<FeeStructure?> GetActiveAsync();
 
     Task SaveChangesAsync();
+
+Task<FeeStructure?> GetByIdAsync(
+    long id,
+    long tenantId);
+
+Task<List<FeeStructure>> GetAllAsync(
+    long tenantId);
+
+Task UpdateAsync(
+    FeeStructure structure);
+
+Task DeactivateAsync(
+    FeeStructure structure);
+
 }

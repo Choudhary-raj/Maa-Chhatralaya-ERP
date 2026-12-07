@@ -1,3 +1,6 @@
+using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.Services;
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -61,6 +64,43 @@ public static class DependencyInjection
             IFinanceRepository,
             FinanceRepository>();
 
+        services.AddScoped<
+            IRoleRepository,
+            RoleRepository>();
+
+        services.AddScoped<
+            IHostelRepository,
+            HostelRepository>();
+
+        services.AddScoped<
+            IHostelService,
+            HostelService>();
+
+        services.AddScoped<
+            IAttendanceRepository,
+            AttendanceRepository>();
+
+        services.AddScoped<
+            IVisitorRepository,
+            VisitorRepository>();
+
+        services.AddScoped<
+            IComplaintRepository,
+            ComplaintRepository>();
+
+        services.AddScoped<
+            IInventoryRepository,
+            InventoryRepository>();
+
+        services.AddScoped<
+            IAuditLogRepository,
+            AuditLogRepository>(); 
+
+        services.AddScoped<
+            INotificationRepository,
+            NotificationRepository>();
+
         return services;
+        
     }
 }

@@ -43,6 +43,23 @@ public class BedRepository : IBedRepository
             .ToListAsync();
     }
 
+public Task DeactivateAsync(Bed bed)
+{
+    bed.IsActive = false;
+
+    _context.Beds.Update(bed);
+
+    return Task.CompletedTask;
+}
+
+public async Task<List<Bed>> GetAllAsync(
+    long tenantId)
+{
+    return await _context.Beds
+        .Where(x => x.TenantId == tenantId)
+        .OrderBy(x => x.BedId)
+        .ToListAsync();
+}
     public Task UpdateAsync(Bed bed)
     {
         _context.Beds.Update(bed);

@@ -38,4 +38,43 @@ public class FeeStructureService
 
         await _repository.SaveChangesAsync();
     }
+
+public async Task<FeeStructure?> GetByIdAsync(
+    long id,
+    long tenantId)
+{
+    return await _repository
+        .GetByIdAsync(
+            id,
+            tenantId);
+}
+
+public async Task<List<FeeStructure>> GetAllAsync(
+    long tenantId)
+{
+    return await _repository
+        .GetAllAsync(
+            tenantId);
+}
+
+public async Task UpdateAsync(
+    FeeStructure structure)
+{
+    await _repository
+        .UpdateAsync(structure);
+
+    await _repository
+        .SaveChangesAsync();
+}
+
+public async Task DeactivateAsync(
+    FeeStructure structure)
+{
+    await _repository
+        .DeactivateAsync(structure);
+
+    await _repository
+        .SaveChangesAsync();
+}
+
 }

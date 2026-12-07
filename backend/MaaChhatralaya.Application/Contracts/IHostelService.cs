@@ -1,0 +1,16 @@
+using MaaChhatralaya.Domain.Entities;
+
+namespace MaaChhatralaya.Application.Contracts;
+
+public interface IHostelService
+{
+    Task CreateAsync(Hostel hostel);
+
+    Task<List<Hostel>> GetAllAsync();
+
+    Task<Hostel?> GetByIdAsync(long hostelId);
+
+    Task UpdateAsync(Hostel hostel);
+
+    Task DeactivateAsync(Hostel hostel);
+}

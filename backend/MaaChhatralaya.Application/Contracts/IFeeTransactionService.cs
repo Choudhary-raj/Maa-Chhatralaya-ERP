@@ -1,3 +1,5 @@
+using MaaChhatralaya.Domain.Entities;
+
 namespace MaaChhatralaya.Application.Contracts;
 
 public interface IFeeTransactionService
@@ -8,4 +10,8 @@ public interface IFeeTransactionService
         decimal amount,
         string paymentMode,
         string remarks);
+
+    Task<List<FeeTransaction>>
+        GetByStudentIdAsync(
+            long studentId);
 }

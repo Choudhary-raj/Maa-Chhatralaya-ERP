@@ -52,4 +52,26 @@ public class RoomService : IRoomService
                 branchId,
                 _currentUserService.TenantId);
     }
+
+public async Task<List<Room>> GetAllAsync()
+{
+    return await _roomRepository
+        .GetAllAsync(
+            _currentUserService.TenantId);
+}
+
+public async Task UpdateAsync(
+    Room room)
+{
+    await _roomRepository
+        .UpdateAsync(room);
+}
+
+public async Task DeactivateAsync(
+    Room room)
+{
+    await _roomRepository
+        .DeactivateAsync(room);
+}
+
 }
