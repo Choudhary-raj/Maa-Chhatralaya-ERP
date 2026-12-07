@@ -1,3 +1,4 @@
+using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs;
@@ -34,4 +35,22 @@ public class FeeCollectionController : ControllerBase
                     true,
                     "Fee collected successfully."));
     }
+
+    [HttpGet("student/{studentId:long}")]
+public async Task<IActionResult> GetByStudent(
+    long studentId)
+{
+    var transactions =
+        await _service
+            .GetByStudentIdAsync(
+                studentId);
+
+    return Ok(
+        ApiResponse<IEnumerable<FeeTransaction>>
+            .SuccessResponse(
+                transactions,
+                "Fee history retrieved successfully."));
+}
+
+
 }
