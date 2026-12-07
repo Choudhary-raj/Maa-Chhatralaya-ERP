@@ -9,4 +9,11 @@ public interface IDashboardRepository
     Task<int> GetVacantBedsAsync();
 
     Task<decimal> GetTotalCollectionAsync();
+
+Task<int> GetTotalBedsAsync();
+
+Task<int> GetOpenComplaintsAsync();
+
+Task<int> GetVisitorsInsideCampusAsync();
+
 }

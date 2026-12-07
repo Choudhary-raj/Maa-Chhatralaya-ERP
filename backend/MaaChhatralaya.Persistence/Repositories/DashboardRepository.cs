@@ -37,4 +37,22 @@ public class DashboardRepository
         return await _context.FeeTransactions
             .SumAsync(x => x.Amount);
     }
+public async Task<int> GetTotalBedsAsync()
+{
+    return await _context.Beds.CountAsync();
+}
+
+public async Task<int> GetOpenComplaintsAsync()
+{
+    return await _context.Complaints
+        .CountAsync(x => x.Status == "Open");
+}
+
+public async Task<int> GetVisitorsInsideCampusAsync()
+{
+    return await _context.Visitors
+        .CountAsync(x => x.IsInsideCampus);
+}
+
+
 }

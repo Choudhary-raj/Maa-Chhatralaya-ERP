@@ -1,4 +1,4 @@
-using MaaChhatralaya.Application.DTOs;
+using MaaChhatralaya.Application.DTOs.Dashboard;
 
 namespace MaaChhatralaya.Application.Contracts;
 

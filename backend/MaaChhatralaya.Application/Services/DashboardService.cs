@@ -1,5 +1,5 @@
 using MaaChhatralaya.Application.Contracts;
-using MaaChhatralaya.Application.DTOs;
+using MaaChhatralaya.Application.DTOs.Dashboard;
 using MaaChhatralaya.Domain.Interfaces;
 
 namespace MaaChhatralaya.Application.Services;
