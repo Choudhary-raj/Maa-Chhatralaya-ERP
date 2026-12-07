@@ -24,6 +24,10 @@ public class DashboardService
                 await _repository
                     .GetTotalStudentsAsync(),
 
+            TotalBeds =
+                await _repository
+                    .GetTotalBedsAsync(),
+
             OccupiedBeds =
                 await _repository
                     .GetOccupiedBedsAsync(),
@@ -31,6 +35,14 @@ public class DashboardService
             VacantBeds =
                 await _repository
                     .GetVacantBedsAsync(),
+
+            OpenComplaints =
+                await _repository
+                    .GetOpenComplaintsAsync(),
+
+            VisitorsInsideCampus =
+                await _repository
+                    .GetVisitorsInsideCampusAsync(),
 
             TotalCollection =
                 await _repository
