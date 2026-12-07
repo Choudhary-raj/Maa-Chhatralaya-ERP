@@ -79,4 +79,70 @@ public class StudentController : ControllerBase
                     students,
                     "Students retrieved successfully."));
     }
+
+    [HttpPut("{id:long}")]
+public async Task<IActionResult> Update(
+    long id,
+    UpdateStudentRequest request)
+{
+    var student =
+        await _studentService
+            .GetByIdAsync(id);
+
+    if (student is null)
+    {
+        return NotFound(
+            ApiResponse<object>
+                .FailureResponse(
+                    "Student not found."));
+    }
+
+    student.FullName =
+        request.FullName;
+
+    student.MobileNumber =
+        request.MobileNumber;
+
+    student.Email =
+        request.Email;
+
+    student.Address =
+        request.Address;
+
+    await _studentService
+        .UpdateAsync(student);
+
+    return Ok(
+        ApiResponse<bool>
+            .SuccessResponse(
+                true,
+                "Student updated successfully."));
+}
+
+[HttpPatch("{id:long}/deactivate")]
+public async Task<IActionResult> Deactivate(
+    long id)
+{
+    var student =
+        await _studentService
+            .GetByIdAsync(id);
+
+    if (student is null)
+    {
+        return NotFound(
+            ApiResponse<object>
+                .FailureResponse(
+                    "Student not found."));
+    }
+
+    await _studentService
+        .DeactivateAsync(student);
+
+    return Ok(
+        ApiResponse<bool>
+            .SuccessResponse(
+                true,
+                "Student deactivated successfully."));
+}
+
 }
