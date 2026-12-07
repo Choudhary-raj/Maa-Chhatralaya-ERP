@@ -1,3 +1,6 @@
+using MaaChhatralaya.API.Models;
+using MaaChhatralaya.Application.DTOs.FeeStructures;
+using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Application.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
@@ -34,4 +37,22 @@ public class FeeStructureController
         return Ok(
             "Fee structure created successfully.");
     }
+
+    [HttpPost]
+public async Task<IActionResult> Create(
+    FeeStructureRequest request)
+{
+    await _service.CreateAsync(
+        1, // temporary tenantId
+        request.Name,
+        request.HostelFee,
+        request.MessFee,
+        request.SecurityFee);
+
+    return Ok(
+        ApiResponse<bool>.SuccessResponse(
+            true,
+            "Fee structure created successfully."));
+}
+
 }
