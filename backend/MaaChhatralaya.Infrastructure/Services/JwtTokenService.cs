@@ -43,6 +43,10 @@ public sealed class JwtTokenService : IJwtTokenService
 
     new Claim(
         "RoleId",
+        user.RoleId.ToString()),
+
+    new Claim(
+        ClaimTypes.Role,
         user.RoleId.ToString())
 };
         var key = new SymmetricSecurityKey(
