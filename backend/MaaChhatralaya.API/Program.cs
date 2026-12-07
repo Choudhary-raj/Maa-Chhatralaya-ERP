@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using FluentValidation;
 using FluentValidation.AspNetCore;
-
+using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.Validators;
 using Serilog;
 using System.Text;
