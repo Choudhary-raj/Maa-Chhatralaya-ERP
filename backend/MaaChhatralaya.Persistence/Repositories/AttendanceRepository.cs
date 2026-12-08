@@ -54,4 +54,38 @@ public class AttendanceRepository
     {
         await _context.SaveChangesAsync();
     }
+
+    public async Task<int> GetTotalStudentsAsync(
+    long tenantId)
+{
+    return await _context.Students
+        .CountAsync(x =>
+            x.TenantId == tenantId);
+}
+
+public async Task<int> GetPresentTodayCountAsync(
+    DateTime date,
+    long tenantId)
+{
+    return await _context.Attendances
+        .CountAsync(x =>
+            x.TenantId == tenantId &&
+            x.AttendanceDate.Date == date.Date &&
+            x.IsPresent);
+}
+
+public async Task<List<Attendance>>
+    GetByDateRangeAsync(
+        DateTime fromDate,
+        DateTime toDate,
+        long tenantId)
+{
+    return await _context.Attendances
+        .Where(x =>
+            x.TenantId == tenantId &&
+            x.AttendanceDate.Date >= fromDate.Date &&
+            x.AttendanceDate.Date <= toDate.Date)
+        .ToListAsync();
+}
+
 }

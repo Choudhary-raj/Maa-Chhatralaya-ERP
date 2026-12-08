@@ -18,4 +18,17 @@ public interface IAttendanceRepository
             long tenantId);
 
     Task SaveChangesAsync();
+
+    Task<int> GetTotalStudentsAsync(
+    long tenantId);
+
+Task<int> GetPresentTodayCountAsync(
+    DateTime date,
+    long tenantId);
+
+    Task<List<Attendance>>
+    GetByDateRangeAsync(
+        DateTime fromDate,
+        DateTime toDate,
+        long tenantId);
 }

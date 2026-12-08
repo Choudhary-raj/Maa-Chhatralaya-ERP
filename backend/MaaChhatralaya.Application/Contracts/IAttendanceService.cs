@@ -1,7 +1,7 @@
 using MaaChhatralaya.Domain.Entities;
 
 namespace MaaChhatralaya.Application.Contracts;
-
+using MaaChhatralaya.Application.DTOs.Attendance;
 public interface IAttendanceService
 {
     Task MarkAttendanceAsync(
@@ -14,4 +14,12 @@ public interface IAttendanceService
     Task<List<Attendance>>
         GetByDateAsync(
             DateTime date);
+
+    Task<AttendanceRangeAnalyticsDto>
+        GetRangeAnalyticsAsync(
+            DateTime fromDate,
+            DateTime toDate);
+
+    Task<AttendanceAnalyticsDto>
+    GetAnalyticsSummaryAsync();
 }

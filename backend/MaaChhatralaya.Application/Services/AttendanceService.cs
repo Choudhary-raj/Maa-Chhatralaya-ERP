@@ -1,6 +1,6 @@
 using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application.Contracts;
-
+using MaaChhatralaya.Application.DTOs.Attendance;
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Domain.Interfaces;
 
@@ -58,4 +58,102 @@ public class AttendanceService
                 date,
                 _currentUserService.TenantId);
     }
+
+    public async Task<AttendanceAnalyticsDto>
+    GetAnalyticsSummaryAsync()
+{
+    var today = DateTime.UtcNow.Date;
+
+    var totalStudents =
+        await _repository
+            .GetTotalStudentsAsync(
+                _currentUserService.TenantId);
+
+    var presentToday =
+        await _repository
+            .GetPresentTodayCountAsync(
+                today,
+                _currentUserService.TenantId);
+
+    var absentToday =
+        totalStudents - presentToday;
+
+    decimal attendancePercentage = 0;
+
+    if (totalStudents > 0)
+    {
+        attendancePercentage =
+            Math.Round(
+                ((decimal)presentToday /
+                 totalStudents) * 100,
+                2);
+    }
+
+    return new AttendanceAnalyticsDto
+    {
+        TotalStudents =
+            totalStudents,
+
+        PresentToday =
+            presentToday,
+
+        AbsentToday =
+            absentToday,
+
+        AttendancePercentage =
+            attendancePercentage
+    };
+}
+
+public async Task<AttendanceRangeAnalyticsDto>
+    GetRangeAnalyticsAsync(
+        DateTime fromDate,
+        DateTime toDate)
+{
+    var records =
+        await _repository
+            .GetByDateRangeAsync(
+                fromDate,
+                toDate,
+                _currentUserService.TenantId);
+
+    var totalStudents =
+        await _repository
+            .GetTotalStudentsAsync(
+                _currentUserService.TenantId);
+
+    if (!records.Any() || totalStudents == 0)
+    {
+        return new AttendanceRangeAnalyticsDto();
+    }
+
+    var groupedByDate =
+        records.GroupBy(
+            x => x.AttendanceDate.Date);
+
+    var percentages =
+        groupedByDate.Select(g =>
+            ((decimal)g.Count(x => x.IsPresent)
+                / totalStudents) * 100)
+        .ToList();
+
+    return new AttendanceRangeAnalyticsDto
+    {
+        AverageAttendancePercentage =
+            Math.Round(
+                percentages.Average(),
+                2),
+
+        HighestAttendancePercentage =
+            Math.Round(
+                percentages.Max(),
+                2),
+
+        LowestAttendancePercentage =
+            Math.Round(
+                percentages.Min(),
+                2)
+    };
+}
+
 }
