@@ -105,6 +105,8 @@ builder.Services
 
     app.UseGlobalExceptionHandling();
 
+    app.UseRequestLoggingMiddleware();
+
     app.UseSwagger();
 
     app.UseSwaggerUI();

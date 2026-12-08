@@ -8,4 +8,8 @@ public sealed class ErrorResponse
         = string.Empty;
 
     public string? Details { get; set; }
+
+    public string? ErrorCode { get; set; }
+
+    public string? TraceId { get; set; }
 }
