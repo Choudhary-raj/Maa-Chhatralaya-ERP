@@ -46,7 +46,7 @@ builder.Services
     builder.Services.AddEndpointsApiExplorer();
 
     builder.Services.AddSwaggerGen();
-        
+     
     builder.Services.AddScoped<
         ICurrentUserService,
         CurrentUserService>();
@@ -103,8 +103,6 @@ builder.Services
 
     app.UseHttpsRedirection();
 
-    app.UseGlobalExceptionHandling();
-    
     app.UseAuthentication();
 
     app.UseAuthorization();

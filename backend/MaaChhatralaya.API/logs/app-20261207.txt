@@ -296,3 +296,139 @@ LIMIT 1
 2026-12-07 22:02:16.593 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/favicon-32x32.png - 304 null null 10.6099ms
 2026-12-07 22:02:16.748 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/v1/swagger.json - 200 null application/json;charset=utf-8 172.7468ms
 2026-12-07 22:05:15.766 +05:30 [INF] Application is shutting down...
+2026-12-07 22:05:46.037 +05:30 [INF] Starting MaaChhatralaya API
+2026-12-07 22:05:46.457 +05:30 [INF] MaaChhatralaya API Started Successfully
+2026-12-07 22:05:46.496 +05:30 [INF] User profile is available. Using 'C:\Users\choud\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-12-07 22:05:46.650 +05:30 [INF] Now listening on: http://localhost:5282
+2026-12-07 22:05:46.655 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-07 22:05:46.657 +05:30 [INF] Hosting environment: Development
+2026-12-07 22:05:46.658 +05:30 [INF] Content root path: C:\Dev\Maa-Chhatralaya-Hostel-App\backend\MaaChhatralaya.API
+2026-12-07 22:06:06.663 +05:30 [INF] Request starting HTTP/1.1 POST http://localhost:5282/api/Auth/login - application/json 52
+2026-12-07 22:06:06.709 +05:30 [WRN] Failed to determine the https port for redirect.
+2026-12-07 22:06:06.762 +05:30 [INF] Executing endpoint 'MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API)'
+2026-12-07 22:06:06.810 +05:30 [INF] Route matched with {action = "Login", controller = "Auth"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] Login(MaaChhatralaya.Application.DTOs.Auth.LoginRequest) on controller MaaChhatralaya.API.Controllers.AuthController (MaaChhatralaya.API).
+2026-12-07 22:06:08.452 +05:30 [INF] Executed DbCommand (53ms) [Parameters=[@username='?'], CommandType='"Text"', CommandTimeout='30']
+SELECT u."UserId", u."CreatedAt", u."Email", u."FullName", u."IsActive", u."PasswordHash", u."Phone", u."RoleId", u."TenantId", u."Username"
+FROM users AS u
+WHERE u."Username" = @username
+LIMIT 1
+2026-12-07 22:06:08.824 +05:30 [INF] Executing OkObjectResult, writing value of type 'MaaChhatralaya.Application.DTOs.Auth.LoginResponse'.
+2026-12-07 22:06:08.854 +05:30 [INF] Executed action MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API) in 2037.6222ms
+2026-12-07 22:06:08.856 +05:30 [INF] Executed endpoint 'MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API)'
+2026-12-07 22:06:08.865 +05:30 [INF] Request finished HTTP/1.1 POST http://localhost:5282/api/Auth/login - 200 null application/json; charset=utf-8 2205.6686ms
+2026-12-07 22:10:04.874 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/api/User/admin-test - null null
+2026-12-07 22:10:04.896 +05:30 [INF] Failed to validate the token.
+Microsoft.IdentityModel.Tokens.SecurityTokenMalformedException: IDX14100: JWT is not well formed, there are no dots (.).
+The token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload.EncodedSignature'. (JWE): 'EncodedProtectedHeader.EncodedEncryptedKey.EncodedInitializationVector.EncodedCiphertext.EncodedAuthenticationTag'.
+   at Microsoft.IdentityModel.JsonWebTokens.JsonWebToken.ReadToken(ReadOnlyMemory`1 encodedTokenMemory)
+   at Microsoft.IdentityModel.JsonWebTokens.JsonWebToken..ctor(String jwtEncodedString, TryReadJwtClaim tryReadJwtClaim)
+   at Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler.ReadToken(String token, TokenValidationParameters validationParameters)
+2026-12-07 22:10:04.910 +05:30 [INF] Bearer was not authenticated. Failure message: IDX14100: JWT is not well formed, there are no dots (.).
+The token needs to be in JWS or JWE Compact Serialization Format. (JWS): 'EncodedHeader.EncodedPayload.EncodedSignature'. (JWE): 'EncodedProtectedHeader.EncodedEncryptedKey.EncodedInitializationVector.EncodedCiphertext.EncodedAuthenticationTag'.
+2026-12-07 22:10:04.917 +05:30 [INF] Authorization failed. These requirements were not met:
+DenyAnonymousAuthorizationRequirement: Requires an authenticated user.
+RolesAuthorizationRequirement:User.IsInRole must be true for one of the following roles: (SUPER_ADMIN)
+2026-12-07 22:10:04.923 +05:30 [INF] AuthenticationScheme: Bearer was challenged.
+2026-12-07 22:10:04.925 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/api/User/admin-test - 401 0 null 51.3267ms
+2026-12-07 22:11:12.152 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/api/User/admin-test - null null
+2026-12-07 22:11:12.217 +05:30 [INF] Executing endpoint 'MaaChhatralaya.API.Controllers.UserController.AdminTest (MaaChhatralaya.API)'
+2026-12-07 22:11:12.222 +05:30 [INF] Route matched with {action = "AdminTest", controller = "User"}. Executing controller action with signature Microsoft.AspNetCore.Mvc.IActionResult AdminTest() on controller MaaChhatralaya.API.Controllers.UserController (MaaChhatralaya.API).
+2026-12-07 22:11:12.231 +05:30 [INF] Executing OkObjectResult, writing value of type 'System.String'.
+2026-12-07 22:11:12.232 +05:30 [INF] Executed action MaaChhatralaya.API.Controllers.UserController.AdminTest (MaaChhatralaya.API) in 5.2604ms
+2026-12-07 22:11:12.235 +05:30 [INF] Executed endpoint 'MaaChhatralaya.API.Controllers.UserController.AdminTest (MaaChhatralaya.API)'
+2026-12-07 22:11:12.236 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/api/User/admin-test - 200 null text/plain; charset=utf-8 83.7086ms
+2026-12-07 22:18:46.782 +05:30 [INF] Application is shutting down...
+2026-12-07 23:09:27.492 +05:30 [INF] Starting MaaChhatralaya API
+2026-12-07 23:09:28.392 +05:30 [INF] MaaChhatralaya API Started Successfully
+2026-12-07 23:09:28.407 +05:30 [INF] User profile is available. Using 'C:\Users\choud\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-12-07 23:09:28.476 +05:30 [INF] Now listening on: http://localhost:5282
+2026-12-07 23:09:28.478 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-07 23:09:28.479 +05:30 [INF] Hosting environment: Development
+2026-12-07 23:09:28.479 +05:30 [INF] Content root path: C:\Dev\Maa-Chhatralaya-Hostel-App\backend\MaaChhatralaya.API
+2026-12-07 23:10:15.244 +05:30 [INF] Request starting HTTP/1.1 POST http://localhost:5282/api/Auth/login - application/json 53
+2026-12-07 23:10:15.278 +05:30 [WRN] Failed to determine the https port for redirect.
+2026-12-07 23:10:15.377 +05:30 [INF] Executing endpoint 'MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API)'
+2026-12-07 23:10:15.397 +05:30 [INF] Route matched with {action = "Login", controller = "Auth"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] Login(MaaChhatralaya.Application.DTOs.Auth.LoginRequest) on controller MaaChhatralaya.API.Controllers.AuthController (MaaChhatralaya.API).
+2026-12-07 23:10:16.837 +05:30 [INF] Executed DbCommand (31ms) [Parameters=[@username='?'], CommandType='"Text"', CommandTimeout='30']
+SELECT u."UserId", u."CreatedAt", u."Email", u."FullName", u."IsActive", u."PasswordHash", u."Phone", u."RoleId", u."TenantId", u."Username"
+FROM users AS u
+WHERE u."Username" = @username
+LIMIT 1
+2026-12-07 23:10:17.148 +05:30 [INF] Executing OkObjectResult, writing value of type 'MaaChhatralaya.Application.DTOs.Auth.LoginResponse'.
+2026-12-07 23:10:17.166 +05:30 [INF] Executed action MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API) in 1764.4959ms
+2026-12-07 23:10:17.167 +05:30 [INF] Executed endpoint 'MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API)'
+2026-12-07 23:10:17.173 +05:30 [INF] Request finished HTTP/1.1 POST http://localhost:5282/api/Auth/login - 200 null application/json; charset=utf-8 1931.0548ms
+2026-12-07 23:18:40.633 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/api/Report/students - null null
+2026-12-07 23:18:40.668 +05:30 [INF] Executing endpoint 'MaaChhatralaya.API.Controllers.ReportController.GetStudents (MaaChhatralaya.API)'
+2026-12-07 23:18:40.674 +05:30 [INF] Route matched with {action = "GetStudents", controller = "Report"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetStudents() on controller MaaChhatralaya.API.Controllers.ReportController (MaaChhatralaya.API).
+2026-12-07 23:18:40.759 +05:30 [INF] Executed DbCommand (3ms) [Parameters=[@tenantId='?' (DbType = Int64)], CommandType='"Text"', CommandTimeout='30']
+SELECT s."StudentId", s."Address", s."BedId", s."BranchId", s."CreatedAt", s."Email", s."FullName", s."IsActive", s."MobileNumber", s."RoomId", s."TenantId"
+FROM "Students" AS s
+WHERE s."TenantId" = @tenantId
+2026-12-07 23:18:40.769 +05:30 [INF] Executing OkObjectResult, writing value of type 'System.Collections.Generic.List`1[[MaaChhatralaya.Application.DTOs.Reports.StudentReportDto, MaaChhatralaya.Application, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]'.
+2026-12-07 23:18:40.776 +05:30 [INF] Executed action MaaChhatralaya.API.Controllers.ReportController.GetStudents (MaaChhatralaya.API) in 100.0864ms
+2026-12-07 23:18:40.776 +05:30 [INF] Executed endpoint 'MaaChhatralaya.API.Controllers.ReportController.GetStudents (MaaChhatralaya.API)'
+2026-12-07 23:18:40.777 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/api/Report/students - 200 null application/json; charset=utf-8 144.5567ms
+2026-12-07 23:47:08.494 +05:30 [INF] Starting MaaChhatralaya API
+2026-12-07 23:47:08.683 +05:30 [INF] MaaChhatralaya API Started Successfully
+2026-12-07 23:47:08.699 +05:30 [INF] User profile is available. Using 'C:\Users\choud\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-12-07 23:47:08.752 +05:30 [INF] Now listening on: http://localhost:5282
+2026-12-07 23:47:08.754 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-07 23:47:08.755 +05:30 [INF] Hosting environment: Development
+2026-12-07 23:47:08.755 +05:30 [INF] Content root path: C:\Dev\Maa-Chhatralaya-Hostel-App\backend\MaaChhatralaya.API
+2026-12-07 23:47:18.452 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.html - null null
+2026-12-07 23:47:18.552 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.html - 304 null null 101.0554ms
+2026-12-07 23:47:18.585 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.css - null null
+2026-12-07 23:47:18.585 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/index.js - null null
+2026-12-07 23:47:18.585 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-bundle.js - null null
+2026-12-07 23:47:18.585 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui.css - null null
+2026-12-07 23:47:18.585 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-standalone-preset.js - null null
+2026-12-07 23:47:18.589 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.js - 304 null null 4.4021ms
+2026-12-07 23:47:18.594 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/index.css - 304 null null 9.7072ms
+2026-12-07 23:47:18.595 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-standalone-preset.js - 304 null null 10.2496ms
+2026-12-07 23:47:18.595 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui.css - 304 null null 10.2851ms
+2026-12-07 23:47:18.608 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/swagger-ui-bundle.js - 304 null null 24.0226ms
+2026-12-07 23:47:18.702 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/v1/swagger.json - null null
+2026-12-07 23:47:18.708 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/swagger/favicon-32x32.png - null null
+2026-12-07 23:47:18.710 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/favicon-32x32.png - 304 null null 2.127ms
+2026-12-07 23:47:18.800 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/swagger/v1/swagger.json - 200 null application/json;charset=utf-8 97.9928ms
+2026-12-07 23:47:31.543 +05:30 [INF] Request starting HTTP/1.1 POST http://localhost:5282/api/Auth/login - application/json 53
+2026-12-07 23:47:31.550 +05:30 [WRN] Failed to determine the https port for redirect.
+2026-12-07 23:47:31.571 +05:30 [INF] Executing endpoint 'MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API)'
+2026-12-07 23:47:31.585 +05:30 [INF] Route matched with {action = "Login", controller = "Auth"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] Login(MaaChhatralaya.Application.DTOs.Auth.LoginRequest) on controller MaaChhatralaya.API.Controllers.AuthController (MaaChhatralaya.API).
+2026-12-07 23:47:32.329 +05:30 [INF] Executed DbCommand (34ms) [Parameters=[@username='?'], CommandType='"Text"', CommandTimeout='30']
+SELECT u."UserId", u."CreatedAt", u."Email", u."FullName", u."IsActive", u."PasswordHash", u."Phone", u."RoleId", u."TenantId", u."Username"
+FROM users AS u
+WHERE u."Username" = @username
+LIMIT 1
+2026-12-07 23:47:32.561 +05:30 [INF] Executing OkObjectResult, writing value of type 'MaaChhatralaya.Application.DTOs.Auth.LoginResponse'.
+2026-12-07 23:47:32.571 +05:30 [INF] Executed action MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API) in 982.2807ms
+2026-12-07 23:47:32.572 +05:30 [INF] Executed endpoint 'MaaChhatralaya.API.Controllers.AuthController.Login (MaaChhatralaya.API)'
+2026-12-07 23:47:32.576 +05:30 [INF] Request finished HTTP/1.1 POST http://localhost:5282/api/Auth/login - 200 null application/json; charset=utf-8 1033.5424ms
+2026-12-07 23:48:14.663 +05:30 [INF] Request starting HTTP/1.1 GET http://localhost:5282/api/Report/students - null null
+2026-12-07 23:48:14.688 +05:30 [INF] Executing endpoint 'MaaChhatralaya.API.Controllers.ReportController.GetStudents (MaaChhatralaya.API)'
+2026-12-07 23:48:14.693 +05:30 [INF] Route matched with {action = "GetStudents", controller = "Report"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetStudents() on controller MaaChhatralaya.API.Controllers.ReportController (MaaChhatralaya.API).
+2026-12-07 23:48:14.748 +05:30 [INF] Executed DbCommand (5ms) [Parameters=[@tenantId='?' (DbType = Int64)], CommandType='"Text"', CommandTimeout='30']
+SELECT s."StudentId", s."Address", s."BedId", s."BranchId", s."CreatedAt", s."Email", s."FullName", s."IsActive", s."MobileNumber", s."RoomId", s."TenantId"
+FROM "Students" AS s
+WHERE s."TenantId" = @tenantId
+2026-12-07 23:48:14.768 +05:30 [INF] Executed DbCommand (3ms) [Parameters=[@branchId='?' (DbType = Int64), @tenantId='?' (DbType = Int64)], CommandType='"Text"', CommandTimeout='30']
+SELECT b."BranchId", b."BranchCode", b."BranchName", b."CreatedAt", b."IsActive", b."TenantId"
+FROM branches AS b
+WHERE b."BranchId" = @branchId AND b."TenantId" = @tenantId
+LIMIT 1
+2026-12-07 23:48:14.780 +05:30 [INF] Executed DbCommand (3ms) [Parameters=[@roomId='?' (DbType = Int64), @tenantId='?' (DbType = Int64)], CommandType='"Text"', CommandTimeout='30']
+SELECT r."RoomId", r."BranchId", r."Capacity", r."CreatedAt", r."IsActive", r."RoomNumber", r."TenantId"
+FROM "Rooms" AS r
+WHERE r."RoomId" = @roomId AND r."TenantId" = @tenantId
+LIMIT 1
+2026-12-07 23:48:14.794 +05:30 [INF] Executed DbCommand (2ms) [Parameters=[@bedId='?' (DbType = Int64), @tenantId='?' (DbType = Int64)], CommandType='"Text"', CommandTimeout='30']
+SELECT b."BedId", b."BedNumber", b."CreatedAt", b."IsActive", b."IsOccupied", b."RoomId", b."TenantId"
+FROM "Beds" AS b
+WHERE b."BedId" = @bedId AND b."TenantId" = @tenantId
+LIMIT 1
+2026-12-07 23:48:14.800 +05:30 [INF] Executing OkObjectResult, writing value of type 'System.Collections.Generic.List`1[[MaaChhatralaya.Application.DTOs.Reports.StudentReportDto, MaaChhatralaya.Application, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]'.
+2026-12-07 23:48:14.805 +05:30 [INF] Executed action MaaChhatralaya.API.Controllers.ReportController.GetStudents (MaaChhatralaya.API) in 111.4545ms
+2026-12-07 23:48:14.806 +05:30 [INF] Executed endpoint 'MaaChhatralaya.API.Controllers.ReportController.GetStudents (MaaChhatralaya.API)'
+2026-12-07 23:48:14.807 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/api/Report/students - 200 null application/json; charset=utf-8 144.5374ms
+2026-12-07 23:58:58.316 +05:30 [INF] Application is shutting down...
