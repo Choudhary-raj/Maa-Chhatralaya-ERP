@@ -89,4 +89,23 @@ public async Task<IActionResult>
                 "Attendance analytics retrieved successfully."));
 }
 
+[HttpGet("analytics/range")]
+public async Task<IActionResult>
+    GetRangeAnalytics(
+        DateTime fromDate,
+        DateTime toDate)
+{
+    var analytics =
+        await _attendanceService
+            .GetRangeAnalyticsAsync(
+                fromDate,
+                toDate);
+
+    return Ok(
+        ApiResponse<AttendanceRangeAnalyticsDto>
+            .SuccessResponse(
+                analytics,
+                "Attendance range analytics retrieved successfully."));
+}
+
 }
