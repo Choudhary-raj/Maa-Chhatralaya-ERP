@@ -85,9 +85,26 @@ public static class DependencyInjection
             INotificationService,
             NotificationService>();
 
+        services.AddScoped<
+            IReportService,
+            ReportService>();
+services.AddScoped<
+    IRecoveryCaseService,
+    RecoveryCaseService>();
+
+services.AddScoped<
+    IFeeAssignmentService,
+    FeeAssignmentService>();
+
+services.AddScoped<
+    IPromiseToPayReminderService,
+    PromiseToPayReminderService>();
+
+
+services.AddScoped<
+    IFeeDueReminderService,
+    FeeDueReminderService>();
 
         return services;
-
-
     }
 }

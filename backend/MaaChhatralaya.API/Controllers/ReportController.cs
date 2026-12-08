@@ -62,4 +62,26 @@ public async Task<IActionResult>
     return Ok(result);
 }
 
+[HttpGet("attendance")]
+public async Task<IActionResult>
+    GetAttendance()
+{
+    var result =
+        await _reportService
+            .GetAttendanceReportAsync();
+
+    return Ok(result);
+}
+
+[HttpGet("defaulters")]
+public async Task<IActionResult>
+    GetDefaulters()
+{
+    var result =
+        await _reportService
+            .GetFeeDefaultersReportAsync();
+
+    return Ok(result);
+}
+
 }

@@ -6,4 +6,7 @@ public interface IDashboardService
 {
     Task<DashboardSummaryDto>
         GetSummaryAsync();
+
+        Task<OutstandingFeeDashboardDto>
+    GetOutstandingFeeDashboardAsync();
 }

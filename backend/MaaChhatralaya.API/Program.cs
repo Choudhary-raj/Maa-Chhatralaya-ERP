@@ -1,3 +1,4 @@
+using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using FluentValidation;
@@ -6,12 +7,12 @@ using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.Validators;
 using Serilog;
 using System.Text;
+using MaaChhatralaya.Infrastructure.Services;
 
 using MaaChhatralaya.API.Middlewares;
 using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application;
 using MaaChhatralaya.Persistence;
-using MaaChhatralaya.Infrastructure.Services;
 
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information()
@@ -46,6 +47,7 @@ builder.Services
     builder.Services.AddEndpointsApiExplorer();
 
     builder.Services.AddSwaggerGen();
+
      
     builder.Services.AddScoped<
         ICurrentUserService,
@@ -88,6 +90,12 @@ builder.Services
     });
 
     builder.Services.AddAuthorization();
+
+    builder.Services.AddHostedService<
+    PromiseToPayReminderWorker>();
+
+    builder.Services.AddHostedService<
+    FeeDueReminderWorker>();
 
     builder.Services.AddApplication();
 

@@ -31,4 +31,11 @@ Task<int> GetPresentTodayCountAsync(
         DateTime fromDate,
         DateTime toDate,
         long tenantId);
+
+Task<List<Attendance>>
+    GetMonthlyAttendanceAsync(
+        int month,
+        int year,
+        long tenantId);
+
 }

@@ -9,19 +9,18 @@ namespace MaaChhatralaya.Application.Services;
 public class StudentService : IStudentService
 {
     private readonly IStudentRepository _studentRepository;
-
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
 
     public StudentService(
-    IStudentRepository studentRepository,
-    ICurrentUserService currentUserService,
-    IAuditLogService auditLogService)
-{
-    _studentRepository = studentRepository;
-    _currentUserService = currentUserService;
-    _auditLogService = auditLogService;
-}
+        IStudentRepository studentRepository,
+        ICurrentUserService currentUserService,
+        IAuditLogService auditLogService)
+    {
+        _studentRepository = studentRepository;
+        _currentUserService = currentUserService;
+        _auditLogService = auditLogService;
+    }
 
     public async Task CreateAsync(Student student)
     {
@@ -31,37 +30,16 @@ public class StudentService : IStudentService
         student.IsActive = true;
         student.CreatedAt = DateTime.UtcNow;
 
-        await _studentRepository
-    .UpdateAsync(student);
+        await _studentRepository.AddAsync(student);
 
-await _auditLogService.LogAsync(
-    "Student",
-    "Update",
-    "Student",
-    student.StudentId,
-    $"Student '{student.FullName}' updated.");
-    
-    await _studentRepository.AddAsync(student);
         await _auditLogService.LogAsync(
-        "Student",
-        "Create",
-        "Student",
-        student.StudentId,
-        $"Student '{student.FullName}' admitted.");
-
-await _studentRepository
-    .DeactivateAsync(student);
-
-await _auditLogService.LogAsync(
-    "Student",
-    "Deactivate",
-    "Student",
-    student.StudentId,
-    $"Student '{student.FullName}' deactivated.");
-
+            "Student",
+            "Create",
+            "Student",
+            student.StudentId,
+            $"Student '{student.FullName}' admitted.");
     }
 
-    
     public async Task<Student?> GetByIdAsync(
         long studentId)
     {
@@ -77,17 +55,28 @@ await _auditLogService.LogAsync(
     }
 
     public async Task UpdateAsync(
-    Student student)
-{
-    await _studentRepository
-        .UpdateAsync(student);
-}
+        Student student)
+    {
+        await _studentRepository.UpdateAsync(student);
 
-public async Task DeactivateAsync(
-    Student student)
-{
-    await _studentRepository
-        .DeactivateAsync(student);
-}
+        await _auditLogService.LogAsync(
+            "Student",
+            "Update",
+            "Student",
+            student.StudentId,
+            $"Student '{student.FullName}' updated.");
+    }
 
+    public async Task DeactivateAsync(
+        Student student)
+    {
+        await _studentRepository.DeactivateAsync(student);
+
+        await _auditLogService.LogAsync(
+            "Student",
+            "Deactivate",
+            "Student",
+            student.StudentId,
+            $"Student '{student.FullName}' deactivated.");
+    }
 }

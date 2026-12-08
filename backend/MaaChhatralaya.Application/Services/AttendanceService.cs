@@ -156,4 +156,43 @@ public async Task<AttendanceRangeAnalyticsDto>
     };
 }
 
+public async Task<List<AttendanceDailyTrendDto>>
+    GetMonthlyTrendAsync(
+        int month,
+        int year)
+{
+    var totalStudents =
+        await _repository
+            .GetTotalStudentsAsync(
+                _currentUserService.TenantId);
+
+    if (totalStudents == 0)
+    {
+        return new List<AttendanceDailyTrendDto>();
+    }
+
+    var records =
+        await _repository
+            .GetMonthlyAttendanceAsync(
+                month,
+                year,
+                _currentUserService.TenantId);
+
+    return records
+        .GroupBy(x => x.AttendanceDate.Date)
+        .Select(g =>
+            new AttendanceDailyTrendDto
+            {
+                Date = g.Key,
+
+                AttendancePercentage =
+                    Math.Round(
+                        ((decimal)g.Count(x => x.IsPresent)
+                            / totalStudents) * 100,
+                        2)
+            })
+        .OrderBy(x => x.Date)
+        .ToList();
+}
+
 }

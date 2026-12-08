@@ -100,7 +100,18 @@ public static class DependencyInjection
             INotificationRepository,
             NotificationRepository>();
 
+        services.AddScoped<
+            IReportRepository,
+            ReportRepository>();
+
+        services.AddScoped<
+            IStudentFeeAssignmentRepository,
+            StudentFeeAssignmentRepository>();
+
+services.AddScoped<
+    IRecoveryCaseRepository,
+    RecoveryCaseRepository>();
+
         return services;
-        
-    }
+}
 }

@@ -22,4 +22,10 @@ public interface IAttendanceService
 
     Task<AttendanceAnalyticsDto>
     GetAnalyticsSummaryAsync();
+
+Task<List<AttendanceDailyTrendDto>>
+    GetMonthlyTrendAsync(
+        int month,
+        int year);
+
 }

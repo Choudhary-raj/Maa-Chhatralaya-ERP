@@ -108,4 +108,29 @@ public async Task<IActionResult>
                 "Attendance range analytics retrieved successfully."));
 }
 
+[HttpGet("analytics/monthly")]
+public async Task<IActionResult>
+    GetMonthlyTrend(
+        int? month,
+        int? year)
+{
+    month ??=
+        DateTime.UtcNow.Month;
+
+    year ??=
+        DateTime.UtcNow.Year;
+
+    var result =
+        await _attendanceService
+            .GetMonthlyTrendAsync(
+                month.Value,
+                year.Value);
+
+    return Ok(
+        ApiResponse<List<AttendanceDailyTrendDto>>
+            .SuccessResponse(
+                result,
+                "Monthly attendance trend retrieved successfully."));
+}
+
 }

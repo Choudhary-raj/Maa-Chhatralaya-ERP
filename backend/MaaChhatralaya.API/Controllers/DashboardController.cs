@@ -34,4 +34,17 @@ public class DashboardController : ControllerBase
                     data,
                     "Dashboard summary retrieved successfully."));
     }
+[HttpGet("outstanding-fees")]
+public async Task<IActionResult>
+    GetOutstandingFees()
+{
+    var data =
+        await _service
+            .GetOutstandingFeeDashboardAsync();
+
+    return Ok(data);
+}
+
+
+    
 }

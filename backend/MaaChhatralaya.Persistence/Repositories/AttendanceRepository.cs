@@ -88,4 +88,18 @@ public async Task<List<Attendance>>
         .ToListAsync();
 }
 
+public async Task<List<Attendance>>
+    GetMonthlyAttendanceAsync(
+        int month,
+        int year,
+        long tenantId)
+{
+    return await _context.Attendances
+        .Where(x =>
+            x.TenantId == tenantId &&
+            x.AttendanceDate.Month == month &&
+            x.AttendanceDate.Year == year)
+        .ToListAsync();
+}
+
 }

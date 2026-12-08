@@ -38,6 +38,8 @@ public DbSet<BedAllocation> BedAllocations { get; set; }
 
 public DbSet<FeeTransaction> FeeTransactions { get; set; }
 
+public DbSet<StudentFeeAssignment>
+    StudentFeeAssignments { get; set; }
 public DbSet<FeeStructure> FeeStructures { get; set; }
 
 public DbSet<Attendance> Attendances { get; set; }
@@ -52,6 +54,9 @@ public DbSet<AuditLog> AuditLogs { get; set; }
 
 public DbSet<Notification> Notifications { get; set; }
 
+public DbSet<RecoveryCase>
+    RecoveryCases { get; set; }
 
+    
 
 }
