@@ -73,4 +73,20 @@ public class AttendanceController : ControllerBase
                     records,
                     "Attendance records retrieved successfully."));
     }
+
+[HttpGet("analytics/summary")]
+public async Task<IActionResult>
+    GetAnalyticsSummary()
+{
+    var analytics =
+        await _attendanceService
+            .GetAnalyticsSummaryAsync();
+
+    return Ok(
+        ApiResponse<AttendanceAnalyticsDto>
+            .SuccessResponse(
+                analytics,
+                "Attendance analytics retrieved successfully."));
+}
+
 }

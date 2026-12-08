@@ -329,3 +329,10 @@ RolesAuthorizationRequirement:User.IsInRole must be true for one of the followin
 2026-12-08 10:58:23.596 +05:30 [INF] AuthenticationScheme: Bearer was challenged.
 2026-12-08 10:58:23.599 +05:30 [INF] Request finished HTTP/1.1 GET http://localhost:5282/api/Dashboard/summary - 401 0 null 10.5368ms
 2026-12-08 11:09:49.291 +05:30 [INF] Application is shutting down...
+2026-12-08 11:42:34.133 +05:30 [INF] Starting MaaChhatralaya API
+2026-12-08 11:42:34.753 +05:30 [INF] MaaChhatralaya API Started Successfully
+2026-12-08 11:42:34.768 +05:30 [INF] User profile is available. Using 'C:\Users\choud\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-12-08 11:42:34.818 +05:30 [INF] Now listening on: http://localhost:5282
+2026-12-08 11:42:34.820 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-08 11:42:34.821 +05:30 [INF] Hosting environment: Development
+2026-12-08 11:42:34.821 +05:30 [INF] Content root path: C:\Dev\Maa-Chhatralaya-Hostel-App\backend\MaaChhatralaya.API
