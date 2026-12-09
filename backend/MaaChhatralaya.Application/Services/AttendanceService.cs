@@ -1,4 +1,5 @@
 using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs.Attendance;
 using MaaChhatralaya.Domain.Entities;
@@ -10,22 +11,40 @@ public class AttendanceService
     : IAttendanceService
 {
     private readonly IAttendanceRepository _repository;
+    private readonly IStudentRepository _studentRepository;
 
     private readonly ICurrentUserService _currentUserService;
+    private readonly IAuditLogService _auditLogService;
 
     public AttendanceService(
         IAttendanceRepository repository,
-        ICurrentUserService currentUserService)
+        IStudentRepository studentRepository,
+        ICurrentUserService currentUserService,
+        IAuditLogService auditLogService)
     {
         _repository = repository;
+        _studentRepository = studentRepository;
         _currentUserService = currentUserService;
+        _auditLogService = auditLogService;
     }
 
     public async Task MarkAttendanceAsync(
         Attendance attendance)
     {
+        var tenantId = GetTenantId();
+        var student =
+            await _studentRepository.GetByIdAsync(
+                attendance.StudentId,
+                tenantId);
+
+        if (student is null)
+        {
+            throw new NotFoundException(
+                "Student not found.");
+        }
+
         attendance.TenantId =
-            _currentUserService.TenantId;
+            tenantId;
 
         attendance.AttendanceDate =
             DateTime.UtcNow.Date;
@@ -37,6 +56,26 @@ public class AttendanceService
             attendance);
 
         await _repository.SaveChangesAsync();
+
+        await _auditLogService.LogAsync(
+            "Attendance",
+            "Mark",
+            "Attendance",
+            attendance.AttendanceId,
+            $"Attendance marked for student {attendance.StudentId} as {(attendance.IsPresent ? "present" : "absent")}.");
+    }
+
+    private long GetTenantId()
+    {
+        var tenantId = _currentUserService.TenantId;
+
+        if (tenantId <= 0)
+        {
+            throw new BusinessRuleException(
+                "The authenticated user does not have a valid tenant context.");
+        }
+
+        return tenantId;
     }
 
     public async Task<List<Attendance>>

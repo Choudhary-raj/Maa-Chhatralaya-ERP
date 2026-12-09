@@ -17,12 +17,14 @@ public class FinanceRepository
 
     public async Task<decimal>
         GetPaidAmountAsync(
-            long studentId)
+            long studentId,
+            long tenantId)
     {
         return await _context
             .FeeTransactions
             .Where(x =>
-                x.StudentId == studentId)
+                x.StudentId == studentId &&
+                x.TenantId == tenantId)
             .SumAsync(x => x.Amount);
     }
 }

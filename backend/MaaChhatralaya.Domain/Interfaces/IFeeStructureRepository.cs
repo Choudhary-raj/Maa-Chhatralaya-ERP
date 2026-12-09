@@ -7,7 +7,8 @@ public interface IFeeStructureRepository
     Task AddAsync(
         FeeStructure structure);
 
-    Task<FeeStructure?> GetActiveAsync();
+    Task<FeeStructure?> GetActiveAsync(
+        long tenantId);
 
     Task SaveChangesAsync();
 

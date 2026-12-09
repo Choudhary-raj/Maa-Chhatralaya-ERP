@@ -22,5 +22,11 @@ public class User
 
     public bool IsActive { get; set; }
 
+    public int AccessFailedCount { get; set; }
+
+    public DateTime? LockoutEndAtUtc { get; set; }
+
+    public DateTime? LastPasswordChangeUtc { get; set; }
+
     public DateTime CreatedAt { get; set; }
 }

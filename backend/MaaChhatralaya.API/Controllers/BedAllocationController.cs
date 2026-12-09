@@ -1,10 +1,12 @@
 using MaaChhatralaya.Application.Contracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class BedAllocationController : ControllerBase
 {
     private readonly IBedAllocationService _service;
@@ -17,12 +19,10 @@ public class BedAllocationController : ControllerBase
 
     [HttpPost("allocate")]
     public async Task<IActionResult> Allocate(
-        long tenantId,
         long studentId,
         long bedId)
     {
         await _service.AllocateBedAsync(
-            tenantId,
             studentId,
             bedId);
 
@@ -31,15 +31,13 @@ public class BedAllocationController : ControllerBase
     }
 
     [HttpPost("checkout")]
-public async Task<IActionResult> Checkout(
-    long tenantId,
-    long studentId)
-{
-    await _service.CheckoutAsync(
-        tenantId,
-        studentId);
+    public async Task<IActionResult> Checkout(
+        long studentId)
+    {
+        await _service.CheckoutAsync(
+            studentId);
 
-    return Ok(
-        "Student checkout successful.");
-}
+        return Ok(
+            "Student checkout successful.");
+    }
 }

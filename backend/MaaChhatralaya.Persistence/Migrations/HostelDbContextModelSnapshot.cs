@@ -436,6 +436,46 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.PasswordResetToken", b =>
+                {
+                    b.Property<long>("PasswordResetTokenId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PasswordResetTokenId"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("UsedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("PasswordResetTokenId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "TenantId", "UsedAtUtc");
+
+                    b.ToTable("password_reset_tokens", (string)null);
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.RecoveryCase", b =>
                 {
                     b.Property<long>("Id")
@@ -479,6 +519,56 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("RecoveryCases", (string)null);
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.RefreshToken", b =>
+                {
+                    b.Property<long>("RefreshTokenId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("RefreshTokenId"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("ReplacedByRefreshTokenId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("RefreshTokenId");
+
+                    b.HasIndex("FamilyId");
+
+                    b.HasIndex("ReplacedByRefreshTokenId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "TenantId", "RevokedAtUtc");
+
+                    b.ToTable("refresh_tokens", (string)null);
                 });
 
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Room", b =>
@@ -603,6 +693,121 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.ToTable("StudentFeeAssignments", (string)null);
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.SubscriptionPlan", b =>
+                {
+                    b.Property<long>("SubscriptionPlanId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("SubscriptionPlanId"));
+
+                    b.Property<decimal?>("AnnualPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsCustomPricing")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("MaxActiveBeds")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxActiveUsers")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxBranches")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxHostels")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxStudents")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("MonthlyPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("SubscriptionPlanId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("subscription_plans", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            SubscriptionPlanId = 1L,
+                            Code = "STARTER",
+                            CreatedAtUtc = new DateTime(2026, 12, 10, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Currency = "INR",
+                            Description = "Starter subscription plan.",
+                            IsActive = true,
+                            IsCustomPricing = false,
+                            MaxActiveBeds = 100,
+                            MaxActiveUsers = 5,
+                            MaxBranches = 1,
+                            MaxHostels = 1,
+                            MaxStudents = 100,
+                            MonthlyPrice = 999m,
+                            Name = "Starter"
+                        },
+                        new
+                        {
+                            SubscriptionPlanId = 2L,
+                            Code = "PROFESSIONAL",
+                            CreatedAtUtc = new DateTime(2026, 12, 10, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Currency = "INR",
+                            Description = "Professional subscription plan.",
+                            IsActive = true,
+                            IsCustomPricing = false,
+                            MaxActiveBeds = 500,
+                            MaxActiveUsers = 20,
+                            MaxBranches = 3,
+                            MaxHostels = 3,
+                            MaxStudents = 500,
+                            MonthlyPrice = 2999m,
+                            Name = "Professional"
+                        },
+                        new
+                        {
+                            SubscriptionPlanId = 3L,
+                            Code = "ENTERPRISE",
+                            CreatedAtUtc = new DateTime(2026, 12, 10, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Currency = "INR",
+                            Description = "Custom enterprise subscription plan.",
+                            IsActive = true,
+                            IsCustomPricing = true,
+                            Name = "Enterprise"
+                        });
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.SystemRole", b =>
                 {
                     b.Property<long>("RoleId")
@@ -678,6 +883,78 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.ToTable("tenants", (string)null);
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.TenantSubscription", b =>
+                {
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ChangeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("ChangedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("NewPlanId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long?>("PreviousPlanId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long?>("SubscriptionPlanId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("TrialDurationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("TrialEndsAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("TrialExtendedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("TrialExtendedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TrialExtensionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("TrialStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TenantId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("SubscriptionPlanId");
+
+                    b.ToTable("tenant_subscriptions", (string)null);
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.User", b =>
                 {
                     b.Property<long>("UserId")
@@ -685,6 +962,11 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("UserId"));
+
+                    b.Property<int>("AccessFailedCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -699,6 +981,12 @@ namespace MaaChhatralaya.Persistence.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastPasswordChangeUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LockoutEndAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -723,6 +1011,56 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.HasIndex("RoleId");
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.UserSession", b =>
+                {
+                    b.Property<long>("UserSessionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("UserSessionId"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<DateTime>("LastSeenAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("RefreshTokenId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("UserSessionId");
+
+                    b.HasIndex("RefreshTokenId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("UserId", "TenantId", "RevokedAtUtc");
+
+                    b.ToTable("user_sessions", (string)null);
                 });
 
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Visitor", b =>
@@ -772,6 +1110,57 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.ToTable("Visitors");
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.PasswordResetToken", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.RefreshToken", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.RefreshToken", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacedByRefreshTokenId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.TenantSubscription", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.SubscriptionPlan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("SubscriptionPlanId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("MaaChhatralaya.Domain.Entities.TenantSubscription", "TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Plan");
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.User", b =>
                 {
                     b.HasOne("MaaChhatralaya.Domain.Entities.SystemRole", "Role")
@@ -781,6 +1170,27 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.UserSession", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.RefreshToken", null)
+                        .WithMany()
+                        .HasForeignKey("RefreshTokenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

@@ -11,6 +11,15 @@ public interface IAuditLogService
         long entityId,
         string description);
 
+    Task LogForUserAsync(
+        long userId,
+        long tenantId,
+        string moduleName,
+        string actionName,
+        string entityName,
+        long entityId,
+        string description);
+
     Task<List<AuditLog>>
         GetRecentAsync();
 }

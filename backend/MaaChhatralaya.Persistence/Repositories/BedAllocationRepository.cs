@@ -17,20 +17,24 @@ public class BedAllocationRepository
     }
 
     public async Task<BedAllocation?> GetActiveByStudentIdAsync(
-        long studentId)
+        long studentId,
+        long tenantId)
     {
         return await _context.BedAllocations
             .FirstOrDefaultAsync(x =>
                 x.StudentId == studentId &&
+                x.TenantId == tenantId &&
                 x.IsActive);
     }
 
     public async Task<BedAllocation?> GetActiveByBedIdAsync(
-        long bedId)
+        long bedId,
+        long tenantId)
     {
         return await _context.BedAllocations
             .FirstOrDefaultAsync(x =>
                 x.BedId == bedId &&
+                x.TenantId == tenantId &&
                 x.IsActive);
     }
 
@@ -45,19 +49,36 @@ public class BedAllocationRepository
         await _context.SaveChangesAsync();
     }
     public async Task<BedAllocation?> GetByIdAsync(
-    long allocationId)
+        long allocationId,
+        long tenantId)
 {
     return await _context.BedAllocations
         .FirstOrDefaultAsync(
-            x => x.AllocationId == allocationId
+                x => x.AllocationId == allocationId &&
+                     x.TenantId == tenantId
 );
 }
 
-public Task UpdateAsync(
-    BedAllocation allocation)
+    public async Task<bool> UpdateAsync(
+        BedAllocation allocation,
+        long tenantId)
 {
-    _context.BedAllocations.Update(allocation);
+        var existingAllocation =
+            await _context.BedAllocations
+                .FirstOrDefaultAsync(
+                    x => x.AllocationId == allocation.AllocationId &&
+                         x.TenantId == tenantId);
 
-    return Task.CompletedTask;
+        if (existingAllocation is null)
+        {
+            return false;
+        }
+
+        existingAllocation.ReleasedDate =
+            allocation.ReleasedDate;
+        existingAllocation.IsActive =
+            allocation.IsActive;
+
+        return true;
 }
 }

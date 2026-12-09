@@ -2,12 +2,14 @@ using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class FeeCollectionController : ControllerBase
 {
     private readonly IFeeTransactionService _service;
@@ -23,7 +25,6 @@ public class FeeCollectionController : ControllerBase
         CreateFeePaymentDto dto)
     {
         await _service.PayFeeAsync(
-            dto.TenantId,
             dto.StudentId,
             dto.Amount,
             dto.PaymentMode,
@@ -37,20 +38,18 @@ public class FeeCollectionController : ControllerBase
     }
 
     [HttpGet("student/{studentId:long}")]
-public async Task<IActionResult> GetByStudent(
-    long studentId)
-{
-    var transactions =
-        await _service
-            .GetByStudentIdAsync(
-                studentId);
+    public async Task<IActionResult> GetByStudent(
+        long studentId)
+    {
+        var transactions =
+            await _service
+                .GetByStudentIdAsync(
+                    studentId);
 
-    return Ok(
-        ApiResponse<IEnumerable<FeeTransaction>>
-            .SuccessResponse(
-                transactions,
-                "Fee history retrieved successfully."));
-}
-
-
+        return Ok(
+            ApiResponse<IEnumerable<FeeTransaction>>
+                .SuccessResponse(
+                    transactions,
+                    "Fee history retrieved successfully."));
+    }
 }

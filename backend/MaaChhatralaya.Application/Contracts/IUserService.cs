@@ -24,4 +24,10 @@ public interface IUserService
     string username);
     Task UpdateAsync(User user);
     Task DeactivateAsync(User user);
+
+    Task<bool> ChangePasswordAsync(
+        long userId,
+        long tenantId,
+        string currentPassword,
+        string newPassword);
 }

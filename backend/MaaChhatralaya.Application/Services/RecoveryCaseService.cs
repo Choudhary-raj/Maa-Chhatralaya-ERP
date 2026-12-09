@@ -1,4 +1,5 @@
 using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs.Recovery;
 
@@ -13,6 +14,9 @@ public sealed class RecoveryCaseService
     private readonly IRecoveryCaseRepository
         _repository;
 
+    private readonly IStudentRepository
+        _studentRepository;
+
     private readonly ICurrentUserService
         _currentUserService;
 
@@ -24,11 +28,13 @@ public sealed class RecoveryCaseService
 
     public RecoveryCaseService(
         IRecoveryCaseRepository repository,
+        IStudentRepository studentRepository,
         ICurrentUserService currentUserService,
         INotificationService notificationService,
         IAuditLogService auditLogService)
     {
         _repository = repository;
+        _studentRepository = studentRepository;
 
         _currentUserService =
             currentUserService;
@@ -43,11 +49,22 @@ public sealed class RecoveryCaseService
     public async Task CreateAsync(
         CreateRecoveryCaseRequest request)
     {
+        var tenantId = GetTenantId();
+        var student =
+            await _studentRepository.GetByIdAsync(
+                request.StudentId,
+                tenantId);
+
+        if (student is null)
+        {
+            throw new NotFoundException(
+                "Student not found.");
+        }
+
         var recoveryCase =
             new RecoveryCase
             {
-                TenantId =
-                    _currentUserService.TenantId,
+                TenantId = tenantId,
 
                 StudentId =
                     request.StudentId,
@@ -130,6 +147,19 @@ public sealed class RecoveryCaseService
             entityId: recoveryCase.Id,
             description:
                 $"Recovery case status changed to {request.Status}");
+    }
+
+    private long GetTenantId()
+    {
+        var tenantId = _currentUserService.TenantId;
+
+        if (tenantId <= 0)
+        {
+            throw new BusinessRuleException(
+                "The authenticated user does not have a valid tenant context.");
+        }
+
+        return tenantId;
     }
 
     public async Task<List<RecoveryCase>>

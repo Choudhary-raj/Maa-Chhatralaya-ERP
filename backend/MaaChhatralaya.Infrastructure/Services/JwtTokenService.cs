@@ -21,7 +21,7 @@ public sealed class JwtTokenService : IJwtTokenService
         _jwtSettings = jwtOptions.Value;
     }
 
-    public string GenerateToken(User user)
+    public string GenerateToken(User user, long? sessionId = null)
     {
         var claims = new List<Claim>
 {
@@ -49,6 +49,11 @@ new Claim(
     ClaimTypes.Role,
     user.Role?.RoleCode ?? string.Empty)
 };
+        if (sessionId is > 0)
+        {
+            claims.Add(new Claim("sessionId", sessionId.Value.ToString()));
+        }
+
         var key = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(
                 _jwtSettings.Key));

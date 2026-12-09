@@ -9,7 +9,8 @@ public interface IFeeTransactionRepository
 
     Task<List<FeeTransaction>>
         GetByStudentIdAsync(
-            long studentId);
+            long studentId,
+            long tenantId);
 
     Task SaveChangesAsync();
 }

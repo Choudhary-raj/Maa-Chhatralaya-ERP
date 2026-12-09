@@ -1,12 +1,14 @@
 using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class FinanceController : ControllerBase
 {
     private readonly IFinanceService _service;

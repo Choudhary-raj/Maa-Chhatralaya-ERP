@@ -1,5 +1,8 @@
 using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using FluentValidation;
 using FluentValidation.AspNetCore;
@@ -13,6 +16,8 @@ using MaaChhatralaya.API.Middlewares;
 using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application;
 using MaaChhatralaya.Persistence;
+using System.Threading.RateLimiting;
+using System.Net;
 
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information()
@@ -46,7 +51,127 @@ builder.Services
 
     builder.Services.AddEndpointsApiExplorer();
 
-    builder.Services.AddSwaggerGen();
+    var knownProxies = new List<IPAddress>();
+    foreach (var configuredProxy in
+             builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>()
+             ?? Array.Empty<string>())
+    {
+        if (!IPAddress.TryParse(configuredProxy, out var proxyAddress))
+        {
+            throw new InvalidOperationException(
+                $"ReverseProxy:KnownProxies contains an invalid IP address: '{configuredProxy}'.");
+        }
+
+        knownProxies.Add(proxyAddress);
+    }
+
+    var knownNetworks = new List<System.Net.IPNetwork>();
+    foreach (var configuredNetwork in
+             builder.Configuration.GetSection("ReverseProxy:KnownNetworks").Get<string[]>()
+             ?? Array.Empty<string>())
+    {
+        if (!System.Net.IPNetwork.TryParse(
+                configuredNetwork,
+                out var network))
+        {
+            throw new InvalidOperationException(
+                $"ReverseProxy:KnownNetworks contains an invalid CIDR: '{configuredNetwork}'.");
+        }
+
+        knownNetworks.Add(network);
+    }
+
+    var forwardedHeaderLimit =
+        builder.Configuration.GetValue("ReverseProxy:ForwardLimit", 1);
+    if (forwardedHeaderLimit is < 1 or > 10)
+    {
+        throw new InvalidOperationException(
+            "ReverseProxy:ForwardLimit must be between 1 and 10.");
+    }
+
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        options.ForwardLimit = forwardedHeaderLimit;
+
+        foreach (var proxy in knownProxies)
+        {
+            options.KnownProxies.Add(proxy);
+        }
+
+        foreach (var network in knownNetworks)
+        {
+            options.KnownIPNetworks.Add(network);
+        }
+
+        options.ForwardedHeaders = knownProxies.Count == 0 &&
+                                   knownNetworks.Count == 0
+            ? ForwardedHeaders.None
+            : ForwardedHeaders.XForwardedFor |
+              ForwardedHeaders.XForwardedProto;
+    });
+
+    builder.Services.AddHsts(options =>
+    {
+        options.MaxAge = TimeSpan.FromDays(365);
+        options.IncludeSubDomains = false;
+        options.Preload = false;
+    });
+
+    if (string.IsNullOrWhiteSpace(
+            builder.Configuration["SecurityHeaders:ContentSecurityPolicy"]))
+    {
+        throw new InvalidOperationException(
+            "SecurityHeaders:ContentSecurityPolicy must be configured.");
+    }
+
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.RejectionStatusCode =
+            StatusCodes.Status429TooManyRequests;
+
+        options.AddPolicy("LoginRateLimit", context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString()
+                    ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 5,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+
+        options.AddPolicy("PasswordResetRateLimit", context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                $"password-reset:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 5,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+    });
+
+    builder.Services.AddSwaggerGen(options =>
+    {
+        options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "JWT Bearer token authentication."
+        });
+
+        options.AddSecurityRequirement(document =>
+            new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference("Bearer", document)] =
+                    new List<string>()
+            });
+    });
 
      
     builder.Services.AddScoped<
@@ -63,6 +188,13 @@ builder.Services
 
     var key =
         jwtSettings["Key"];
+
+    if (string.IsNullOrWhiteSpace(key) ||
+        Encoding.UTF8.GetByteCount(key) < 32)
+    {
+        throw new InvalidOperationException(
+            "JWT signing key is missing or invalid. Configure Jwt:Key with at least 32 UTF-8 bytes using User Secrets in Development or the Jwt__Key environment variable.");
+    }
 
     builder.Services.AddAuthentication(
         JwtBearerDefaults.AuthenticationScheme)
@@ -97,23 +229,44 @@ builder.Services
     builder.Services.AddHostedService<
     FeeDueReminderWorker>();
 
+    builder.Services.AddScoped<
+        IEmailService,
+        LoggingEmailService>();
+
     builder.Services.AddApplication();
 
     builder.Services.AddPersistence();
 
     var app = builder.Build();
 
+    app.UseMiddleware<ForwardedHeaderAuditMiddleware>();
+
+    app.UseForwardedHeaders();
+
     app.UseGlobalExceptionHandling();
 
     app.UseRequestLoggingMiddleware();
+
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseHsts();
+    }
+
+    app.UseMiddleware<SecurityHeadersMiddleware>();
+
+    app.UseHttpsRedirection();
 
     app.UseSwagger();
 
     app.UseSwaggerUI();
 
-    app.UseHttpsRedirection();
+    app.UseRouting();
+
+    app.UseRateLimiter();
 
     app.UseAuthentication();
+
+    app.UseMiddleware<UserSessionValidationMiddleware>();
 
     app.UseAuthorization();
 
@@ -129,8 +282,13 @@ catch (Exception ex)
     Log.Fatal(
         ex,
         "Application startup failed");
+    Environment.ExitCode = 1;
 }
 finally
 {
     Log.CloseAndFlush();
+}
+
+public partial class Program
+{
 }

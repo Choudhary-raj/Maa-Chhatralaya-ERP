@@ -69,6 +69,9 @@ MaaChhatralaya.Infrastructure
 # Authentication
 
 ✅ JWT Authentication
+✅ Refresh Token Rotation and Revocation
+✅ Password Reset and Authenticated Password Change
+✅ Password Strength Validation
 
 ## Roles
 
@@ -288,3 +291,88 @@ Reporting Completion: 100%
 Dashboard Completion: 70%
 
 Frontend Completion: 0%
+
+## Latest Completed Milestones
+
+### Security Status
+
+Completed:
+- JWT Authentication
+- RBAC
+- Multi-Tenant Isolation
+- Audit Trail
+- Global Exception Framework
+- Structured Request Logging
+
+Pending:
+- JWT Secret Migration
+- Rate Limiting
+- Account Lockout
+- Security Headers
+
+### v7.7 - Global Exception Framework
+
+Completed:
+- Custom NotFoundException
+- Custom BusinessRuleException
+- Enhanced Global Exception Middleware
+- ErrorCode support in API responses
+- TraceId support for troubleshooting
+- Structured error response format
+
+Impact:
+- Consistent API error handling
+- Better debugging and production diagnostics
+- Foundation for standardized error management
+
+### v7.8 - Structured Logging Foundation
+
+Completed:
+- RequestLoggingMiddleware
+- Request logging extension
+- Request execution time tracking
+- HTTP status code logging
+- TraceId logging
+- Serilog integration enhancement
+
+Impact:
+- Improved observability
+- Faster troubleshooting
+- Production monitoring foundation
+
+---
+
+# Security Settings Module
+
+Status: ✅ Implemented and integration-tested
+
+Completed:
+- Security profile and active-session endpoints
+- Password change with current-password verification and session invalidation
+- Session-specific and all-other-session revocation
+- Session-bound JWT validation and audit events
+- `AddUserSessions` migration generated; pending controlled deployment
+
+The migration has not been applied to a persistent database.
+
+## Reverse Proxy and Security Headers
+
+Status: ✅ Implemented
+
+- Added allowlist-based forwarded-header handling for configured proxy IPs and CIDRs; empty allowlists do not trust forwarded headers.
+- Forwarded client IP processing occurs before rate limiting.
+- Added warning logs for malformed forwarded headers and forwarded headers from untrusted peers.
+- Enabled HTTPS redirection, one-year HSTS outside Development, and configurable CSP plus standard security headers.
+- Added integration coverage for all configured security headers.
+
+Deployment must populate the proxy allowlist with the actual ingress peer addresses before relying on forwarded client IPs or forwarded HTTPS scheme.
+
+## Subscription Foundation
+
+Status: ✅ Implemented; migration generated, not applied
+
+- Existing tenants are backfilled to `Unassigned` with no plan and continue normal operation without quota enforcement or feature restrictions.
+- New tenants receive a 30-day Starter Trial; trial resource creation is unrestricted.
+- SUPER_ADMIN can review tenant usage, assign plans, manage trial duration, and change subscription status. Quotas are enforced only after explicit SUPER_ADMIN activation/assignment.
+- Subscription usage is calculated from live, tenant-scoped counts.
+- `AddSubscriptionFoundation` has not been applied to a persistent database. Billing/payment processing is not included.

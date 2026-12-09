@@ -1,4 +1,5 @@
 using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 
 using MaaChhatralaya.Domain.Entities;
@@ -10,6 +11,7 @@ public class ComplaintService
     : IComplaintService
 {
     private readonly IComplaintRepository _repository;
+    private readonly IStudentRepository _studentRepository;
 
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
@@ -17,11 +19,13 @@ public class ComplaintService
 
     public ComplaintService(
     IComplaintRepository repository,
+    IStudentRepository studentRepository,
     ICurrentUserService currentUserService,
     IAuditLogService auditLogService,
     INotificationService notificationService)
 {
     _repository = repository;
+    _studentRepository = studentRepository;
     _currentUserService = currentUserService;
     _auditLogService = auditLogService;
     _notificationService = notificationService;
@@ -30,8 +34,20 @@ public class ComplaintService
     public async Task CreateAsync(
         Complaint complaint)
     {
+        var tenantId = GetTenantId();
+        var student =
+            await _studentRepository.GetByIdAsync(
+                complaint.StudentId,
+                tenantId);
+
+        if (student is null)
+        {
+            throw new NotFoundException(
+                "Student not found.");
+        }
+
         complaint.TenantId =
-            _currentUserService.TenantId;
+            tenantId;
 
         complaint.Status = "Open";
 
@@ -125,5 +141,18 @@ public class ComplaintService
     });
 
     
+    }
+
+    private long GetTenantId()
+    {
+        var tenantId = _currentUserService.TenantId;
+
+        if (tenantId <= 0)
+        {
+            throw new BusinessRuleException(
+                "The authenticated user does not have a valid tenant context.");
+        }
+
+        return tenantId;
     }
 }

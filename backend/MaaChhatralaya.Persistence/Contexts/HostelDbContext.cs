@@ -57,6 +57,17 @@ public DbSet<Notification> Notifications { get; set; }
 public DbSet<RecoveryCase>
     RecoveryCases { get; set; }
 
-    
+public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+public DbSet<PasswordResetToken> PasswordResetTokens =>
+    Set<PasswordResetToken>();
+
+public DbSet<UserSession> UserSessions => Set<UserSession>();
+
+public DbSet<SubscriptionPlan> SubscriptionPlans =>
+    Set<SubscriptionPlan>();
+
+public DbSet<TenantSubscription> TenantSubscriptions =>
+    Set<TenantSubscription>();
 
 }

@@ -335,6 +335,18 @@ Treat them as the primary source of truth.
 Avoid requesting already documented information.
 
 ---
+Security Priorities
+
+Before production deployment:
+
+1. Move JWT Secret from appsettings.json
+2. Implement Rate Limiting
+3. Implement Account Lockout
+4. Add Security Headers
+5. Perform Security Review
+
+Never store production secrets in source control.
+---
 
 ## Document Priority Order
 
@@ -1113,3 +1125,14 @@ Assume:
 Last Updated:
 
 2026-12-08
+
+Recent Platform Improvements:
+
+- v7.7 Global Exception Framework completed
+- v7.8 Structured Logging Foundation completed
+
+When implementing new services:
+- Prefer NotFoundException over generic Exception
+- Prefer BusinessRuleException for business validation failures
+- Preserve structured logging architecture
+- Maintain TraceId propagation

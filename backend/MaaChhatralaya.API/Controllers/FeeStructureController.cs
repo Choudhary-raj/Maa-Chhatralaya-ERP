@@ -2,12 +2,14 @@ using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.DTOs.FeeStructures;
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Application.Contracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT")]
 public class FeeStructureController
     : ControllerBase
 {
@@ -21,14 +23,12 @@ public class FeeStructureController
 
     [HttpPost("create")]
     public async Task<IActionResult> Create(
-        long tenantId,
         string name,
         decimal hostelFee,
         decimal messFee,
         decimal securityFee)
     {
         await _service.CreateAsync(
-            tenantId,
             name,
             hostelFee,
             messFee,
@@ -43,7 +43,6 @@ public async Task<IActionResult> Create(
     CreateFeeStructureRequest request)
 {
     await _service.CreateAsync(
-        1, // temporary tenantId
         request.Name,
         request.HostelFee,
         request.MessFee,
@@ -59,7 +58,7 @@ public async Task<IActionResult> Create(
 public async Task<IActionResult> GetAll()
 {
     var structures =
-        await _service.GetAllAsync(1);
+        await _service.GetAllAsync();
 
     var response = structures.Select(x =>
         new FeeStructureResponse
@@ -86,8 +85,7 @@ public async Task<IActionResult> GetById(
 {
     var structure =
         await _service.GetByIdAsync(
-            id,
-            1);
+            id);
 
     if (structure is null)
     {
@@ -120,8 +118,7 @@ public async Task<IActionResult> Update(
 {
     var structure =
         await _service.GetByIdAsync(
-            id,
-            1);
+            id);
 
     if (structure is null)
     {
@@ -159,8 +156,7 @@ public async Task<IActionResult> Deactivate(
 {
     var structure =
         await _service.GetByIdAsync(
-            id,
-            1);
+            id);
 
     if (structure is null)
     {

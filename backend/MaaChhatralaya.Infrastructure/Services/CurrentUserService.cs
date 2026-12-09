@@ -65,6 +65,22 @@ public sealed class CurrentUserService : ICurrentUserService
         }
     }
 
+    public long SessionId
+    {
+        get
+        {
+            var value = _httpContextAccessor
+                .HttpContext?
+                .User
+                .FindFirst("sessionId")
+                ?.Value;
+
+            return long.TryParse(value, out var sessionId)
+                ? sessionId
+                : 0;
+        }
+    }
+
     public string Username
     {
         get

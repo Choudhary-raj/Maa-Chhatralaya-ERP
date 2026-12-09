@@ -2,36 +2,50 @@ namespace MaaChhatralaya.Domain.Interfaces;
 
 public interface IDashboardRepository
 {
-    Task<int> GetTotalStudentsAsync();
+    Task<int> GetTotalStudentsAsync(
+        long tenantId);
 
-    Task<int> GetOccupiedBedsAsync();
+    Task<int> GetOccupiedBedsAsync(
+        long tenantId);
 
-    Task<int> GetVacantBedsAsync();
+    Task<int> GetVacantBedsAsync(
+        long tenantId);
 
-    Task<decimal> GetTotalCollectionAsync();
+    Task<decimal> GetTotalCollectionAsync(
+        long tenantId);
 
-Task<int> GetTotalBedsAsync();
+    Task<int> GetTotalBedsAsync(
+        long tenantId);
 
-Task<int> GetOpenComplaintsAsync();
+    Task<int> GetOpenComplaintsAsync(
+        long tenantId);
 
-Task<int> GetVisitorsInsideCampusAsync();
+    Task<int> GetVisitorsInsideCampusAsync(
+        long tenantId);
 
-Task<int> GetTransactionCountAsync();
+    Task<int> GetTransactionCountAsync(
+        long tenantId);
 
-Task<int> GetTotalComplaintsAsync();
+    Task<int> GetTotalComplaintsAsync(
+        long tenantId);
 
-Task<int> GetPresentTodayCountAsync();
+    Task<int> GetPresentTodayCountAsync(
+        long tenantId);
 
-Task<int> GetTotalStudentsForAttendanceAsync();
+    Task<int> GetTotalStudentsForAttendanceAsync(
+        long tenantId);
 
 Task<decimal>
-    GetTotalAssignedAmountAsync();
+    GetTotalAssignedAmountAsync(
+        long tenantId);
 
 Task<decimal>
-    GetTotalCollectedAmountAsync();
+    GetTotalCollectedAmountAsync(
+        long tenantId);
 
 Task<int>
-    GetTotalDefaultersAsync();
+    GetTotalDefaultersAsync(
+        long tenantId);
 
 
 }

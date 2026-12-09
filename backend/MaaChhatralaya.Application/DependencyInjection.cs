@@ -31,6 +31,22 @@ public static class DependencyInjection
             JwtTokenService>();
 
         services.AddScoped<
+            IRefreshTokenService,
+            RefreshTokenService>();
+
+        services.AddScoped<
+            IPasswordResetService,
+            PasswordResetService>();
+
+        services.AddScoped<
+            ISecuritySettingsService,
+            SecuritySettingsService>();
+
+        services.AddScoped<
+            ISubscriptionService,
+            SubscriptionService>();
+
+        services.AddScoped<
             IBedService,
             BedService>();
 

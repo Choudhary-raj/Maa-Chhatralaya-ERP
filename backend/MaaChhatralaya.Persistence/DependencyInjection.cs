@@ -29,6 +29,22 @@ public static class DependencyInjection
             UserRepository>();
 
         services.AddScoped<
+            IRefreshTokenRepository,
+            RefreshTokenRepository>();
+
+        services.AddScoped<
+            IPasswordResetRepository,
+            PasswordResetRepository>();
+
+        services.AddScoped<
+            ISubscriptionRepository,
+            SubscriptionRepository>();
+
+        services.AddScoped<
+            IUnitOfWork,
+            UnitOfWork>();
+
+        services.AddScoped<
             IBranchRepository,
             BranchRepository>();
 

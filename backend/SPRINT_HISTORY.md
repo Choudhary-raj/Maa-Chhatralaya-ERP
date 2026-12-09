@@ -231,3 +231,104 @@ Pending:
 
 Last Updated: 2026-12-08
 Author: Guruji & Team Maa Chhatralaya
+
+# Sprint v7.7
+
+Goal:
+Implement production-grade global exception handling.
+
+Completed:
+- Added NotFoundException
+- Added BusinessRuleException
+- Enhanced ExceptionMiddleware
+- Added ErrorCode support
+- Added TraceId support
+
+Outcome:
+All APIs now return structured error responses.
+
+Build Status:
+SUCCESS
+
+
+# Sprint v7.8
+
+Goal:
+Implement structured request logging.
+
+Completed:
+- Created RequestLoggingMiddleware
+- Added RequestLoggingMiddlewareExtensions
+- Registered logging middleware in Program.cs
+- Added request duration logging
+- Added status code logging
+- Added TraceId logging
+
+Outcome:
+Every request can now be traced and monitored.
+
+Build Status:
+SUCCESS
+
+Commit:
+e86b718
+
+v7.7
+- Global Exception Framework
+
+v7.8
+- Structured Logging Foundation
+
+Next Candidate Sprint
+- v8.0 Security Hardening
+
+# Planned Sprint
+
+## v8.0 Security Hardening
+
+Planned:
+- JWT Secret Migration
+- Rate Limiting
+- Account Lockout
+- Security Headers
+
+Status:
+Planned
+
+---
+
+# Sprint v8.1 - Security Settings
+
+Date: 2026-12-09
+
+Completed:
+- Added tenant-scoped user sessions tied to rotating refresh-token families
+- Added security profile, password change, session listing, single-session revoke, and revoke-all-except-current APIs
+- Enforced session validity for session-bound access JWTs
+- Integrated security actions with the existing AuditLogService
+- Added SecuritySettingsIntegrationTests
+- Generated `AddUserSessions` migration without applying it to a persistent database
+
+Validation:
+- Release build succeeded
+- Integration tests passed
+- `git diff --check` passed
+
+Status: ✅ Implemented; migration deployment remains pending
+
+# Subscription Foundation
+
+Status: ✅ Implemented; migration generated and not applied
+
+Completed:
+- Added subscription plans, tenant subscription state, live tenant-scoped usage/limits, and audited SUPER_ADMIN management APIs.
+- Migration backfills pre-existing tenants as `Unassigned` with no plan; their access and resource creation remain unrestricted until explicit plan activation/assignment.
+- New tenants receive an unrestricted 30-day Starter Trial.
+- Added integration coverage for unassigned tenants, automatic trials, plan assignment, and quota enforcement after activation.
+
+Validation:
+- Solution build succeeded using an isolated output directory because a running API process held the default build output files.
+- Integration tests passed: 50 passed, 0 failed.
+- `git diff --check` passed.
+
+The generated `AddSubscriptionFoundation` migration has not been applied to a persistent database.

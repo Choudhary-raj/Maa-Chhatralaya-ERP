@@ -74,7 +74,7 @@ Priority:
 
 Pending:
 
-- Refresh Token Strategy
+- Apply the generated `AddRefreshTokens` migration during database deployment
 - Password Reset Flow
 - Email Verification
 - Account Lockout
@@ -471,3 +471,58 @@ Prioritize it.
 Last Updated:
 
 2026-12-08
+
+# High Priority Technical Debt
+
+## Security
+
+### JWT Secret Management
+
+Current State:
+JWT secret is removed from tracked appsettings.json. Development uses .NET User Secrets, and Staging/Production use the Jwt__Key environment variable. The API validates the key during startup.
+
+Risk:
+The previously committed key must be treated as compromised. Rotating it invalidates tokens signed with the old key.
+
+Required Action:
+✅ Completed: configure a new key in User Secrets for Development and as Jwt__Key in Staging/Production.
+
+Status:
+✅ Completed
+
+### Password Reset Delivery
+
+Password reset tokens are stored as SHA-256 hashes and the flow is implemented, but no production email provider is configured. Configure `PasswordReset:ResetLinkBaseUrl` and an approved email provider before enabling password reset in production. Reset/change revokes refresh sessions; stateless access JWTs remain valid until expiry.
+
+Status:
+⚠️ Production email delivery required
+
+## Security Hardening Roadmap
+
+### High Priority
+
+- Move JWT Secret to Environment Variables
+- Implement Rate Limiting for Authentication APIs
+- Implement Account Lockout after multiple failed login attempts
+- Enforce HTTPS only in production
+- Perform complete security review before production deployment
+
+---
+
+# Security Settings Module
+
+`AddUserSessions` is generated but has not been applied to a persistent database. Apply it through the controlled migration process before deploying the security settings API and session-validation middleware. The migration backfills eligible active refresh-token families and initializes `LastPasswordChangeUtc` from each user's creation timestamp.
+
+Session-bound JWT validation performs a database check for authenticated requests. Monitor request latency and database load after deployment; retain the validation because it enforces immediate access-token invalidation after session revocation.
+
+## Reverse Proxy and Security Headers
+
+The API now trusts forwarded headers only from configured proxy IPs/CIDRs, and does not trust any forwarded headers when both allowlists are empty. Before deployment behind Nginx, Traefik, Azure App Service, or IIS, configure and periodically review the actual ingress addresses. Incorrect or overly broad allowlists can enable client-IP spoofing and undermine IP-based rate limiting.
+
+The current Swagger-compatible CSP permits `unsafe-inline` scripts and styles. This is retained for the existing Swagger UI; evaluate nonce-based CSP if the API begins serving first-party browser content or if Swagger is moved behind a separate development-only endpoint.
+
+## Subscription Foundation
+
+The subscription data model, plan catalog, trial flow, quota checks, and SUPER_ADMIN management APIs are implemented. The generated `AddSubscriptionFoundation` migration is not applied; deploy it only through the controlled migration process.
+
+Pre-existing tenants are migrated to `Unassigned` with no plan and no quota enforcement. New tenants receive a 30-day Starter Trial, with quota enforcement beginning only after SUPER_ADMIN activation/plan assignment. Billing provider integration is not included. Starter/Professional annual prices and active-bed quota values remain provisional because no annual prices or bed limits were specified.

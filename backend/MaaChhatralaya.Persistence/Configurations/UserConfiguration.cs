@@ -22,5 +22,15 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(x => x.PasswordHash)
             .IsRequired();
+
+        builder.Property(x => x.AccessFailedCount)
+            .HasDefaultValue(0)
+            .IsRequired();
+
+        builder.Property(x => x.LockoutEndAtUtc)
+            .IsRequired(false);
+
+        builder.Property(x => x.LastPasswordChangeUtc)
+            .IsRequired(false);
     }
 }

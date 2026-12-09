@@ -1,3 +1,5 @@
+using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs.Dashboard;
 using MaaChhatralaya.Domain.Interfaces;
@@ -8,21 +10,28 @@ public class DashboardService
     : IDashboardService
 {
     private readonly IDashboardRepository _repository;
+    private readonly ICurrentUserService _currentUserService;
 
     public DashboardService(
-        IDashboardRepository repository)
+        IDashboardRepository repository,
+        ICurrentUserService currentUserService)
     {
         _repository = repository;
+        _currentUserService = currentUserService;
     }
 
     public async Task<DashboardSummaryDto>
     GetSummaryAsync()
 {
+    var tenantId = GetTenantId();
+
     var totalBeds =
-        await _repository.GetTotalBedsAsync();
+        await _repository.GetTotalBedsAsync(
+            tenantId);
 
     var occupiedBeds =
-        await _repository.GetOccupiedBedsAsync();
+        await _repository.GetOccupiedBedsAsync(
+            tenantId);
 
     decimal occupancyPercentage = 0;
 
@@ -36,11 +45,13 @@ public class DashboardService
 
 var presentToday =
     await _repository
-        .GetPresentTodayCountAsync();
+        .GetPresentTodayCountAsync(
+            tenantId);
 
 var totalStudentsForAttendance =
     await _repository
-        .GetTotalStudentsForAttendanceAsync();
+        .GetTotalStudentsForAttendanceAsync(
+            tenantId);
 
 var absentToday =
     totalStudentsForAttendance -
@@ -59,7 +70,8 @@ if (totalStudentsForAttendance > 0)
     return new DashboardSummaryDto
     {
         TotalStudents =
-            await _repository.GetTotalStudentsAsync(),
+            await _repository.GetTotalStudentsAsync(
+                tenantId),
 
         TotalBeds =
             totalBeds,
@@ -68,38 +80,48 @@ if (totalStudentsForAttendance > 0)
             occupiedBeds,
 
         VacantBeds =
-            await _repository.GetVacantBedsAsync(),
+            await _repository.GetVacantBedsAsync(
+                tenantId),
 
         OccupancyPercentage =
             occupancyPercentage,
 
         TotalCollection =
-            await _repository.GetTotalCollectionAsync(),
+            await _repository.GetTotalCollectionAsync(
+                tenantId),
 
         TransactionCount =
-            await _repository.GetTransactionCountAsync(),
+            await _repository.GetTransactionCountAsync(
+                tenantId),
 
         TotalComplaints =
-            await _repository.GetTotalComplaintsAsync(),
+            await _repository.GetTotalComplaintsAsync(
+                tenantId),
 
         OpenComplaints =
-            await _repository.GetOpenComplaintsAsync(),
+            await _repository.GetOpenComplaintsAsync(
+                tenantId),
 
         VisitorsInsideCampus =
-            await _repository.GetVisitorsInsideCampusAsync()
+            await _repository.GetVisitorsInsideCampusAsync(
+                tenantId)
     };
 }
 
 public async Task<OutstandingFeeDashboardDto>
     GetOutstandingFeeDashboardAsync()
 {
+var tenantId = GetTenantId();
+
     var assigned =
         await _repository
-            .GetTotalAssignedAmountAsync();
+        .GetTotalAssignedAmountAsync(
+            tenantId);
 
     var collected =
         await _repository
-            .GetTotalCollectedAmountAsync();
+        .GetTotalCollectedAmountAsync(
+            tenantId);
 
     var outstanding =
         assigned - collected;
@@ -127,13 +149,26 @@ public async Task<OutstandingFeeDashboardDto>
 
         TotalDefaulters =
             await _repository
-                .GetTotalDefaultersAsync(),
+                .GetTotalDefaultersAsync(
+                    tenantId),
 
         RecoveryPercentage =
             recovery
     };
 }
 
+    private long GetTenantId()
+    {
+        var tenantId = _currentUserService.TenantId;
+
+        if (tenantId <= 0)
+        {
+            throw new BusinessRuleException(
+                "The authenticated user does not have a valid tenant context.");
+        }
+
+        return tenantId;
+    }
 
 
 }

@@ -12,13 +12,16 @@ public class NotificationService
     private readonly INotificationRepository _repository;
 
     private readonly ICurrentUserService _currentUserService;
+    private readonly IAuditLogService _auditLogService;
 
     public NotificationService(
         INotificationRepository repository,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IAuditLogService auditLogService)
     {
         _repository = repository;
         _currentUserService = currentUserService;
+        _auditLogService = auditLogService;
     }
 
     public async Task CreateAsync(
@@ -36,6 +39,13 @@ public class NotificationService
             notification);
 
         await _repository.SaveChangesAsync();
+
+        await _auditLogService.LogAsync(
+            "Notification",
+            "Create",
+            "Notification",
+            notification.NotificationId,
+            $"Notification '{notification.Title}' created for user {notification.UserId}.");
     }
 
     public async Task<List<Notification>>
@@ -70,5 +80,12 @@ public class NotificationService
             notification);
 
         await _repository.SaveChangesAsync();
+
+        await _auditLogService.LogAsync(
+            "Notification",
+            "MarkAsRead",
+            "Notification",
+            notification.NotificationId,
+            $"Notification '{notification.Title}' marked as read.");
     }
 }

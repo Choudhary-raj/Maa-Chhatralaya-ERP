@@ -60,6 +60,26 @@ public async Task<List<Bed>> GetAllAsync(
         .OrderBy(x => x.BedId)
         .ToListAsync();
 }
+
+public async Task<bool> UpdateOccupancyAsync(
+    long bedId,
+    long tenantId,
+    bool isOccupied)
+{
+    var bed = await _context.Beds
+        .FirstOrDefaultAsync(x =>
+            x.BedId == bedId &&
+            x.TenantId == tenantId);
+
+    if (bed is null)
+    {
+        return false;
+    }
+
+    bed.IsOccupied = isOccupied;
+    return true;
+}
+
     public Task UpdateAsync(Bed bed)
     {
         _context.Beds.Update(bed);

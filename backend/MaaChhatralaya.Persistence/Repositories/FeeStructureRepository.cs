@@ -29,12 +29,14 @@ public class FeeStructureRepository
         await _context
             .SaveChangesAsync();
     }
-    public async Task<FeeStructure?> GetActiveAsync()
+    public async Task<FeeStructure?> GetActiveAsync(
+        long tenantId)
 {
     return await _context
         .FeeStructures
         .FirstOrDefaultAsync(
-            x => x.IsActive);
+            x => x.IsActive &&
+                 x.TenantId == tenantId);
 }
 
 public async Task<FeeStructure?> GetByIdAsync(

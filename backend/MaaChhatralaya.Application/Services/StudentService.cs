@@ -11,15 +11,18 @@ public class StudentService : IStudentService
     private readonly IStudentRepository _studentRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
+    private readonly ISubscriptionService _subscriptionService;
 
     public StudentService(
         IStudentRepository studentRepository,
         ICurrentUserService currentUserService,
-        IAuditLogService auditLogService)
+        IAuditLogService auditLogService,
+        ISubscriptionService subscriptionService)
     {
         _studentRepository = studentRepository;
         _currentUserService = currentUserService;
         _auditLogService = auditLogService;
+        _subscriptionService = subscriptionService;
     }
 
     public async Task CreateAsync(Student student)
@@ -30,7 +33,10 @@ public class StudentService : IStudentService
         student.IsActive = true;
         student.CreatedAt = DateTime.UtcNow;
 
-        await _studentRepository.AddAsync(student);
+        await _subscriptionService.ExecuteCreateWithinQuotaAsync(
+            student.TenantId,
+            SubscriptionQuota.Students,
+            () => _studentRepository.AddAsync(student));
 
         await _auditLogService.LogAsync(
             "Student",

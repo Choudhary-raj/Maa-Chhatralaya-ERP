@@ -11,13 +11,16 @@ public class BranchService : IBranchService
     private readonly IBranchRepository _branchRepository;
 
     private readonly ICurrentUserService _currentUserService;
+    private readonly ISubscriptionService _subscriptionService;
 
     public BranchService(
         IBranchRepository branchRepository,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        ISubscriptionService subscriptionService)
     {
         _branchRepository = branchRepository;
         _currentUserService = currentUserService;
+        _subscriptionService = subscriptionService;
     }
 
     public async Task CreateAsync(
@@ -31,8 +34,10 @@ public class BranchService : IBranchService
 
         branch.IsActive = true;
 
-        await _branchRepository
-            .AddAsync(branch);
+        await _subscriptionService.ExecuteCreateWithinQuotaAsync(
+            branch.TenantId,
+            SubscriptionQuota.Branches,
+            () => _branchRepository.AddAsync(branch));
     }
 
     public async Task<Branch?> GetByIdAsync(

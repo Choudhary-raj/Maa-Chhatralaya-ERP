@@ -27,12 +27,14 @@ public class FeeTransactionRepository
 
     public async Task<List<FeeTransaction>>
         GetByStudentIdAsync(
-            long studentId)
+            long studentId,
+            long tenantId)
     {
         return await _context
             .FeeTransactions
             .Where(x =>
-                x.StudentId == studentId)
+                x.StudentId == studentId &&
+                x.TenantId == tenantId)
             .ToListAsync();
     }
 

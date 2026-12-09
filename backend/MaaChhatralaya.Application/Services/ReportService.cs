@@ -276,7 +276,8 @@ public async Task<List<FeeDefaulterReportDto>>
         var transactions =
             await _feeTransactionRepository
                 .GetByStudentIdAsync(
-                    student.StudentId);
+                    student.StudentId,
+                    tenantId);
 
         var paidAmount =
             transactions.Sum(x => x.Amount);

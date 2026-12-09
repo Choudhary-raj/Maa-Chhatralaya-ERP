@@ -17,6 +17,11 @@ public interface IBedRepository
     Task<List<Bed>> GetAllAsync(
         long tenantId);
 
+    Task<bool> UpdateOccupancyAsync(
+        long bedId,
+        long tenantId,
+        bool isOccupied);
+
     Task UpdateAsync(Bed bed);
 
     Task DeactivateAsync(Bed bed);

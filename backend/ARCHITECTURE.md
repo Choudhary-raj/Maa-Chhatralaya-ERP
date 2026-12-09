@@ -214,15 +214,35 @@ Table:
 
 ## Authentication
 
-JWT Token
+JWT access token with rotating refresh tokens.
 
 Flow:
 
 Login
 ↓
-Generate JWT
+Issue 15-minute JWT and 7-day refresh token
 ↓
-Authorize Requests
+Rotate refresh token on every refresh request
+↓
+Revoke token family if a revoked token is reused
+
+Refresh tokens are cryptographically random, stored only as SHA-256 hashes, and limited to a 30-day absolute family lifetime. Refresh requests load the user and role from the database and bind the session to that user's tenant.
+
+Endpoints:
+
+- `POST /api/Auth/login`
+- `POST /api/Auth/refresh`
+- `POST /api/Auth/logout`
+- `POST /api/Auth/logout-all` (authenticated)
+- `POST /api/Auth/forgot-password`
+- `POST /api/Auth/reset-password`
+- `POST /api/Auth/change-password` (authenticated)
+
+Password-reset tokens are URL-safe, cryptographically random, stored only as SHA-256 hashes, expire after 30 minutes, and are consumed once. Issuing a new reset token invalidates prior outstanding tokens for that user and tenant. A successful reset updates the password, clears account lockout state, marks reset tokens used, and revokes refresh sessions in one database transaction.
+
+Password creation, reset, and change enforce 8–128 characters with uppercase, lowercase, numeric, and special characters. New passwords use BCrypt enhanced SHA-384 input handling; existing standard BCrypt hashes remain verifiable.
+
+Reset links are logged only in Development. Production email delivery requires an email provider; until configured, the API keeps its generic response and writes an error log without logging the token. Password changes and resets revoke refresh sessions, but already-issued stateless access JWTs remain valid until their 15-minute expiry.
 
 ---
 
@@ -582,3 +602,64 @@ Enterprise software maturity.
 ## Phase 5
 
 - Mobile App
+
+## Cross Cutting Concerns
+
+### Audit Trail
+- Student actions
+- Fee assignment actions
+- Recovery actions
+
+### Global Exception Handling
+- NotFoundException
+- BusinessRuleException
+- ErrorCode support
+- TraceId support
+
+### Structured Logging
+- Request logging middleware
+- Response time logging
+- TraceId logging
+- HTTP status logging
+
+## Planned Security Enhancements
+
+- JWT Secret Management
+- Rate Limiting
+- Account Lockout
+- Security Headers
+- Production Security Review
+
+---
+
+# Security Settings Module
+
+Authenticated users can view their security profile, change their password, list active sessions, revoke one session, or revoke all sessions except the current one through `/api/security`.
+
+Each login creates a `UserSession` associated with the current refresh token. Refresh-token rotation advances the session's current token and updates its last-seen timestamp. JWTs issued at login and refresh contain the session ID; middleware checks that the session and its current refresh token remain active, so revocation invalidates access and refresh tokens. JWTs issued before this claim was introduced remain accepted only until their normal expiry.
+
+Session reads and mutations are scoped to the authenticated user and tenant. Device name and user-agent values originate from the request's `User-Agent` header; IP address uses the direct connection address and does not trust forwarded headers unless proxy configuration explicitly establishes that trust.
+
+The security settings service reuses `IUserService`, the refresh-token repository, and `AuditLogService`. Successful actions create `PasswordChanged`, `SessionRevoked`, or `AllSessionsRevoked` audit entries. Password hashes and raw refresh tokens are not returned by the security APIs.
+
+The generated `AddUserSessions` migration also adds `LastPasswordChangeUtc` and backfills existing users from `CreatedAt`. It creates session records for eligible active refresh-token families; apply it through the controlled deployment process before deploying code that validates session claims.
+
+## Reverse Proxy and HTTP Security
+
+The API processes `X-Forwarded-For` and `X-Forwarded-Proto` before request logging, HTTPS redirection, and rate limiting. Forwarded values are trusted only when each proxy hop matches an explicitly configured `ReverseProxy:KnownProxies` IP or `ReverseProxy:KnownNetworks` CIDR. Both allowlists default to empty; with no configured entries, forwarded headers are disabled. `ReverseProxy:ForwardLimit` defaults to one hop and can be increased for a fully allowlisted proxy chain.
+
+Requests carrying forwarded headers from an untrusted peer, or malformed forwarded values, produce structured warning logs without recording the header values. Rate-limit partitions use the resolved client IP after trusted forwarded-header processing.
+
+Outside Development, the API enables HSTS for one year without `includeSubDomains` or preload. HTTPS redirection remains enabled. Responses include `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and a configurable Content Security Policy. The current CSP permits inline scripts and styles so the bundled Swagger UI continues to work; plan a nonce-based policy before removing those allowances.
+
+## Subscription Foundation and Rollout
+
+The subscription foundation provides Starter, Professional, and custom-priced Enterprise plan records, a tenant subscription state, audited SUPER_ADMIN plan/status management, and live tenant-scoped usage counts for active users, students, branches, hostels, and active beds.
+
+The initial subscription migration backfills every pre-existing tenant as `Unassigned` with no plan. These tenants continue normal operation without quota enforcement or feature restrictions until a SUPER_ADMIN explicitly assigns a plan. The API does not automatically grant existing tenants Starter, Professional, or Enterprise entitlements.
+
+New tenants receive a 30-day Starter Trial. Trial tenants retain normal resource creation during the trial; quota enforcement begins after a SUPER_ADMIN activates or assigns a plan. SUPER_ADMIN can review a tenant's subscription, limits, and current usage before assignment. Expired, suspended, and cancelled subscriptions do not block login or reads, but resource creation is disabled until an authorized status change.
+
+The `AddSubscriptionFoundation` migration is generated only and must be applied through controlled deployment. It has not been applied to any persistent database. Subscription plans define quota limits; payment processing and billing integrations are not included.
+
+Configure actual ingress proxy IPs/CIDRs per environment. This applies to Nginx, Traefik, Azure App Service, and IIS reverse-proxy deployments; do not use broad or unverified ranges.

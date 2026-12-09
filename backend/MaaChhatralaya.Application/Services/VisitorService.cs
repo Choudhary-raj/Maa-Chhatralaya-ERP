@@ -1,4 +1,5 @@
 using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 
 using MaaChhatralaya.Domain.Entities;
@@ -9,6 +10,7 @@ namespace MaaChhatralaya.Application.Services;
 public class VisitorService : IVisitorService
 {
     private readonly IVisitorRepository _repository;
+    private readonly IStudentRepository _studentRepository;
 
     private readonly ICurrentUserService _currentUserService;
 
@@ -18,11 +20,13 @@ public class VisitorService : IVisitorService
 
     public VisitorService(
         IVisitorRepository repository,
+        IStudentRepository studentRepository,
         ICurrentUserService currentUserService,
         IAuditLogService auditLogService,
         INotificationService notificationService)
     {
         _repository = repository;
+        _studentRepository = studentRepository;
         _currentUserService = currentUserService;
         _auditLogService = auditLogService;
         _notificationService = notificationService;
@@ -31,8 +35,20 @@ public class VisitorService : IVisitorService
     public async Task CheckInAsync(
         Visitor visitor)
     {
+        var tenantId = GetTenantId();
+        var student =
+            await _studentRepository.GetByIdAsync(
+                visitor.StudentId,
+                tenantId);
+
+        if (student is null)
+        {
+            throw new NotFoundException(
+                "Student not found.");
+        }
+
         visitor.TenantId =
-            _currentUserService.TenantId;
+            tenantId;
 
         visitor.EntryTime =
             DateTime.UtcNow;
@@ -109,5 +125,18 @@ public class VisitorService : IVisitorService
         return await _repository.GetByStudentIdAsync(
             studentId,
             _currentUserService.TenantId);
+    }
+
+    private long GetTenantId()
+    {
+        var tenantId = _currentUserService.TenantId;
+
+        if (tenantId <= 0)
+        {
+            throw new BusinessRuleException(
+            "The authenticated user does not have a valid tenant context.");
+        }
+
+        return tenantId;
     }
 }
