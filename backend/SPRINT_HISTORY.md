@@ -332,3 +332,42 @@ Validation:
 - `git diff --check` passed.
 
 The generated `AddSubscriptionFoundation` migration has not been applied to a persistent database.
+
+
+## Sprint: Security Hardening & SaaS Foundation
+
+Completed:
+
+- Account Lockout
+- Refresh Tokens
+- Password Reset Flow
+- Security Settings
+- Reverse Proxy Hardening
+- Security Headers
+- Subscription Foundation
+
+Results:
+
+Build:
+✅ Pass
+
+Tests:
+✅ 50/50 Pass
+
+## Security Hardening Update
+
+Date: 2026-12-10
+
+Commit: 57202e2
+
+Completed:
+- Added per-IP rate limiting to refresh requests.
+- Made login, refresh, and password-reset limits configurable.
+- Added structured HTTP 429 responses and Retry-After.
+- Added focused rate-limiting integration tests.
+
+Validation:
+- Release solution build succeeded.
+- Three database-independent HTTP tests passed.
+- PostgreSQL-backed rate-limiting validation was blocked because Docker
+  was unavailable.

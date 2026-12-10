@@ -397,3 +397,64 @@ List all alternatives.
 Impact:
 
 How this affects the project.
+
+## Decision
+
+Date: 2026-12-09
+
+Title:
+Existing Tenant Subscription Rollout
+
+Decision:
+
+Existing tenants will be migrated as:
+
+Status = UNASSIGNED
+PlanId = NULL
+
+Reason:
+
+Avoid accidental downgrades.
+Avoid free Enterprise entitlement.
+Preserve operational continuity.
+
+Outcome:
+
+SUPER_ADMIN assigns plans manually.
+Quota enforcement begins only after assignment.
+
+## Decision
+
+Title:
+Trial Default Duration
+
+Decision:
+
+30 days
+
+Reason:
+
+Hostel onboarding requires sufficient evaluation time.
+
+## Decision
+
+Date: 2026-12-10
+
+Title:
+Authentication Endpoint Rate Limiting
+
+Decision:
+Extend the existing in-memory, per-IP fixed-window policies to the refresh
+endpoint. Make policy limits configurable and return structured HTTP 429
+responses with Retry-After.
+
+Reason:
+Protect refresh requests while reusing the existing API rate-limiting
+architecture without introducing new infrastructure.
+
+Impact:
+Limits apply independently per API instance. Clients sharing an IP share
+the applicable limit; trusted proxy configuration is required for correct
+client-IP resolution.
+
+Commit: 57202e2

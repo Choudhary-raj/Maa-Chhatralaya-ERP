@@ -625,7 +625,7 @@ Enterprise software maturity.
 ## Planned Security Enhancements
 
 - JWT Secret Management
-- Rate Limiting
+- Rate-limiting deployment review for shared IPs and multiple API instances
 - Account Lockout
 - Security Headers
 - Production Security Review
@@ -652,6 +652,17 @@ Requests carrying forwarded headers from an untrusted peer, or malformed forward
 
 Outside Development, the API enables HSTS for one year without `includeSubDomains` or preload. HTTPS redirection remains enabled. Responses include `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and a configurable Content Security Policy. The current CSP permits inline scripts and styles so the bundled Swagger UI continues to work; plan a nonce-based policy before removing those allowances.
 
+## Authentication Rate Limiting
+
+The API uses in-memory fixed-window policies partitioned by resolved client IP.
+Login defaults to 5 requests per 60 seconds, refresh to 10 per 60 seconds, and
+forgot-password and reset-password share a 5-per-60-second policy. Limits are
+configurable under `RateLimiting`.
+
+Rejected requests return HTTP 429 with `RATE_LIMIT_EXCEEDED`, a `TraceId`, and a
+`Retry-After` header. Policies are per API instance, not distributed, and
+clients sharing an IP share the corresponding limit.
+
 ## Subscription Foundation and Rollout
 
 The subscription foundation provides Starter, Professional, and custom-priced Enterprise plan records, a tenant subscription state, audited SUPER_ADMIN plan/status management, and live tenant-scoped usage counts for active users, students, branches, hostels, and active beds.
@@ -663,3 +674,29 @@ New tenants receive a 30-day Starter Trial. Trial tenants retain normal resource
 The `AddSubscriptionFoundation` migration is generated only and must be applied through controlled deployment. It has not been applied to any persistent database. Subscription plans define quota limits; payment processing and billing integrations are not included.
 
 Configure actual ingress proxy IPs/CIDRs per environment. This applies to Nginx, Traefik, Azure App Service, and IIS reverse-proxy deployments; do not use broad or unverified ranges.
+
+## SaaS Subscription Architecture
+
+Entities:
+
+- SubscriptionPlan
+- TenantSubscription
+- SubscriptionUsage
+
+Tenant Lifecycle:
+
+UNASSIGNED
+        ↓
+Starter Trial
+        ↓
+Active
+        ↓
+Expired/Suspended/Cancelled
+
+Rules:
+
+- Existing tenants migrate to UNASSIGNED.
+- UNASSIGNED tenants are unrestricted.
+- Trial tenants receive Starter limits.
+- SUPER_ADMIN controls plan assignment.
+- Quota enforcement starts after plan activation.

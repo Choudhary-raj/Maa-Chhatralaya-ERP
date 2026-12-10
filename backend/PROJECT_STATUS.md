@@ -255,6 +255,21 @@ GET /api/Dashboard/summary
 
 v5.0 Dashboard Module
 
+### Completed
+
+✅ Security Hardening Phase
+
+✅ SaaS Subscription Foundation
+
+✅ Trial System
+
+✅ Subscription Quota Enforcement
+
+✅ Tenant Subscription Management
+
+✅ Session Management
+
+✅ 50 Integration Tests Passing
 ---
 
 # Next Roadmap
@@ -303,10 +318,12 @@ Completed:
 - Audit Trail
 - Global Exception Framework
 - Structured Request Logging
+- Configurable IP-based rate limiting for login, refresh, and password reset (commit 57202e2)
+- Structured HTTP 429 responses with Retry-After
 
 Pending:
 - JWT Secret Migration
-- Rate Limiting
+- Rate-limiting deployment review for shared IPs and multiple instances
 - Account Lockout
 - Security Headers
 
@@ -376,3 +393,15 @@ Status: ✅ Implemented; migration generated, not applied
 - SUPER_ADMIN can review tenant usage, assign plans, manage trial duration, and change subscription status. Quotas are enforced only after explicit SUPER_ADMIN activation/assignment.
 - Subscription usage is calculated from live, tenant-scoped counts.
 - `AddSubscriptionFoundation` has not been applied to a persistent database. Billing/payment processing is not included.
+
+## Next Priority
+
+Super Admin SaaS Portal
+
+Planned Features:
+
+- Tenant Registry
+- Subscription Administration
+- Trial Management
+- Usage Analytics
+- Suspend / Activate Tenant

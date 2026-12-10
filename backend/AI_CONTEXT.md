@@ -340,7 +340,7 @@ Security Priorities
 Before production deployment:
 
 1. Move JWT Secret from appsettings.json
-2. Implement Rate Limiting
+2. Review rate-limiting limits and deployment behavior
 3. Implement Account Lockout
 4. Add Security Headers
 5. Perform Security Review
@@ -1136,3 +1136,32 @@ When implementing new services:
 - Prefer BusinessRuleException for business validation failures
 - Preserve structured logging architecture
 - Maintain TraceId propagation
+
+## Latest Platform Status (2026-12-09)
+
+Completed:
+
+- Account Lockout
+- Refresh Token Rotation
+- Password Reset
+- Security Settings Module
+- Reverse Proxy Hardening
+- Security Headers
+- Subscription Foundation
+- Trial Management
+- SUPER_ADMIN Plan Assignment
+- UNASSIGNED Tenant Rollout
+
+Current Integration Test Status:
+
+- 50 Passing
+- 0 Failed
+- 0 Skipped
+
+Current Branch:
+
+feature/swagger-jwt
+
+Latest Stable Commit:
+
+0b52626
