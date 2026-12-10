@@ -6,11 +6,11 @@ public interface IHostelRepository
 {
     Task AddAsync(Hostel hostel);
 
-    Task<List<Hostel>> GetAllAsync();
+    Task<List<Hostel>> GetAllAsync(long tenantId);
 
-    Task<Hostel?> GetByIdAsync(long hostelId);
+    Task<Hostel?> GetByIdAsync(long hostelId, long tenantId);
 
-    Task UpdateAsync(Hostel hostel);
+    Task<bool> UpdateAsync(Hostel hostel, long tenantId);
 
-    Task DeactivateAsync(Hostel hostel);
+    Task<bool> DeactivateAsync(long hostelId, long tenantId);
 }

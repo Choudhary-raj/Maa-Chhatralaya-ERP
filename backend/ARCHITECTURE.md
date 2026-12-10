@@ -622,6 +622,14 @@ Enterprise software maturity.
 - TraceId logging
 - HTTP status logging
 
+### Tenant Isolation Hardening - Phase 1
+
+Hostel list and lookup operations use the authenticated user's tenant ID. Hostel updates and deactivation also apply the tenant predicate at the repository write boundary. A foreign hostel is returned as not found. SUPER_ADMIN hostel creation continues to accept the target tenant ID.
+
+Student creation checks branch, room, and bed ownership through existing tenant-scoped repository lookups before insertion. Room creation similarly checks branch ownership. Foreign and nonexistent references produce the same not-found response. These application-level checks do not enforce branch-room-bed hierarchy consistency or provide database-level tenant constraints.
+
+Integration coverage includes tenant-scoped hostel reads and writes, repository write rejection, preserved SUPER_ADMIN creation, and student/room ownership validation. Bed-to-room ownership validation, role-policy review, existing inconsistent records, and broader tenant-isolation review remain open.
+
 ## Planned Security Enhancements
 
 - JWT Secret Management

@@ -25,37 +25,49 @@ public class HostelRepository : IHostelRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task<List<Hostel>> GetAllAsync()
+    public async Task<List<Hostel>> GetAllAsync(long tenantId)
     {
         return await _context.Hostels
+            .Where(x => x.TenantId == tenantId)
             .OrderBy(x => x.HostelId)
             .ToListAsync();
     }
 
     public async Task<Hostel?> GetByIdAsync(
-    long hostelId)
-{
-    return await _context.Hostels
-        .FirstOrDefaultAsync(
-            x => x.HostelId == hostelId);
-}
+        long hostelId,
+        long tenantId)
+    {
+        return await _context.Hostels
+            .FirstOrDefaultAsync(
+                x => x.HostelId == hostelId &&
+                     x.TenantId == tenantId);
+    }
 
-public async Task UpdateAsync(
-    Hostel hostel)
-{
-    _context.Hostels.Update(hostel);
+    public async Task<bool> UpdateAsync(
+        Hostel hostel,
+        long tenantId)
+    {
+        var updated = await _context.Hostels
+            .Where(x => x.HostelId == hostel.HostelId &&
+                        x.TenantId == tenantId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.HostelName, hostel.HostelName)
+                .SetProperty(x => x.HostelCode, hostel.HostelCode)
+                .SetProperty(x => x.Address, hostel.Address));
 
-    await _context.SaveChangesAsync();
-}
+        return updated > 0;
+    }
 
-public async Task DeactivateAsync(
-    Hostel hostel)
-{
-    hostel.IsActive = false;
+    public async Task<bool> DeactivateAsync(
+        long hostelId,
+        long tenantId)
+    {
+        var updated = await _context.Hostels
+            .Where(x => x.HostelId == hostelId &&
+                        x.TenantId == tenantId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.IsActive, false));
 
-    _context.Hostels.Update(hostel);
-
-    await _context.SaveChangesAsync();
-}
-
+        return updated > 0;
+    }
 }

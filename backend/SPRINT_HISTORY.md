@@ -371,3 +371,22 @@ Validation:
 - Three database-independent HTTP tests passed.
 - PostgreSQL-backed rate-limiting validation was blocked because Docker
   was unavailable.
+
+## Tenant Isolation Hardening - Phase 1
+
+Date: 2026-12-10
+
+Status: Implemented and validated; not yet deployed.
+
+Completed:
+- Scoped hostel reads, updates, and deactivation to the authenticated tenant while preserving SUPER_ADMIN hostel creation.
+- Added tenant-ownership checks for student branch, room, and bed references and room branch references.
+- Added HostelTenantIsolationTests, StudentTenantIsolationTests, and RoomTenantIsolationTests.
+
+Validation:
+- Release solution build succeeded with 0 warnings and 0 errors.
+- Focused tenant-isolation tests: 10 passed, 0 failed.
+- Full integration suite: 69 passed, 0 failed, using a disposable PostgreSQL container.
+- No migration files were created; existing migrations ran only in the disposable test database.
+
+Remaining: bed-to-room ownership validation, student and hostel role-policy review, hierarchy consistency and existing-data review, and broader tenant isolation.

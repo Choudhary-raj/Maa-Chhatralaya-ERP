@@ -1,4 +1,5 @@
 using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 
 using MaaChhatralaya.Domain.Entities;
@@ -9,14 +10,17 @@ namespace MaaChhatralaya.Application.Services;
 public class RoomService : IRoomService
 {
     private readonly IRoomRepository _roomRepository;
+    private readonly IBranchRepository _branchRepository;
 
     private readonly ICurrentUserService _currentUserService;
 
     public RoomService(
         IRoomRepository roomRepository,
+        IBranchRepository branchRepository,
         ICurrentUserService currentUserService)
     {
         _roomRepository = roomRepository;
+        _branchRepository = branchRepository;
         _currentUserService = currentUserService;
     }
 
@@ -25,6 +29,18 @@ public class RoomService : IRoomService
     {
         room.TenantId =
             _currentUserService.TenantId;
+
+        if (room.TenantId <= 0)
+        {
+            throw new BusinessRuleException(
+                "The authenticated user does not have a valid tenant context.");
+        }
+
+        if (await _branchRepository.GetByIdAsync(
+                room.BranchId, room.TenantId) is null)
+        {
+            throw new NotFoundException("Branch not found.");
+        }
 
         room.CreatedAt =
             DateTime.UtcNow;

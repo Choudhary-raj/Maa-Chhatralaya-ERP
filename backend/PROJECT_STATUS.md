@@ -394,6 +394,15 @@ Status: ✅ Implemented; migration generated, not applied
 - Subscription usage is calculated from live, tenant-scoped counts.
 - `AddSubscriptionFoundation` has not been applied to a persistent database. Billing/payment processing is not included.
 
+## Tenant Isolation Hardening - Phase 1
+
+Status: Implemented and validated; not yet deployed.
+
+- Hostel list, lookup, update, and deactivation are scoped to the current tenant; foreign hostels return not found. SUPER_ADMIN hostel creation for a specified tenant remains available.
+- Student creation checks that the specified branch, room, and bed belong to the current tenant. Room creation checks branch ownership. Foreign and nonexistent references receive the same not-found response.
+- Release build succeeded with no warnings. The 10 focused tenant-isolation cases and all 69 integration cases passed using a disposable PostgreSQL container.
+- Remaining work includes bed-to-room ownership validation, student and hostel role-policy review, relationship consistency checks, review of existing data, and broader tenant-isolation review.
+
 ## Next Priority
 
 Super Admin SaaS Portal

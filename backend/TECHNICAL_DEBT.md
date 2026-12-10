@@ -325,6 +325,20 @@ Review:
 - Report Isolation
 - Dashboard Isolation
 
+Phase 1 completed in the working tree:
+
+- Hostel reads, updates, and deactivation are tenant-scoped; SUPER_ADMIN creation for a specified tenant is preserved.
+- Student creation validates branch, room, and bed tenant ownership; room creation validates branch ownership.
+- Focused integration tests cover these boundaries, including foreign and nonexistent references and rejected writes. All 10 focused cases and all 69 integration cases passed.
+
+Remaining:
+
+- Validate tenant ownership of the room referenced when creating a bed.
+- Review role restrictions for student and hostel endpoints; Phase 1 did not change authorization policies.
+- Decide whether to enforce branch-room-bed hierarchy consistency and investigate existing inconsistent references. No historical data was changed.
+- Evaluate database-level tenant constraints and concurrency risks; current ownership checks are application-level.
+- Continue cross-tenant, report, and dashboard isolation review across remaining modules.
+
 Impact:
 
 Most important production security concern.
