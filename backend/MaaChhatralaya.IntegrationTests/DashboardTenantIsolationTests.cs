@@ -21,10 +21,10 @@ public sealed class DashboardTenantIsolationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var tenantAClient =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-a"]);
         using var tenantBClient =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-b"]);
 
         var summaryA =

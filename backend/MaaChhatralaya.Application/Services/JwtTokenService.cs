@@ -28,8 +28,14 @@ public sealed class JwtTokenService : IJwtTokenService
         _settings = settings.Value;
     }
 
-    public string GenerateToken(User user, long? sessionId = null)
+    public string GenerateToken(User user, long sessionId)
     {
+        if (sessionId <= 0)
+        {
+            throw new InvalidOperationException(
+                "Cannot generate a JWT without a valid session ID.");
+        }
+
         var roleCode = user.Role?.RoleCode;
 
         if (string.IsNullOrWhiteSpace(roleCode) ||
@@ -62,10 +68,7 @@ public sealed class JwtTokenService : IJwtTokenService
                 user.Username)
         };
 
-        if (sessionId is > 0)
-        {
-            claims.Add(new Claim("sessionId", sessionId.Value.ToString()));
-        }
+        claims.Add(new Claim("sessionId", sessionId.ToString()));
 
         var key = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(_settings.Key));

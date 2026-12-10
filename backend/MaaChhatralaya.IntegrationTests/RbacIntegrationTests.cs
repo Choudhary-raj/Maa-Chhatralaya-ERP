@@ -29,7 +29,7 @@ public sealed class RbacIntegrationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client =
-            factory.CreateAuthenticatedClient(_fixture.Data.Users[username]);
+            await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users[username]);
 
         var response = await client.GetAsync("/api/FeeStructure");
 
@@ -49,7 +49,7 @@ public sealed class RbacIntegrationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client =
-            factory.CreateAuthenticatedClient(_fixture.Data.Users[username]);
+            await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users[username]);
 
         var response = await client.GetAsync("/api/Dashboard/summary");
 
@@ -87,7 +87,7 @@ public sealed class RbacIntegrationTests
         }
 
         using var factory = new ApiFactory(_fixture.ConnectionString);
-        using var client = factory.CreateAuthenticatedClient(_fixture.Data.Users[username]);
+        using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users[username]);
         var studentId = _fixture.Data.StudentA.StudentId;
 
         var assignment = await client.PostAsJsonAsync("/api/FeeAssignment", new
@@ -156,7 +156,7 @@ public sealed class RbacIntegrationTests
     {
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
-        using var client = factory.CreateAuthenticatedClient(
+        using var client = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users[username]);
         var student = _fixture.Data.StudentA;
         var foreignStudent = _fixture.Data.StudentB;

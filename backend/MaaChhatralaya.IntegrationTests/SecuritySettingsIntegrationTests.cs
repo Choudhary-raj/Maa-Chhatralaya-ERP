@@ -53,7 +53,8 @@ public sealed class SecuritySettingsIntegrationTests
             "/api/security/profile");
         Assert.Equal(HttpStatusCode.Unauthorized, oldAccessResponse.StatusCode);
 
-        var oldRefreshResponse = await firstSession.Client.PostAsJsonAsync(
+        using var anonymous = factory.CreateClient();
+        var oldRefreshResponse = await anonymous.PostAsJsonAsync(
             "/api/Auth/refresh",
             new RefreshTokenRequest
             {
@@ -198,8 +199,9 @@ public sealed class SecuritySettingsIntegrationTests
             $"/api/security/sessions/{sessionToRevoke.UserSessionId}");
         var revokedAccessResponse = await secondSession.Client.GetAsync(
             "/api/security/profile");
+        using var anonymous = factory.CreateClient();
         var revokedRefreshResponse =
-            await secondSession.Client.PostAsJsonAsync(
+            await anonymous.PostAsJsonAsync(
                 "/api/Auth/refresh",
                 new RefreshTokenRequest
                 {
@@ -247,13 +249,14 @@ public sealed class SecuritySettingsIntegrationTests
             "/api/security/profile");
         var otherProfileResponse = await otherSession.Client.GetAsync(
             "/api/security/profile");
-        var currentRefreshResponse = await currentSession.Client.PostAsJsonAsync(
+        using var anonymous = factory.CreateClient();
+        var currentRefreshResponse = await anonymous.PostAsJsonAsync(
             "/api/Auth/refresh",
             new RefreshTokenRequest
             {
                 RefreshToken = currentSession.Login.RefreshToken
             });
-        var otherRefreshResponse = await otherSession.Client.PostAsJsonAsync(
+        var otherRefreshResponse = await anonymous.PostAsJsonAsync(
             "/api/Auth/refresh",
             new RefreshTokenRequest
             {

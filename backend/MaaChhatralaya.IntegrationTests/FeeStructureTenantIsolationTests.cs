@@ -22,10 +22,10 @@ public sealed class FeeStructureTenantIsolationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var tenantAClient =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-a"]);
         using var tenantBClient =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-b"]);
 
         var tenantAResponse =
@@ -55,7 +55,7 @@ public sealed class FeeStructureTenantIsolationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-a"]);
         var foreignId = _fixture.Data.FeeStructureB.Id;
 
@@ -86,7 +86,7 @@ public sealed class FeeStructureTenantIsolationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-a"]);
 
         var response = await client.PostAsJsonAsync(

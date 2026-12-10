@@ -18,10 +18,10 @@ public sealed class UserSessionValidationMiddleware
         if (context.User.Identity?.IsAuthenticated == true)
         {
             var sessionClaim = context.User.FindFirst("sessionId");
-            if (sessionClaim is not null &&
-                (!long.TryParse(sessionClaim.Value, out var sessionId) ||
-                 sessionId <= 0 ||
-                 !await securitySettingsService.IsCurrentSessionActiveAsync()))
+            if (sessionClaim is null ||
+                !long.TryParse(sessionClaim.Value, out var sessionId) ||
+                sessionId <= 0 ||
+                !await securitySettingsService.IsCurrentSessionActiveAsync())
             {
                 context.Response.StatusCode =
                     StatusCodes.Status401Unauthorized;

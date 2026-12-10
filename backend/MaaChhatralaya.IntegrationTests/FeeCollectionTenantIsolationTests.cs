@@ -21,7 +21,7 @@ public sealed class FeeCollectionTenantIsolationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-a"]);
 
         var paymentResponse = await client.PostAsJsonAsync(
@@ -61,7 +61,7 @@ public sealed class FeeCollectionTenantIsolationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-a"]);
 
         var response = await client.PostAsJsonAsync(

@@ -20,7 +20,7 @@ public sealed class BedAllocationTenantIsolationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-a"]);
 
         var foreignStudentResponse = await client.PostAsync(
@@ -47,7 +47,7 @@ public sealed class BedAllocationTenantIsolationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-a"]);
 
         var allocationResponse = await client.PostAsync(

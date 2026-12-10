@@ -33,12 +33,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("Jwt__Audience", TestAudience);
     }
 
-    public HttpClient CreateAuthenticatedClient(User user)
+    public async Task<HttpClient> CreateAuthenticatedClientAsync(User user)
     {
-        var client = CreateClient();
-        var token = TestJwtTokenFactory.CreateAccessToken(
+        var token = await TestJwtTokenFactory.CreateAccessTokenAsync(
             Services,
             user);
+        var client = CreateClient();
 
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", token);

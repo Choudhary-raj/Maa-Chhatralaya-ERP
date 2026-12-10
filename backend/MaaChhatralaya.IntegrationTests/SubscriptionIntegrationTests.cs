@@ -23,7 +23,7 @@ public sealed class SubscriptionIntegrationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-a"]);
 
         var currentResponse =
@@ -87,7 +87,7 @@ public sealed class SubscriptionIntegrationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-a"]);
 
         var createResponse = await client.PostAsJsonAsync(
@@ -149,7 +149,7 @@ public sealed class SubscriptionIntegrationTests
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client =
-            factory.CreateAuthenticatedClient(
+            await factory.CreateAuthenticatedClientAsync(
                 _fixture.Data.Users["superadmin-a"]);
 
         var assignment = await client.PostAsJsonAsync(

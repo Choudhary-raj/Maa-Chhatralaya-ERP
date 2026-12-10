@@ -71,6 +71,14 @@ public sealed class RefreshTokenIntegrationTests
         Assert.NotNull(result);
         Assert.False(string.IsNullOrWhiteSpace(result.AccessToken));
         Assert.NotEqual(login.RefreshToken, result.RefreshToken);
+        var originalAccessToken = new JwtSecurityTokenHandler().ReadJwtToken(login.Token);
+        var refreshedAccessToken = new JwtSecurityTokenHandler().ReadJwtToken(result.AccessToken);
+        var originalSessionId = originalAccessToken.Claims.Single(
+            claim => claim.Type == "sessionId").Value;
+        var refreshedSessionId = refreshedAccessToken.Claims.Single(
+            claim => claim.Type == "sessionId").Value;
+        Assert.True(long.TryParse(refreshedSessionId, out var sessionId) && sessionId > 0);
+        Assert.Equal(originalSessionId, refreshedSessionId);
 
         await using var context = _fixture.CreateDbContext();
         var tokens = await context.RefreshTokens
@@ -167,6 +175,7 @@ public sealed class RefreshTokenIntegrationTests
 
         Assert.Equal(HttpStatusCode.NoContent, logoutAll.StatusCode);
 
+        client.DefaultRequestHeaders.Authorization = null;
         var firstRefresh = await RefreshAsync(
             client,
             firstLogin.RefreshToken);

@@ -6,14 +6,27 @@ namespace MaaChhatralaya.IntegrationTests;
 
 public static class TestJwtTokenFactory
 {
-    public static string CreateAccessToken(
+    public static async Task<string> CreateAccessTokenAsync(
         IServiceProvider services,
         User user)
     {
-        using var scope = services.CreateScope();
+        await using var scope = services.CreateAsyncScope();
+        var refreshTokenService =
+            scope.ServiceProvider.GetRequiredService<IRefreshTokenService>();
+        var session = await refreshTokenService.IssueAsync(
+            user,
+            "Integration test",
+            null,
+            null);
+        if (session is null)
+        {
+            throw new InvalidOperationException(
+                "Could not create an integration test session.");
+        }
+
         var tokenService =
             scope.ServiceProvider.GetRequiredService<IJwtTokenService>();
 
-        return tokenService.GenerateToken(user);
+        return tokenService.GenerateToken(user, session.UserSessionId);
     }
 }

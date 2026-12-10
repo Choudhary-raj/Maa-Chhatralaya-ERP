@@ -221,7 +221,7 @@ public sealed class PasswordResetIntegrationTests
             });
         Assert.Equal(HttpStatusCode.BadRequest, overlengthResponse.StatusCode);
 
-        using var adminClient = factory.CreateAuthenticatedClient(
+        using var adminClient = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["superadmin-a"]);
         var createResponse = await adminClient.PostAsJsonAsync(
             "/api/User",
@@ -233,7 +233,7 @@ public sealed class PasswordResetIntegrationTests
             });
         Assert.Equal(HttpStatusCode.BadRequest, createResponse.StatusCode);
 
-        using var userClient = factory.CreateAuthenticatedClient(
+        using var userClient = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["admin-a"]);
         var changeResponse = await userClient.PostAsJsonAsync(
             "/api/Auth/change-password",
@@ -263,7 +263,7 @@ public sealed class PasswordResetIntegrationTests
         var login = await loginResponse.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(login);
 
-        using var authenticatedClient = factory.CreateAuthenticatedClient(
+        using var authenticatedClient = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["admin-a"]);
         var newPassword = "ChangedPassword123!";
         var changeResponse = await authenticatedClient.PostAsJsonAsync(

@@ -23,9 +23,9 @@ public sealed class HostelTenantIsolationTests
         await _fixture.ResetAndSeedAsync();
         var (hostelA, hostelB) = await SeedHostelsAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
-        using var clientA = factory.CreateAuthenticatedClient(
+        using var clientA = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["admin-a"]);
-        using var clientB = factory.CreateAuthenticatedClient(
+        using var clientB = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["superadmin-b"]);
 
         var hostelsA = await clientA.GetFromJsonAsync<List<Hostel>>("/api/Hostel");
@@ -47,7 +47,7 @@ public sealed class HostelTenantIsolationTests
         await _fixture.ResetAndSeedAsync();
         var (hostelA, hostelB) = await SeedHostelsAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
-        using var client = factory.CreateAuthenticatedClient(
+        using var client = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["admin-a"]);
         var update = new
         {
@@ -88,9 +88,9 @@ public sealed class HostelTenantIsolationTests
     {
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
-        using var clientA = factory.CreateAuthenticatedClient(
+        using var clientA = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["superadmin-a"]);
-        using var clientB = factory.CreateAuthenticatedClient(
+        using var clientB = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["superadmin-b"]);
 
         var response = await clientA.PostAsJsonAsync("/api/Hostel", new

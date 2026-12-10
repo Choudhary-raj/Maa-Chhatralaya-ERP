@@ -21,7 +21,7 @@ public sealed class RoomTenantIsolationTests
     {
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
-        using var client = factory.CreateAuthenticatedClient(
+        using var client = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["admin-a"]);
 
         var response = await client.PostAsJsonAsync("/api/Room", new
@@ -44,7 +44,7 @@ public sealed class RoomTenantIsolationTests
     {
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
-        using var client = factory.CreateAuthenticatedClient(
+        using var client = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["admin-a"]);
 
         var foreignResponse = await client.PostAsJsonAsync("/api/Room", new
