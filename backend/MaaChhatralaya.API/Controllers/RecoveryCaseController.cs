@@ -22,6 +22,7 @@ public class RecoveryCaseController
     }
 
     [HttpPost]
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT")]
     public async Task<IActionResult>
         Create(
             CreateRecoveryCaseRequest request)
@@ -35,6 +36,7 @@ public class RecoveryCaseController
 
 
     [HttpGet]
+[Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]
 public async Task<IActionResult>
     GetAll()
 {
@@ -45,6 +47,7 @@ public async Task<IActionResult>
     return Ok(result);
 }
 [HttpPut("{id}/status")]
+[Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT")]
 public async Task<IActionResult>
     UpdateStatus(
         long id,
@@ -60,6 +63,7 @@ public async Task<IActionResult>
 }
 
 [HttpGet("dashboard")]
+[Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]
 public async Task<IActionResult>
     GetDashboard()
 {

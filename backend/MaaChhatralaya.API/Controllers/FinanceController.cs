@@ -8,7 +8,7 @@ namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT")]
 public class FinanceController : ControllerBase
 {
     private readonly IFinanceService _service;
