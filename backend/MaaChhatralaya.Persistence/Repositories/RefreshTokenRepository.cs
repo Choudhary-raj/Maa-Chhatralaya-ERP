@@ -16,7 +16,8 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
 
     public async Task<long?> AddAsync(
         RefreshToken refreshToken,
-        UserSession userSession)
+        UserSession userSession,
+        long expectedRoleId)
     {
         await using var transaction =
             await _context.Database.BeginTransactionAsync();
@@ -25,7 +26,7 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
             refreshToken.UserId,
             refreshToken.TenantId);
 
-        if (user is null || !user.IsActive)
+        if (user is null || !user.IsActive || user.RoleId != expectedRoleId)
         {
             await transaction.RollbackAsync();
             return null;

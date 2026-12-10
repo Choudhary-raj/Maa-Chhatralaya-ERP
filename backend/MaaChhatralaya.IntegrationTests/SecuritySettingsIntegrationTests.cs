@@ -1,10 +1,16 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
+using MaaChhatralaya.Application.DTOs;
 using MaaChhatralaya.Application.DTOs.Auth;
 using MaaChhatralaya.Application.DTOs.Security;
+using MaaChhatralaya.Persistence.Contexts;
+using MaaChhatralaya.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
 
 namespace MaaChhatralaya.IntegrationTests;
@@ -293,6 +299,211 @@ public sealed class SecuritySettingsIntegrationTests
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(HttpStatusCode.OK, tenantBStillActive.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("student-a", "admin-a")]
+    [InlineData("admin-a", "student-a")]
+    public async Task Role_change_revokes_all_target_sessions_and_preserves_other_users(
+        string targetUsername,
+        string newRoleUsername)
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var actor = await LoginAsync(factory, "superadmin-a", "RoleChange/Actor");
+        using var first = await LoginAsync(factory, targetUsername, "RoleChange/First");
+        using var second = await LoginAsync(factory, targetUsername, "RoleChange/Second");
+        using var otherTenant = await LoginAsync(factory, "superadmin-b", "RoleChange/Other");
+        using var anonymous = factory.CreateClient();
+
+        var target = _fixture.Data.Users[targetUsername];
+        var newRole = _fixture.Data.Users[newRoleUsername];
+        var change = await actor.Client.PutAsJsonAsync(
+            "/api/User/assign-role",
+            new AssignRoleDto { UserId = target.UserId, RoleId = newRole.RoleId });
+
+        Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await first.Client.GetAsync("/api/security/profile")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await second.Client.GetAsync("/api/security/profile")).StatusCode);
+        foreach (var token in new[] { first.Login.RefreshToken, second.Login.RefreshToken })
+        {
+            var response = await anonymous.PostAsJsonAsync(
+                "/api/Auth/refresh",
+                new RefreshTokenRequest { RefreshToken = token });
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await actor.Client.GetAsync("/api/security/profile")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await otherTenant.Client.GetAsync("/api/security/profile")).StatusCode);
+
+        await using (var context = _fixture.CreateDbContext())
+        {
+            var storedUser = await context.Users.SingleAsync(user => user.UserId == target.UserId);
+            Assert.Equal(newRole.RoleId, storedUser.RoleId);
+            var sessions = await context.UserSessions
+                .Where(session => session.UserId == target.UserId)
+                .ToListAsync();
+            var tokens = await context.RefreshTokens
+                .Where(token => token.UserId == target.UserId)
+                .ToListAsync();
+            Assert.Equal(2, sessions.Count);
+            Assert.Equal(2, tokens.Count);
+            Assert.All(sessions, session => Assert.NotNull(session.RevokedAtUtc));
+            Assert.All(tokens, token => Assert.NotNull(token.RevokedAtUtc));
+        }
+
+        using var fresh = await LoginAsync(factory, targetUsername, "RoleChange/Fresh");
+        Assert.Equal(newRole.RoleId, fresh.Login.RoleId);
+        Assert.NotNull(newRole.Role);
+        var accessToken = new JwtSecurityTokenHandler().ReadJwtToken(fresh.Login.Token);
+        Assert.Contains(accessToken.Claims, claim =>
+            (claim.Type == "role" || claim.Type == ClaimTypes.Role) &&
+            claim.Value == newRole.Role.RoleCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await fresh.Client.GetAsync("/api/security/profile")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Assigning_same_role_keeps_existing_sessions_active()
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var actor = await LoginAsync(factory, "superadmin-a", "SameRole/Actor");
+        using var target = await LoginAsync(factory, "accountant-a", "SameRole/Target");
+        using var anonymous = factory.CreateClient();
+        var user = _fixture.Data.Users["accountant-a"];
+
+        var change = await actor.Client.PutAsJsonAsync(
+            "/api/User/assign-role",
+            new AssignRoleDto { UserId = user.UserId, RoleId = user.RoleId });
+
+        Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await target.Client.GetAsync("/api/security/profile")).StatusCode);
+        var refresh = await anonymous.PostAsJsonAsync(
+            "/api/Auth/refresh",
+            new RefreshTokenRequest { RefreshToken = target.Login.RefreshToken });
+        Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
+    }
+
+    [Fact]
+    public async Task Self_demotion_revokes_the_acting_session()
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var actor = await LoginAsync(factory, "superadmin-a", "SelfDemotion/Actor");
+        using var anonymous = factory.CreateClient();
+        var user = _fixture.Data.Users["superadmin-a"];
+        var newRole = _fixture.Data.Users["admin-a"].RoleId;
+
+        var change = await actor.Client.PutAsJsonAsync(
+            "/api/User/assign-role",
+            new AssignRoleDto { UserId = user.UserId, RoleId = newRole });
+
+        Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await actor.Client.GetAsync("/api/security/profile")).StatusCode);
+        var refresh = await anonymous.PostAsJsonAsync(
+            "/api/Auth/refresh",
+            new RefreshTokenRequest { RefreshToken = actor.Login.RefreshToken });
+        Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
+        using var fresh = await LoginAsync(factory, "superadmin-a", "SelfDemotion/Fresh");
+        Assert.Equal(newRole, fresh.Login.RoleId);
+    }
+
+    [Fact]
+    public async Task Role_change_failure_rolls_back_role_and_revocations()
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var target = await LoginAsync(factory, "accountant-a", "RoleRollback/Target");
+        var user = _fixture.Data.Users["accountant-a"];
+        var options = new DbContextOptionsBuilder<HostelDbContext>()
+            .UseNpgsql(_fixture.ConnectionString)
+            .AddInterceptors(new FailSessionRevocationInterceptor())
+            .Options;
+
+        await using (var context = new HostelDbContext(options))
+        {
+            var repository = new UserRepository(context);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                repository.AssignRoleAsync(user.UserId, _fixture.Data.Users["warden-a"].RoleId));
+        }
+
+        await using var verify = _fixture.CreateDbContext();
+        Assert.Equal(user.RoleId, (await verify.Users.SingleAsync(
+            item => item.UserId == user.UserId)).RoleId);
+        Assert.Null((await verify.RefreshTokens.SingleAsync(
+            token => token.UserId == user.UserId)).RevokedAtUtc);
+        Assert.Null((await verify.UserSessions.SingleAsync(
+            session => session.UserId == user.UserId)).RevokedAtUtc);
+        Assert.Equal(HttpStatusCode.OK,
+            (await target.Client.GetAsync("/api/security/profile")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stale_user_write_does_not_restore_previous_role(bool deactivate)
+    {
+        await _fixture.ResetAndSeedAsync();
+        var target = _fixture.Data.Users["accountant-a"];
+        var newRole = _fixture.Data.Users["warden-a"].RoleId;
+        await using var staleContext = _fixture.CreateDbContext();
+        var staleUser = await staleContext.Users.SingleAsync(user => user.UserId == target.UserId);
+
+        await using (var roleContext = _fixture.CreateDbContext())
+        {
+            await new UserRepository(roleContext).AssignRoleAsync(target.UserId, newRole);
+        }
+
+        var staleRepository = new UserRepository(staleContext);
+        if (deactivate)
+        {
+            await staleRepository.DeactivateAsync(staleUser);
+        }
+        else
+        {
+            staleUser.FullName = "Updated Name";
+            staleUser.Email = "updated@example.test";
+            staleUser.Phone = "1234567890";
+            await staleRepository.UpdateAsync(staleUser);
+        }
+
+        await using var verify = _fixture.CreateDbContext();
+        var stored = await verify.Users.SingleAsync(user => user.UserId == target.UserId);
+        Assert.Equal(newRole, stored.RoleId);
+        if (deactivate)
+        {
+            Assert.False(stored.IsActive);
+        }
+        else
+        {
+            Assert.Equal("Updated Name", stored.FullName);
+            Assert.Equal("updated@example.test", stored.Email);
+            Assert.Equal("1234567890", stored.Phone);
+        }
+    }
+
+    private sealed class FailSessionRevocationInterceptor : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("UPDATE user_sessions", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Injected session revocation failure.");
+            }
+
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
     }
 
     private static async Task<AuthenticatedSession> LoginAsync(

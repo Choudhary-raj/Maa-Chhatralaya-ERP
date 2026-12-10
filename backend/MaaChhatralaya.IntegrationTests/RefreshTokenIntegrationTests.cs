@@ -1,10 +1,18 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using MaaChhatralaya.Application.DTOs;
 using MaaChhatralaya.Application.DTOs.Auth;
+using MaaChhatralaya.Persistence.Contexts;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace MaaChhatralaya.IntegrationTests;
@@ -258,13 +266,238 @@ public sealed class RefreshTokenIntegrationTests
         Assert.NotNull(revokedToken.RevokedAtUtc);
     }
 
-    private static async Task<LoginResponse> LoginAsync(HttpClient client)
+    [Fact]
+    public async Task Login_with_a_stale_role_is_rejected_without_creating_a_session()
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        var gate = new UserLockGate();
+        using var configuredFactory = CreateInterceptedFactory(factory, gate);
+        using var actor = configuredFactory.CreateClient();
+        var actorLogin = await LoginAsync(actor, "superadmin-a");
+        actor.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", actorLogin.Token);
+        using var client = configuredFactory.CreateClient();
+        var target = _fixture.Data.Users["accountant-a"];
+
+        gate.Arm();
+        var loginTask = client.PostAsJsonAsync(
+            "/api/Auth/login",
+            new LoginRequest { Username = "accountant-a", Password = TestDataSeeder.Password });
+        try
+        {
+            await gate.WaitUntilBlockedAsync();
+            var change = await actor.PutAsJsonAsync(
+                "/api/User/assign-role",
+                new AssignRoleDto
+                {
+                    UserId = target.UserId,
+                    RoleId = _fixture.Data.Users["warden-a"].RoleId
+                });
+            Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        var response = await loginTask.WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        await using (var context = _fixture.CreateDbContext())
+        {
+            Assert.False(await context.RefreshTokens.AnyAsync(token => token.UserId == target.UserId));
+            Assert.False(await context.UserSessions.AnyAsync(session => session.UserId == target.UserId));
+        }
+
+        var freshLogin = await LoginAsync(client);
+        Assert.Equal(_fixture.Data.Users["warden-a"].RoleId, freshLogin.RoleId);
+    }
+
+    [Fact]
+    public async Task Refresh_blocked_before_rotation_fails_after_role_change()
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        var gate = new UserLockGate();
+        using var configuredFactory = CreateInterceptedFactory(factory, gate);
+        using var actor = configuredFactory.CreateClient();
+        var actorLogin = await LoginAsync(actor, "superadmin-a");
+        actor.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", actorLogin.Token);
+        using var client = configuredFactory.CreateClient();
+        var login = await LoginAsync(client);
+        var target = _fixture.Data.Users["accountant-a"];
+
+        gate.Arm();
+        var refreshTask = RefreshAsync(client, login.RefreshToken);
+        try
+        {
+            await gate.WaitUntilBlockedAsync();
+            var change = await actor.PutAsJsonAsync(
+                "/api/User/assign-role",
+                new AssignRoleDto
+                {
+                    UserId = target.UserId,
+                    RoleId = _fixture.Data.Users["warden-a"].RoleId
+                });
+            Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        var response = await refreshTask.WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        using var oldAccessClient = configuredFactory.CreateClient();
+        oldAccessClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", login.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await oldAccessClient.GetAsync("/api/security/profile")).StatusCode);
+        await using var context = _fixture.CreateDbContext();
+        var token = await context.RefreshTokens.SingleAsync(item => item.UserId == target.UserId);
+        var session = await context.UserSessions.SingleAsync(item => item.UserId == target.UserId);
+        Assert.NotNull(token.RevokedAtUtc);
+        Assert.NotNull(session.RevokedAtUtc);
+    }
+
+    [Fact]
+    public async Task Refresh_committed_before_role_change_returns_revoked_tokens()
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        var gate = new CommittedTransactionGate();
+        using var configuredFactory = CreateInterceptedFactory(factory, gate);
+        using var actor = configuredFactory.CreateClient();
+        var actorLogin = await LoginAsync(actor, "superadmin-a");
+        actor.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", actorLogin.Token);
+        using var client = configuredFactory.CreateClient();
+        var login = await LoginAsync(client);
+        var target = _fixture.Data.Users["accountant-a"];
+
+        gate.Arm();
+        var refreshTask = RefreshAsync(client, login.RefreshToken);
+        try
+        {
+            await gate.WaitUntilBlockedAsync();
+            var change = await actor.PutAsJsonAsync(
+                "/api/User/assign-role",
+                new AssignRoleDto
+                {
+                    UserId = target.UserId,
+                    RoleId = _fixture.Data.Users["warden-a"].RoleId
+                });
+            Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        var response = await refreshTask.WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var refreshed = await response.Content.ReadFromJsonAsync<RefreshTokenResponse>();
+        Assert.NotNull(refreshed);
+        using var accessClient = configuredFactory.CreateClient();
+        accessClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", refreshed.AccessToken);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await accessClient.GetAsync("/api/security/profile")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await RefreshAsync(client, refreshed.RefreshToken)).StatusCode);
+        await using var context = _fixture.CreateDbContext();
+        var tokens = await context.RefreshTokens
+            .Where(item => item.UserId == target.UserId)
+            .ToListAsync();
+        Assert.Equal(2, tokens.Count);
+        Assert.All(tokens, token => Assert.NotNull(token.RevokedAtUtc));
+        Assert.NotNull((await context.UserSessions.SingleAsync(
+            item => item.UserId == target.UserId)).RevokedAtUtc);
+    }
+
+    private WebApplicationFactory<Program> CreateInterceptedFactory(
+        ApiFactory factory,
+        IInterceptor interceptor)
+    {
+        return factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<HostelDbContext>();
+                services.RemoveAll<DbContextOptions<HostelDbContext>>();
+                services.AddDbContext<HostelDbContext>(options => options
+                    .UseNpgsql(_fixture.ConnectionString)
+                    .AddInterceptors(interceptor));
+            }));
+    }
+
+    private sealed class UserLockGate : DbCommandInterceptor
+    {
+        private readonly TaskCompletionSource _blocked =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _release =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _armed;
+
+        public void Arm() => Interlocked.Exchange(ref _armed, 1);
+        public Task WaitUntilBlockedAsync() => _blocked.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        public void Release() => _release.TrySetResult();
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("SELECT * FROM users", StringComparison.OrdinalIgnoreCase) &&
+                command.CommandText.Contains("\"TenantId\"", StringComparison.Ordinal) &&
+                command.CommandText.Contains("FOR UPDATE", StringComparison.OrdinalIgnoreCase) &&
+                Interlocked.CompareExchange(ref _armed, 0, 1) == 1)
+            {
+                _blocked.TrySetResult();
+                await _release.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            }
+
+            return await base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class CommittedTransactionGate : DbTransactionInterceptor
+    {
+        private readonly TaskCompletionSource _blocked =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _release =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _armed;
+
+        public void Arm() => Interlocked.Exchange(ref _armed, 1);
+        public Task WaitUntilBlockedAsync() => _blocked.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        public void Release() => _release.TrySetResult();
+
+        public override async Task TransactionCommittedAsync(
+            DbTransaction transaction,
+            TransactionEndEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.CompareExchange(ref _armed, 0, 1) == 1)
+            {
+                _blocked.TrySetResult();
+                await _release.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            }
+
+            await base.TransactionCommittedAsync(transaction, eventData, cancellationToken);
+        }
+    }
+
+    private static async Task<LoginResponse> LoginAsync(
+        HttpClient client,
+        string username = "accountant-a")
     {
         var response = await client.PostAsJsonAsync(
             "/api/Auth/login",
             new LoginRequest
             {
-                Username = "accountant-a",
+                Username = username,
                 Password = TestDataSeeder.Password
             });
 

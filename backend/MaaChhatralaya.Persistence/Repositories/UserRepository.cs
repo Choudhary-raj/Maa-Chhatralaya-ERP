@@ -101,19 +101,52 @@ public class UserRepository : IUserRepository
     long userId,
     long roleId)
 {
+    await using var transaction =
+        await _context.Database.BeginTransactionAsync();
+
     var user = await _context.Users
-        .FirstOrDefaultAsync(
-            x => x.UserId == userId);
+        .FromSqlInterpolated(
+            $"SELECT * FROM users WHERE \"UserId\" = {userId} FOR UPDATE")
+        .AsNoTracking()
+        .SingleOrDefaultAsync();
 
     if (user is null)
-{
-    throw new Exception(
-        "User not found");
-}
+    {
+        throw new Exception(
+            "User not found");
+    }
 
-    user.RoleId = roleId;
+    if (user.RoleId == roleId)
+    {
+        await transaction.CommitAsync();
+        return;
+    }
 
-    await _context.SaveChangesAsync();
+    var nowUtc = DateTime.UtcNow;
+    await _context.Users
+        .Where(item =>
+            item.UserId == user.UserId &&
+            item.TenantId == user.TenantId)
+        .ExecuteUpdateAsync(setters => setters
+            .SetProperty(item => item.RoleId, roleId));
+
+    await _context.RefreshTokens
+        .Where(token =>
+            token.UserId == user.UserId &&
+            token.TenantId == user.TenantId &&
+            token.RevokedAtUtc == null)
+        .ExecuteUpdateAsync(setters => setters
+            .SetProperty(token => token.RevokedAtUtc, nowUtc));
+
+    await _context.UserSessions
+        .Where(session =>
+            session.UserId == user.UserId &&
+            session.TenantId == user.TenantId &&
+            session.RevokedAtUtc == null)
+        .ExecuteUpdateAsync(setters => setters
+            .SetProperty(session => session.RevokedAtUtc, nowUtc));
+
+    await transaction.CommitAsync();
 }
 
 public async Task<List<User>> GetAllAsync()
@@ -125,18 +158,36 @@ public async Task<List<User>> GetAllAsync()
 
 public async Task UpdateAsync(User user)
 {
-    _context.Users.Update(user);
+    var updatedCount = await _context.Users
+        .Where(item =>
+            item.UserId == user.UserId &&
+            item.TenantId == user.TenantId)
+        .ExecuteUpdateAsync(setters => setters
+            .SetProperty(item => item.FullName, user.FullName)
+            .SetProperty(item => item.Email, user.Email)
+            .SetProperty(item => item.Phone, user.Phone));
 
-    await _context.SaveChangesAsync();
+    if (updatedCount == 0)
+    {
+        throw new DbUpdateConcurrencyException("User no longer exists.");
+    }
 }
 
 public async Task DeactivateAsync(User user)
 {
     user.IsActive = false;
 
-    _context.Users.Update(user);
+    var updatedCount = await _context.Users
+        .Where(item =>
+            item.UserId == user.UserId &&
+            item.TenantId == user.TenantId)
+        .ExecuteUpdateAsync(setters => setters
+            .SetProperty(item => item.IsActive, false));
 
-    await _context.SaveChangesAsync();
+    if (updatedCount == 0)
+    {
+        throw new DbUpdateConcurrencyException("User no longer exists.");
+    }
 }
 
 public async Task<bool> ChangePasswordAsync(

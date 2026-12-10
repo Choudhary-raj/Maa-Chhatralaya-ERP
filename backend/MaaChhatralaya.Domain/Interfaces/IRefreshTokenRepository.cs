@@ -6,7 +6,8 @@ public interface IRefreshTokenRepository
 {
     Task<long?> AddAsync(
         RefreshToken refreshToken,
-        UserSession userSession);
+        UserSession userSession,
+        long expectedRoleId);
 
     Task<RefreshToken?> FindByTokenHashAsync(string tokenHash);
 

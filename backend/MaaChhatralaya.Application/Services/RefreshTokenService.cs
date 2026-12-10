@@ -61,7 +61,8 @@ public sealed class RefreshTokenService : IRefreshTokenService
                 UserAgent = userAgent,
                 CreatedAtUtc = nowUtc,
                 LastSeenAtUtc = nowUtc
-            });
+            },
+            user.RoleId);
 
         return sessionId is null
             ? null
