@@ -66,19 +66,31 @@ Dashboard not fully representative.
 
 Status:
 
-🔄 Pending
+🔄 Partial
 
 Priority:
 
 🔴 Critical
 
+Completed implementation:
+
+- Password Reset Flow
+- Account Lockout
+- Refresh Token Rotation
+- Security Headers
+- Security Settings Module
+- Reverse Proxy Hardening
+- Subscription Foundation
+- Refresh Endpoint Rate Limiting
+- Structured 429 Responses
+
 Pending:
 
 - Apply the generated `AddRefreshTokens` migration during database deployment
-- Password Reset Flow
 - Email Verification
-- Account Lockout
-- Brute Force Protection
+- Production password-reset email delivery
+- Brute Force Protection: review shared-IP and per-instance rate-limiting limitations
+- Complete security review before production deployment
 
 Impact:
 
@@ -219,7 +231,7 @@ Document management unavailable.
 
 Status:
 
-❌ Not Started
+🔄 Partial
 
 Priority:
 
@@ -228,7 +240,7 @@ Priority:
 Required:
 
 - Unit Tests
-- Integration Tests
+- Integration Tests — expand existing coverage and run PostgreSQL-backed rate-limiting tests when Docker is available
 - Repository Tests
 - API Tests
 
@@ -502,8 +514,8 @@ Status:
 ### High Priority
 
 - Move JWT Secret to Environment Variables
-- Implement Rate Limiting for Authentication APIs
-- Implement Account Lockout after multiple failed login attempts
+- Implement Rate Limiting for Authentication APIs — implemented; deployment review remains
+- Implement Account Lockout after multiple failed login attempts — implemented
 - Enforce HTTPS only in production
 - Perform complete security review before production deployment
 
@@ -520,6 +532,17 @@ Session-bound JWT validation performs a database check for authenticated request
 The API now trusts forwarded headers only from configured proxy IPs/CIDRs, and does not trust any forwarded headers when both allowlists are empty. Before deployment behind Nginx, Traefik, Azure App Service, or IIS, configure and periodically review the actual ingress addresses. Incorrect or overly broad allowlists can enable client-IP spoofing and undermine IP-based rate limiting.
 
 The current Swagger-compatible CSP permits `unsafe-inline` scripts and styles. This is retained for the existing Swagger UI; evaluate nonce-based CSP if the API begins serving first-party browser content or if Swagger is moved behind a separate development-only endpoint.
+
+## Authentication Rate-Limiting Follow-up
+
+Commit 57202e2 added configurable refresh throttling and structured HTTP 429
+responses with Retry-After. Login and password-reset policies are also
+configurable.
+
+- Review limits for clients sharing a public IP.
+- Review per-instance enforcement before multi-instance deployment.
+- Run the PostgreSQL-backed rate-limiting integration test when Docker is available.
+- Consider coverage for valid-token refresh, window replenishment, and distinct client IPs.
 
 ## Subscription Foundation
 
