@@ -91,6 +91,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("refresh")]
+    [EnableRateLimiting("RefreshRateLimit")]
     public async Task<IActionResult> Refresh(
         RefreshTokenRequest request)
     {

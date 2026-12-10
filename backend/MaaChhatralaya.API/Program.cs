@@ -13,11 +13,14 @@ using System.Text;
 using MaaChhatralaya.Infrastructure.Services;
 
 using MaaChhatralaya.API.Middlewares;
+using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application;
 using MaaChhatralaya.Persistence;
 using System.Threading.RateLimiting;
 using System.Net;
+using System.Globalization;
+using System.Text.Json;
 
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information()
@@ -128,8 +131,36 @@ builder.Services
 
     builder.Services.AddRateLimiter(options =>
     {
+        var loginRateLimit = ReadRateLimit(builder.Configuration, "Login");
+        var refreshRateLimit = ReadRateLimit(builder.Configuration, "Refresh");
+        var passwordResetRateLimit = ReadRateLimit(builder.Configuration, "PasswordReset");
+
         options.RejectionStatusCode =
             StatusCodes.Status429TooManyRequests;
+
+        options.OnRejected = async (context, cancellationToken) =>
+        {
+            var response = context.HttpContext.Response;
+            response.StatusCode = StatusCodes.Status429TooManyRequests;
+            response.ContentType = "application/json";
+
+            if (!context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            {
+                Log.Warning("Rate limiter did not provide Retry-After metadata; using the longest configured window.");
+                retryAfter = new[] { loginRateLimit.Window, refreshRateLimit.Window, passwordResetRateLimit.Window }.Max();
+            }
+            response.Headers.RetryAfter = Math.Max(1, Math.Ceiling(retryAfter.TotalSeconds))
+                .ToString(CultureInfo.InvariantCulture);
+
+            var error = new ErrorResponse
+            {
+                Success = false,
+                Message = "Too many requests. Please try again later.",
+                ErrorCode = "RATE_LIMIT_EXCEEDED",
+                TraceId = context.HttpContext.TraceIdentifier
+            };
+            await response.WriteAsync(JsonSerializer.Serialize(error), cancellationToken);
+        };
 
         options.AddPolicy("LoginRateLimit", context =>
             RateLimitPartition.GetFixedWindowLimiter(
@@ -137,8 +168,19 @@ builder.Services
                     ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 5,
-                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = loginRateLimit.PermitLimit,
+                    Window = loginRateLimit.Window,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+
+        options.AddPolicy("RefreshRateLimit", context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                $"refresh:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = refreshRateLimit.PermitLimit,
+                    Window = refreshRateLimit.Window,
                     QueueLimit = 0,
                     AutoReplenishment = true
                 }));
@@ -148,8 +190,8 @@ builder.Services
                 $"password-reset:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
                 _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 5,
-                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = passwordResetRateLimit.PermitLimit,
+                    Window = passwordResetRateLimit.Window,
                     QueueLimit = 0,
                     AutoReplenishment = true
                 }));
@@ -287,6 +329,22 @@ catch (Exception ex)
 finally
 {
     Log.CloseAndFlush();
+}
+
+static (int PermitLimit, TimeSpan Window) ReadRateLimit(
+    IConfiguration configuration,
+    string policy)
+{
+    var section = configuration.GetSection($"RateLimiting:{policy}");
+    var permitLimit = section.GetValue<int>("PermitLimit");
+    var windowSeconds = section.GetValue<int>("WindowSeconds");
+    if (permitLimit <= 0 || windowSeconds is <= 0 or > 2147483)
+    {
+        throw new InvalidOperationException(
+            $"RateLimiting:{policy} requires a positive PermitLimit and WindowSeconds between 1 and 2147483.");
+    }
+
+    return (permitLimit, TimeSpan.FromSeconds(windowSeconds));
 }
 
 public partial class Program

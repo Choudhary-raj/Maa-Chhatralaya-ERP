@@ -593,3 +593,52 @@ Configure only the settings appropriate to the deployment. Keep allowlists narro
 For Nginx, Traefik, IIS reverse proxy, or Azure App Service, ensure the ingress overwrites or sanitizes incoming forwarded headers and configure its actual source IP/CIDR in the API allowlist. Azure front-end address ranges may change; maintain them through the hosting platform's supported address/service-tag process. Do not enable a trust-all forwarded-header mode to avoid maintaining the allowlist.
 
 The API redirects HTTP to HTTPS and enables one-year HSTS outside Development. HSTS is sent only for HTTPS responses. Security response headers include CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, and `Permissions-Policy`. CSP is configured with `SecurityHeaders:ContentSecurityPolicy`; the current value allows inline scripts/styles for Swagger UI. Reassess this allowance before serving browser content with a stricter policy.
+
+## Production Requirements
+
+### Forwarded Headers
+
+Configure:
+
+- ReverseProxy__KnownProxies
+- ReverseProxy__KnownNetworks
+
+### Authentication Rate Limits
+
+The login, refresh, and password-reset endpoints use separate in-memory,
+per-client-IP fixed windows. Defaults are 5, 10, and 5 requests per 60 seconds,
+respectively. Configure each policy with `RateLimiting__Login__PermitLimit` and
+`RateLimiting__Login__WindowSeconds`, or substitute `Refresh` or `PasswordReset`
+for `Login`. Permit limits must be positive; window lengths must be 1 to
+2147483 seconds. Invalid settings prevent startup.
+
+Rejected requests return HTTP 429 with an `ErrorCode`, `TraceId`, and
+`Retry-After` header. Clients sharing an IP also share a policy limit. Limits
+are per API instance and reset when it restarts; they are not shared across
+instances. Configure trusted proxies as described above so the client IP is
+resolved correctly.
+
+### Data Protection
+
+Future MFA deployment requires
+persistent shared Data Protection keys.
+
+### Subscription Rollout
+
+Existing tenants:
+
+Status = UNASSIGNED
+
+No quota enforcement until
+SUPER_ADMIN assigns a plan.
+
+### Security Headers
+
+Enabled:
+
+- CSP
+- HSTS
+- X-Content-Type-Options
+- X-Frame-Options
+- Referrer-Policy
+- Permissions-Policy
