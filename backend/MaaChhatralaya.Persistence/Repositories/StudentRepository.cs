@@ -33,6 +33,17 @@ public class StudentRepository : IStudentRepository
                 x.TenantId == tenantId);
     }
 
+    public Task<Student?> GetByIdForUpdateAsync(
+        long studentId,
+        long tenantId)
+    {
+        return _context.Students
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"Students\" WHERE \"StudentId\" = {studentId} AND \"TenantId\" = {tenantId} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync();
+    }
+
     public async Task<List<Student>> GetAllAsync(
         long tenantId)
     {

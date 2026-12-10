@@ -16,6 +16,16 @@ public interface IBedAllocationRepository
         long allocationId,
         long tenantId);
 
+    Task<BedAllocation?> GetActiveForUpdateAsync(
+        long allocationId,
+        long studentId,
+        long tenantId);
+
+    Task<bool> HasOtherActiveByBedIdAsync(
+        long bedId,
+        long allocationId,
+        long tenantId);
+
     Task AddAsync(
         BedAllocation allocation);
 

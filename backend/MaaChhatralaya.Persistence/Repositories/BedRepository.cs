@@ -32,6 +32,16 @@ public class BedRepository : IBedRepository
                     x.TenantId == tenantId);
     }
 
+    public Task<Bed?> GetByIdForUpdateAsync(
+        long bedId,
+        long tenantId)
+    {
+        return _context.Beds
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"Beds\" WHERE \"BedId\" = {bedId} AND \"TenantId\" = {tenantId} FOR UPDATE")
+            .SingleOrDefaultAsync();
+    }
+
     public async Task<List<Bed>> GetByRoomAsync(
         long roomId,
         long tenantId)
@@ -47,7 +57,7 @@ public Task DeactivateAsync(Bed bed)
 {
     bed.IsActive = false;
 
-    _context.Beds.Update(bed);
+    _context.Entry(bed).Property(item => item.IsActive).IsModified = true;
 
     return Task.CompletedTask;
 }
@@ -82,7 +92,7 @@ public async Task<bool> UpdateOccupancyAsync(
 
     public Task UpdateAsync(Bed bed)
     {
-        _context.Beds.Update(bed);
+        _context.Entry(bed).Property(item => item.BedNumber).IsModified = true;
 
         return Task.CompletedTask;
     }

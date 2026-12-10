@@ -13,19 +13,22 @@ public class BedAllocationService : IBedAllocationService
     private readonly IStudentRepository _studentRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
+    private readonly IUnitOfWork _unitOfWork;
 
     public BedAllocationService(
         IBedAllocationRepository allocationRepository,
         IBedRepository bedRepository,
         IStudentRepository studentRepository,
         ICurrentUserService currentUserService,
-        IAuditLogService auditLogService)
+        IAuditLogService auditLogService,
+        IUnitOfWork unitOfWork)
     {
         _allocationRepository = allocationRepository;
         _bedRepository = bedRepository;
         _studentRepository = studentRepository;
         _currentUserService = currentUserService;
         _auditLogService = auditLogService;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task AllocateBedAsync(
@@ -34,76 +37,78 @@ public class BedAllocationService : IBedAllocationService
     {
         var tenantId = GetTenantId();
 
-        var student =
-            await _studentRepository.GetByIdAsync(
-                studentId,
-                tenantId);
-
-        if (student is null)
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            throw new NotFoundException(
-                "Student not found.");
-        }
-
-        var bed =
-            await _bedRepository.GetByIdAsync(
-                bedId,
-                tenantId);
-
-        if (bed is null)
-        {
-            throw new NotFoundException(
-                "Bed not found.");
-        }
-
-        if (bed.IsOccupied)
-        {
-            throw new BusinessRuleException(
-                "Bed is already occupied.");
-        }
-
-        var activeAllocation =
-            await _allocationRepository
-                .GetActiveByStudentIdAsync(
+            var student =
+                await _studentRepository.GetByIdForUpdateAsync(
                     studentId,
                     tenantId);
 
-        if (activeAllocation is not null)
-        {
-            throw new BusinessRuleException(
-                "Student already has an active bed.");
-        }
+            if (student is null)
+            {
+                throw new NotFoundException(
+                    "Student not found.");
+            }
 
-        var allocation = new BedAllocation
-        {
-            TenantId = tenantId,
-            StudentId = studentId,
-            BedId = bedId,
-            AllocatedDate = DateTime.UtcNow,
-            IsActive = true
-        };
+            var bed =
+                await _bedRepository.GetByIdForUpdateAsync(
+                    bedId,
+                    tenantId);
 
-        await _allocationRepository
-            .AddAsync(allocation);
+            if (bed is null)
+            {
+                throw new NotFoundException(
+                    "Bed not found.");
+            }
 
-        if (!await _bedRepository.UpdateOccupancyAsync(
-                bedId,
-                tenantId,
-                true))
-        {
-            throw new NotFoundException(
-                "Bed not found.");
-        }
+            if (bed.IsOccupied ||
+                await _allocationRepository.GetActiveByBedIdAsync(bedId, tenantId) is not null)
+            {
+                throw new BusinessRuleException(
+                    "Bed is already occupied.");
+            }
 
-        await _bedRepository
-            .SaveChangesAsync();
+            var activeAllocation =
+                await _allocationRepository
+                    .GetActiveByStudentIdAsync(
+                        studentId,
+                        tenantId);
 
-        await _auditLogService.LogAsync(
-            "BedAllocation",
-            "Allocate",
-            "BedAllocation",
-            allocation.AllocationId,
-            $"Bed {bedId} allocated to student {studentId}.");
+            if (activeAllocation is not null)
+            {
+                throw new BusinessRuleException(
+                    "Student already has an active bed.");
+            }
+
+            var allocation = new BedAllocation
+            {
+                TenantId = tenantId,
+                StudentId = studentId,
+                BedId = bedId,
+                AllocatedDate = DateTime.UtcNow,
+                IsActive = true
+            };
+
+            await _allocationRepository.AddAsync(allocation);
+
+            if (!await _bedRepository.UpdateOccupancyAsync(
+                    bedId,
+                    tenantId,
+                    true))
+            {
+                throw new NotFoundException(
+                    "Bed not found.");
+            }
+
+            await _bedRepository.SaveChangesAsync();
+
+            await _auditLogService.LogAsync(
+                "BedAllocation",
+                "Allocate",
+                "BedAllocation",
+                allocation.AllocationId,
+                $"Bed {bedId} allocated to student {studentId}.");
+        });
     }
 
     public async Task CheckoutAsync(
@@ -111,69 +116,96 @@ public class BedAllocationService : IBedAllocationService
     {
         var tenantId = GetTenantId();
 
-        var student =
-            await _studentRepository.GetByIdAsync(
-                studentId,
-                tenantId);
-
-        if (student is null)
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            throw new NotFoundException(
-                "Student not found.");
-        }
-
-        var allocation =
-            await _allocationRepository
-                .GetActiveByStudentIdAsync(
+            var student =
+                await _studentRepository.GetByIdForUpdateAsync(
                     studentId,
                     tenantId);
 
-        if (allocation is null)
-        {
-            throw new NotFoundException(
-                "No active allocation found.");
-        }
+            if (student is null)
+            {
+                throw new NotFoundException(
+                    "Student not found.");
+            }
 
-        var bed =
-            await _bedRepository.GetByIdAsync(
-                allocation.BedId,
+            var allocation =
+                await _allocationRepository
+                    .GetActiveByStudentIdAsync(
+                        studentId,
+                        tenantId);
+
+            if (allocation is null)
+            {
+                throw new NotFoundException(
+                    "No active allocation found.");
+            }
+
+            var bedId = allocation.BedId;
+            var bed =
+                await _bedRepository.GetByIdForUpdateAsync(
+                    bedId,
+                    tenantId);
+
+            if (bed is null)
+            {
+                throw new NotFoundException(
+                    "Bed not found.");
+            }
+
+            allocation = await _allocationRepository.GetActiveForUpdateAsync(
+                allocation.AllocationId,
+                studentId,
                 tenantId);
 
-        if (bed is null)
-        {
-            throw new NotFoundException(
-                "Bed not found.");
-        }
+            if (allocation is null)
+            {
+                throw new NotFoundException(
+                    "No active allocation found.");
+            }
 
-        allocation.ReleasedDate = DateTime.UtcNow;
-        allocation.IsActive = false;
+            if (allocation.BedId != bedId)
+            {
+                throw new BusinessRuleException(
+                    "Bed allocation changed during checkout.");
+            }
 
-        if (!await _allocationRepository.UpdateAsync(
-                allocation,
-                tenantId))
-        {
-            throw new NotFoundException(
-                "Bed allocation not found.");
-        }
+            if (await _allocationRepository.HasOtherActiveByBedIdAsync(
+                    bedId, allocation.AllocationId, tenantId))
+            {
+                throw new BusinessRuleException(
+                    "Bed has multiple active allocations.");
+            }
 
-        if (!await _bedRepository.UpdateOccupancyAsync(
-                allocation.BedId,
-                tenantId,
-                false))
-        {
-            throw new NotFoundException(
-                "Bed not found.");
-        }
+            allocation.ReleasedDate = DateTime.UtcNow;
+            allocation.IsActive = false;
 
-        await _bedRepository
-            .SaveChangesAsync();
+            if (!await _allocationRepository.UpdateAsync(
+                    allocation,
+                    tenantId))
+            {
+                throw new NotFoundException(
+                    "Bed allocation not found.");
+            }
 
-        await _auditLogService.LogAsync(
-            "BedAllocation",
-            "Checkout",
-            "BedAllocation",
-            allocation.AllocationId,
-            $"Bed {allocation.BedId} checked out for student {studentId}.");
+            if (!await _bedRepository.UpdateOccupancyAsync(
+                    bedId,
+                    tenantId,
+                    false))
+            {
+                throw new NotFoundException(
+                    "Bed not found.");
+            }
+
+            await _bedRepository.SaveChangesAsync();
+
+            await _auditLogService.LogAsync(
+                "BedAllocation",
+                "Checkout",
+                "BedAllocation",
+                allocation.AllocationId,
+                $"Bed {bedId} checked out for student {studentId}.");
+        });
     }
 
     private long GetTenantId()

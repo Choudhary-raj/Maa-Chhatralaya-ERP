@@ -21,6 +21,7 @@ public class BedAllocationRepository
         long tenantId)
     {
         return await _context.BedAllocations
+            .AsNoTracking()
             .FirstOrDefaultAsync(x =>
                 x.StudentId == studentId &&
                 x.TenantId == tenantId &&
@@ -32,10 +33,34 @@ public class BedAllocationRepository
         long tenantId)
     {
         return await _context.BedAllocations
+            .AsNoTracking()
             .FirstOrDefaultAsync(x =>
                 x.BedId == bedId &&
                 x.TenantId == tenantId &&
                 x.IsActive);
+    }
+
+    public Task<BedAllocation?> GetActiveForUpdateAsync(
+        long allocationId,
+        long studentId,
+        long tenantId)
+    {
+        return _context.BedAllocations
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"BedAllocations\" WHERE \"AllocationId\" = {allocationId} AND \"StudentId\" = {studentId} AND \"TenantId\" = {tenantId} AND \"IsActive\" = TRUE FOR UPDATE")
+            .SingleOrDefaultAsync();
+    }
+
+    public Task<bool> HasOtherActiveByBedIdAsync(
+        long bedId,
+        long allocationId,
+        long tenantId)
+    {
+        return _context.BedAllocations.AnyAsync(item =>
+            item.BedId == bedId &&
+            item.AllocationId != allocationId &&
+            item.TenantId == tenantId &&
+            item.IsActive);
     }
 
     public async Task AddAsync(

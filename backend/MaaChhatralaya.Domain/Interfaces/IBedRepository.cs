@@ -10,6 +10,10 @@ public interface IBedRepository
         long bedId,
         long tenantId);
 
+    Task<Bed?> GetByIdForUpdateAsync(
+        long bedId,
+        long tenantId);
+
     Task<List<Bed>> GetByRoomAsync(
         long roomId,
         long tenantId);
