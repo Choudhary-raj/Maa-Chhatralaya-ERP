@@ -142,6 +142,123 @@ public sealed class RbacIntegrationTests
         Assert.Equal(allowed ? "Contacted" : "Pending", updatedCase.Status);
     }
 
+    [Theory]
+    [InlineData("superadmin-a", HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK)]
+    [InlineData("admin-a", HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK)]
+    [InlineData("warden-a", HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.Forbidden)]
+    [InlineData("accountant-a", HttpStatusCode.OK, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden)]
+    [InlineData("student-a", HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden)]
+    public async Task Student_endpoints_enforce_role_matrix(
+        string username,
+        HttpStatusCode readStatus,
+        HttpStatusCode mutationStatus,
+        HttpStatusCode deactivateStatus)
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = factory.CreateAuthenticatedClient(
+            _fixture.Data.Users[username]);
+        var student = _fixture.Data.StudentA;
+        var foreignStudent = _fixture.Data.StudentB;
+        var create = new
+        {
+            student.BranchId,
+            student.RoomId,
+            BedId = _fixture.Data.AvailableBedA.BedId,
+            FullName = "RBAC created student",
+            MobileNumber = "9000000010",
+            Email = "rbac-student@integration.test",
+            Address = "RBAC address"
+        };
+        var update = new
+        {
+            FullName = "RBAC updated student",
+            MobileNumber = "9000000011",
+            Email = "updated-student@integration.test",
+            Address = "Updated RBAC address"
+        };
+
+        Assert.Equal(mutationStatus,
+            (await client.PostAsJsonAsync("/api/Student", create)).StatusCode);
+        Assert.Equal(readStatus,
+            (await client.GetAsync("/api/Student")).StatusCode);
+        Assert.Equal(readStatus,
+            (await client.GetAsync($"/api/Student/{student.StudentId}")).StatusCode);
+        Assert.Equal(mutationStatus,
+            (await client.PutAsJsonAsync(
+                $"/api/Student/{student.StudentId}", update)).StatusCode);
+        Assert.Equal(deactivateStatus,
+            (await client.PatchAsync(
+                $"/api/Student/{student.StudentId}/deactivate", null)).StatusCode);
+
+        if (readStatus == HttpStatusCode.OK)
+        {
+            Assert.Equal(HttpStatusCode.NotFound,
+                (await client.GetAsync(
+                    $"/api/Student/{foreignStudent.StudentId}")).StatusCode);
+        }
+
+        if (mutationStatus == HttpStatusCode.OK)
+        {
+            Assert.Equal(HttpStatusCode.NotFound,
+                (await client.PutAsJsonAsync(
+                    $"/api/Student/{foreignStudent.StudentId}", update)).StatusCode);
+        }
+
+        if (deactivateStatus == HttpStatusCode.OK)
+        {
+            Assert.Equal(HttpStatusCode.NotFound,
+                (await client.PatchAsync(
+                    $"/api/Student/{foreignStudent.StudentId}/deactivate", null)).StatusCode);
+        }
+
+        await using var context = _fixture.CreateDbContext();
+        Assert.Equal(mutationStatus == HttpStatusCode.OK,
+            await context.Students.AnyAsync(
+                item => item.FullName == "RBAC created student"));
+        var storedStudent = await context.Students.SingleAsync(
+            item => item.StudentId == student.StudentId);
+        Assert.Equal(
+            mutationStatus == HttpStatusCode.OK ? update.FullName : student.FullName,
+            storedStudent.FullName);
+        Assert.Equal(
+            mutationStatus == HttpStatusCode.OK ? update.MobileNumber : student.MobileNumber,
+            storedStudent.MobileNumber);
+        Assert.Equal(
+            mutationStatus == HttpStatusCode.OK ? update.Email : student.Email,
+            storedStudent.Email);
+        Assert.Equal(
+            mutationStatus == HttpStatusCode.OK ? update.Address : student.Address,
+            storedStudent.Address);
+        Assert.Equal(deactivateStatus != HttpStatusCode.OK, storedStudent.IsActive);
+
+        var storedForeignStudent = await context.Students.SingleAsync(
+            item => item.StudentId == foreignStudent.StudentId);
+        Assert.Equal(foreignStudent.FullName, storedForeignStudent.FullName);
+        Assert.Equal(foreignStudent.MobileNumber, storedForeignStudent.MobileNumber);
+        Assert.Equal(foreignStudent.Email, storedForeignStudent.Email);
+        Assert.Equal(foreignStudent.Address, storedForeignStudent.Address);
+        Assert.Equal(foreignStudent.IsActive, storedForeignStudent.IsActive);
+    }
+
+    [Fact]
+    public async Task Student_endpoints_require_authentication()
+    {
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.PostAsJsonAsync("/api/Student", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.GetAsync("/api/Student")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.GetAsync("/api/Student/1")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.PutAsJsonAsync("/api/Student/1", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.PatchAsync("/api/Student/1/deactivate", null)).StatusCode);
+    }
+
     [Fact]
     public async Task Financial_endpoints_require_authentication()
     {

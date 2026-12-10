@@ -21,6 +21,7 @@ public class StudentController : ControllerBase
         _studentService = studentService;
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN")]
     [HttpPost]
     public async Task<IActionResult> Create(
         CreateStudentRequest request)
@@ -45,6 +46,7 @@ public class StudentController : ControllerBase
                     "Student admitted successfully."));
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]
     [HttpGet("{id:long}")]
     public async Task<IActionResult> GetById(
         long id)
@@ -67,6 +69,7 @@ public class StudentController : ControllerBase
                     "Student retrieved successfully."));
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -80,6 +83,7 @@ public class StudentController : ControllerBase
                     "Students retrieved successfully."));
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN")]
     [HttpPut("{id:long}")]
 public async Task<IActionResult> Update(
     long id,
@@ -119,6 +123,7 @@ public async Task<IActionResult> Update(
                 "Student updated successfully."));
 }
 
+[Authorize(Roles = "SUPER_ADMIN,ADMIN")]
 [HttpPatch("{id:long}/deactivate")]
 public async Task<IActionResult> Deactivate(
     long id)

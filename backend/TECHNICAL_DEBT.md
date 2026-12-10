@@ -334,7 +334,7 @@ Phase 1 completed in the working tree:
 Remaining:
 
 - Validate tenant ownership of the room referenced when creating a bed.
-- Review role restrictions for student and hostel endpoints; Phase 1 did not change authorization policies.
+- Review role restrictions for hostel endpoints. Phase 1 did not change authorization policies; student endpoint role restrictions were implemented separately.
 - Decide whether to enforce branch-room-bed hierarchy consistency and investigate existing inconsistent references. No historical data was changed.
 - Evaluate database-level tenant constraints and concurrency risks; current ownership checks are application-level.
 - Continue cross-tenant, report, and dashboard isolation review across remaining modules.

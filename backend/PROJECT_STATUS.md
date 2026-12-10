@@ -403,6 +403,10 @@ Status: Implemented and validated; not yet deployed.
 - Release build succeeded with no warnings. The 10 focused tenant-isolation cases and all 69 integration cases passed using a disposable PostgreSQL container.
 - Remaining work includes bed-to-room ownership validation, student and hostel role-policy review, relationship consistency checks, review of existing data, and broader tenant-isolation review.
 
+## Student Authorization
+
+Student endpoint role restrictions are implemented: SUPER_ADMIN, ADMIN, and WARDEN can create and update; SUPER_ADMIN, ADMIN, ACCOUNTANT, and WARDEN can read; and only SUPER_ADMIN and ADMIN can deactivate. Student self-service and ownership mapping are not implemented. Existing tenant isolation remains in effect.
+
 ## Next Priority
 
 Super Admin SaaS Portal
