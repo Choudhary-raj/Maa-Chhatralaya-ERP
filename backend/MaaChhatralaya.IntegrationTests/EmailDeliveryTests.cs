@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -120,16 +121,26 @@ public sealed class EmailDeliveryTests
     [Fact]
     public async Task Development_logging_provider_does_not_log_credentials_or_reset_data()
     {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PasswordReset:ResetLinkBaseUrl"] = "https://example.test/reset"
+            })
+            .Build();
+        var environment = new TestEnvironment { EnvironmentName = "Development" };
+        var logger = new RecordingLogger<LoggingEmailService>();
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddEmailDelivery(new ConfigurationBuilder().Build(),
-            new TestEnvironment { EnvironmentName = "Development" });
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddSingleton<IHostEnvironment>(environment);
+        services.AddSingleton<ILogger<LoggingEmailService>>(logger);
+        services.AddEmailDelivery(configuration, environment);
         Assert.Contains(services, descriptor =>
             descriptor.ServiceType == typeof(IEmailService) &&
             descriptor.ImplementationType == typeof(LoggingEmailService));
 
-        var logger = new RecordingLogger<LoggingEmailService>();
-        await new LoggingEmailService(logger).SendPasswordResetLinkAsync(
+        using var provider = services.BuildServiceProvider();
+        await provider.GetRequiredService<IEmailService>().SendPasswordResetLinkAsync(
             "user@example.test", "secret-token");
         Assert.DoesNotContain("secret-token", logger.Message);
         Assert.DoesNotContain("user@example.test", logger.Message);
