@@ -4,6 +4,7 @@ using System.Text.Json;
 using MaaChhatralaya.Application.DTOs.Auth;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace MaaChhatralaya.IntegrationTests;
@@ -58,6 +59,22 @@ public sealed class RefreshRateLimitingTests
 {
     private const string UnusedConnectionString =
         "Host=127.0.0.1;Port=1;Database=unused;Username=unused;Password=unused";
+
+    [Fact]
+    public void Factories_use_their_own_startup_connection()
+    {
+        var secondConnection = UnusedConnectionString.Replace("Port=1;", "Port=2;");
+        using var first = new ApiFactory(UnusedConnectionString);
+        using var second = new ApiFactory(secondConnection);
+        using var derived = first.WithWebHostBuilder(_ => { });
+
+        Assert.Equal(UnusedConnectionString,
+            first.Services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection"));
+        Assert.Equal(secondConnection,
+            second.Services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection"));
+        Assert.Equal(UnusedConnectionString,
+            derived.Services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection"));
+    }
 
     [Fact]
     public async Task Refresh_allows_ten_requests_then_returns_structured_rate_limit_response()

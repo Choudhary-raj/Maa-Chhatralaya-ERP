@@ -49,6 +49,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public TestEmailService EmailService =>
         Services.GetRequiredService<TestEmailService>();
 
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        builder.ConfigureHostConfiguration(configuration =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:DefaultConnection"] = _connectionString
+            }));
+
+        return base.CreateHost(builder);
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
