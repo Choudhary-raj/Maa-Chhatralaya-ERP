@@ -1,0 +1,458 @@
+# Maa Chhatralaya ERP - Sprint History
+
+---
+
+# v1.0 Foundation
+
+Status: ✅ Completed
+
+Start Date: 2026-12-05
+Completion Date: 2026-12-05
+
+Completed:
+
+- Clean Architecture Setup
+- API Layer
+- Application Layer
+- Domain Layer
+- Persistence Layer
+- Infrastructure Layer
+
+---
+
+# v1.1 Multi Tenant Foundation
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-05
+
+Completed:
+
+- Tenant Management
+- Tenant Repository
+- Tenant Service
+- Tenant Controller
+
+---
+
+# v1.2 Role Management
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-05
+
+Completed:
+
+- System Roles
+- RBAC Foundation
+
+---
+
+# v1.3 Authentication
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-06
+
+Completed:
+
+- JWT Authentication
+- Login API
+- Token Generation
+
+---
+
+# v1.4 User Management
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-06
+
+Completed:
+
+- User CRUD
+- Role Assignment
+- User Activation / Deactivation
+
+---
+
+# v1.5 Branch Management
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-06
+
+Completed:
+
+- Branch CRUD
+
+---
+
+# v1.6 Hostel Management
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-06
+
+Completed:
+
+- Hostel
+- Room
+- Bed
+
+---
+
+# v1.7 Student Management
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-06
+
+Completed:
+
+- Student CRUD
+
+---
+
+# v1.8 Bed Allocation
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-06
+
+Completed:
+
+- Allocate Bed
+- Deallocate Bed
+
+---
+
+# v2.0 Finance Module
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-06
+
+Completed:
+
+- Fee Structure
+- Fee Transactions
+
+---
+
+# v3.0 Operational Modules
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-07
+
+Modules:
+
+- Attendance
+- Visitor
+- Complaint
+- Inventory
+- Notification
+- Audit Log
+
+---
+
+# v4.0 Reporting Layer
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-07
+
+Reports:
+
+- Student Report
+- Occupancy Report
+- Fee Collection Report
+- Complaint Summary Report
+
+---
+
+# v4.1 Database Completion Sprint
+
+Status: ✅ Completed
+
+Completion Date: 2026-12-07
+
+Completed:
+
+- AddComplaintModule
+- AddRemainingModules
+- AddOperationalModules
+
+Created Tables:
+
+- Complaints
+- Attendances
+- Visitors
+- InventoryItems
+- Notifications
+- AuditLogs
+
+---
+
+# v5.0 Dashboard Module
+
+Status: 🔄 In Progress
+
+Start Date: 2026-12-08
+
+Completed:
+
+- DashboardRepository
+- DashboardService
+- DashboardController
+
+Pending:
+
+- Occupancy Percentage
+- Transaction Count
+- Total Complaints
+- Dashboard Testing
+
+---
+
+# Release Timeline
+
+| Version | Date | Status |
+|----------|----------|----------|
+| v1.x Core Modules | 2026-12-05 to 2026-12-06 | ✅ |
+| v2.0 Finance | 2026-12-06 | ✅ |
+| v3.0 Operations | 2026-12-07 | ✅ |
+| v4.0 Reports | 2026-12-07 | ✅ |
+| v4.1 Database Completion | 2026-12-07 | ✅ |
+| v5.0 Dashboard | 2026-12-08 | 🔄 |
+
+---
+
+Last Updated: 2026-12-08
+Author: Guruji & Team Maa Chhatralaya
+
+# Sprint v7.7
+
+Goal:
+Implement production-grade global exception handling.
+
+Completed:
+- Added NotFoundException
+- Added BusinessRuleException
+- Enhanced ExceptionMiddleware
+- Added ErrorCode support
+- Added TraceId support
+
+Outcome:
+All APIs now return structured error responses.
+
+Build Status:
+SUCCESS
+
+
+# Sprint v7.8
+
+Goal:
+Implement structured request logging.
+
+Completed:
+- Created RequestLoggingMiddleware
+- Added RequestLoggingMiddlewareExtensions
+- Registered logging middleware in Program.cs
+- Added request duration logging
+- Added status code logging
+- Added TraceId logging
+
+Outcome:
+Every request can now be traced and monitored.
+
+Build Status:
+SUCCESS
+
+Commit:
+e86b718
+
+v7.7
+- Global Exception Framework
+
+v7.8
+- Structured Logging Foundation
+
+Next Candidate Sprint
+- v8.0 Security Hardening
+
+# Planned Sprint
+
+## v8.0 Security Hardening
+
+Planned:
+- JWT Secret Migration
+- Rate Limiting
+- Account Lockout
+- Security Headers
+
+Status:
+Planned
+
+---
+
+# Sprint v8.1 - Security Settings
+
+Date: 2026-12-09
+
+Completed:
+- Added tenant-scoped user sessions tied to rotating refresh-token families
+- Added security profile, password change, session listing, single-session revoke, and revoke-all-except-current APIs
+- Enforced session validity for session-bound access JWTs
+- Integrated security actions with the existing AuditLogService
+- Added SecuritySettingsIntegrationTests
+- Generated `AddUserSessions` migration without applying it to a persistent database
+
+Validation:
+- Release build succeeded
+- Integration tests passed
+- `git diff --check` passed
+
+Status: ✅ Implemented; migration deployment remains pending
+
+# Subscription Foundation
+
+Status: ✅ Implemented; migration generated and not applied
+
+Completed:
+- Added subscription plans, tenant subscription state, live tenant-scoped usage/limits, and audited SUPER_ADMIN management APIs.
+- Migration backfills pre-existing tenants as `Unassigned` with no plan; their access and resource creation remain unrestricted until explicit plan activation/assignment.
+- New tenants receive an unrestricted 30-day Starter Trial.
+- Added integration coverage for unassigned tenants, automatic trials, plan assignment, and quota enforcement after activation.
+
+Validation:
+- Solution build succeeded using an isolated output directory because a running API process held the default build output files.
+- Integration tests passed: 50 passed, 0 failed.
+- `git diff --check` passed.
+
+The generated `AddSubscriptionFoundation` migration has not been applied to a persistent database.
+
+
+## Sprint: Security Hardening & SaaS Foundation
+
+Completed:
+
+- Account Lockout
+- Refresh Tokens
+- Password Reset Flow
+- Security Settings
+- Reverse Proxy Hardening
+- Security Headers
+- Subscription Foundation
+
+Results:
+
+Build:
+✅ Pass
+
+Tests:
+✅ 50/50 Pass
+
+## Security Hardening Update
+
+Date: 2026-12-10
+
+Commit: 57202e2
+
+Completed:
+- Added per-IP rate limiting to refresh requests.
+- Made login, refresh, and password-reset limits configurable.
+- Added structured HTTP 429 responses and Retry-After.
+- Added focused rate-limiting integration tests.
+
+Validation:
+- Release solution build succeeded.
+- Three database-independent HTTP tests passed.
+- PostgreSQL-backed rate-limiting validation was blocked because Docker
+  was unavailable.
+
+## Tenant Isolation Hardening - Phase 1
+
+Date: 2026-12-10
+
+Status: Implemented and validated; not yet deployed.
+
+Completed:
+- Scoped hostel reads, updates, and deactivation to the authenticated tenant while preserving SUPER_ADMIN hostel creation.
+- Added tenant-ownership checks for student branch, room, and bed references and room branch references.
+- Added HostelTenantIsolationTests, StudentTenantIsolationTests, and RoomTenantIsolationTests.
+
+Validation:
+- Release solution build succeeded with 0 warnings and 0 errors.
+- Focused tenant-isolation tests: 10 passed, 0 failed.
+- Full integration suite: 69 passed, 0 failed, using a disposable PostgreSQL container.
+- No migration files were created; existing migrations ran only in the disposable test database.
+
+Remaining at that milestone: bed-to-room ownership validation, student and hostel role-policy review, hierarchy consistency and existing-data review, and broader tenant isolation. Bed ownership and student role restrictions were completed subsequently.
+
+## Security and Allocation Hardening Follow-up
+
+Date: 2026-12-10
+
+Completed:
+- Financial authorization restrictions and student endpoint role matrix, with RBAC tests.
+- Atomic role-change session and refresh-token revocation, same-role no-op, and login/refresh race protection.
+- Required session claims and active-session validation for authenticated JWTs.
+- Bed-to-room tenant ownership validation and transactional row locking for allocation and checkout.
+
+Validation:
+- Session-claim enforcement: Release build succeeded; 45 targeted and 101 full integration cases passed.
+- Bed ownership and allocation: Release build succeeded with 0 warnings and 0 errors; 30 focused concurrency and tenant-isolation cases passed using a disposable PostgreSQL container. The full suite was not rerun for this change.
+- No migration was created for these changes. Deployment status was not verified during documentation synchronization.
+
+Remaining: review historical data and hostel role policy, broader tenant isolation, and database-level allocation uniqueness.
+
+# Documentation Synchronization Sprint
+
+Date: 2026-12-10
+
+Status: ✅ Completed
+
+Goal:
+Synchronize project documentation with the latest completed implementation and operational evidence.
+
+Completed:
+- Closed the Authorization Chapter across Student, Hostel, Bed Allocation, Bed, Room, Attendance, Visitor, Complaint, Inventory, User, and Notification controllers.
+- Completed session-bound JWT validation, role-change session revocation, and session claim enforcement.
+- Completed student ownership, room ownership, and bed-to-room ownership tenant-isolation validation.
+- Completed Postmark email delivery, production provider startup validation, and email configuration hardening.
+- Added `/health/live` and `/health/ready` health checks.
+- Completed worker exception isolation, multi-tenant reminder coverage, and `BackgroundWorkers__Enabled`.
+- Updated `Microsoft.Bcl.Cryptography` and `System.Text.Json` dependencies.
+- Executed and documented the restore drill, including backup verification, restore verification, data validation, RPO measurement, and RTO measurement.
+- Implemented API, security, email, worker, and database-readiness monitoring signals.
+- Verified 171 integration tests passing, 0 failing, 0 skipped.
+
+Preserved:
+- All prior sprint history and historical implementation status.
+
+Outstanding operational readiness:
+- Development database migration alignment
+- Grafana Cloud deployment
+- Monitoring dashboard deployment
+- Staging environment deployment
+- Pilot-customer onboarding readiness
+- Notification recipient ownership validation
+- Production backup automation
+
+# Sprint 0 Progress Update
+
+Date: 2026-12-11
+
+Completed:
+- ✅ S0-10 Gap Analysis. Persisted the repository/specification comparison at `Docs/REFERENCE/S0-10_GAP_ANALYSIS_REPORT.md`.
+- ✅ S0-04 Database Baseline artifacts. Generated the additive baseline migration, role/bootstrap and RLS template artifacts without modifying historical migrations or applying a migration to a persistent database.
+- ✅ S0-06 Evidence Hardening. Added disposable PostgreSQL fixture and assertions for tenant row identity, cross-tenant read/update denial, runtime-role privileges, and FORCE RLS owner behavior.
+- ✅ S0-08 Secrets Governance remediation. Removed development credential defaults, restricted Compose ports to loopback, and enforced Production PostgreSQL `VerifyFull` TLS. Focused TLS tests and Compose configuration validation passed.
+
+Pending acceptance:
+- 🟡 S0-05 Pipeline implemented, acceptance pending. PR validation workflow jobs and the disabled staging placeholder are present. CI execution, required-check enforcement, and complete acceptance evidence remain pending.
+- 🟡 S0-06 Runtime execution pending. The PostgreSQL-backed baseline/isolation tests have not been run; runtime acceptance evidence remains outstanding.
+
+Sprint-0 exit is not declared complete until pipeline acceptance and S0-06 runtime verification are recorded.

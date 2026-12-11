@@ -1,21 +1,32 @@
+using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
+using FluentValidation;
+using FluentValidation.AspNetCore;
+using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.Validators;
 using Serilog;
+using Serilog.Formatting.Compact;
 using System.Text;
+using MaaChhatralaya.Infrastructure.Services;
 
 using MaaChhatralaya.API.Middlewares;
+using MaaChhatralaya.API.HealthChecks;
+using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Common;
-using MaaChhatralaya.Infrastructure.Services;
 using MaaChhatralaya.Application;
 using MaaChhatralaya.Persistence;
+using System.Threading.RateLimiting;
+using System.Net;
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-Log.Logger = new LoggerConfiguration()
-    .MinimumLevel.Information()
-    .WriteTo.Console()
-    .WriteTo.File(
-        "logs/app-.txt",
-        rollingInterval: RollingInterval.Day)
-    .CreateLogger();
+Log.Logger = CreateLogger(jsonConsole: false);
 
 try
 {
@@ -25,22 +36,218 @@ try
     var builder =
         WebApplication.CreateBuilder(args);
 
+    var consoleFormat = builder.Configuration["Logging:ConsoleFormat"]
+        ?? (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")
+            ? "Text"
+            : "Json");
+    if (consoleFormat.Equals("Json", StringComparison.OrdinalIgnoreCase))
+    {
+        // Dispose first so the new logger can open the shared rolling log file.
+        Log.CloseAndFlush();
+        Log.Logger = CreateLogger(jsonConsole: true);
+    }
+    else if (!consoleFormat.Equals("Text", StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException("Logging:ConsoleFormat must be Json or Text.");
+    }
+
     builder.Host.UseSerilog();
 
-    builder.Services.AddControllers();
+    builder.Services
+    .AddControllers();
+
+builder.Services
+    .AddFluentValidationAutoValidation();
+
+builder.Services
+    .AddValidatorsFromAssemblyContaining<
+        CreateStudentRequestValidator>();
 
     builder.Services.AddHttpContextAccessor();
 
     builder.Services.AddEndpointsApiExplorer();
 
-    builder.Services.AddSwaggerGen();
+    var knownProxies = new List<IPAddress>();
+    foreach (var configuredProxy in
+             builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>()
+             ?? Array.Empty<string>())
+    {
+        if (!IPAddress.TryParse(configuredProxy, out var proxyAddress))
+        {
+            throw new InvalidOperationException(
+                $"ReverseProxy:KnownProxies contains an invalid IP address: '{configuredProxy}'.");
+        }
 
+        knownProxies.Add(proxyAddress);
+    }
+
+    var knownNetworks = new List<System.Net.IPNetwork>();
+    foreach (var configuredNetwork in
+             builder.Configuration.GetSection("ReverseProxy:KnownNetworks").Get<string[]>()
+             ?? Array.Empty<string>())
+    {
+        if (!System.Net.IPNetwork.TryParse(
+                configuredNetwork,
+                out var network))
+        {
+            throw new InvalidOperationException(
+                $"ReverseProxy:KnownNetworks contains an invalid CIDR: '{configuredNetwork}'.");
+        }
+
+        knownNetworks.Add(network);
+    }
+
+    var forwardedHeaderLimit =
+        builder.Configuration.GetValue("ReverseProxy:ForwardLimit", 1);
+    if (forwardedHeaderLimit is < 1 or > 10)
+    {
+        throw new InvalidOperationException(
+            "ReverseProxy:ForwardLimit must be between 1 and 10.");
+    }
+
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        options.ForwardLimit = forwardedHeaderLimit;
+
+        foreach (var proxy in knownProxies)
+        {
+            options.KnownProxies.Add(proxy);
+        }
+
+        foreach (var network in knownNetworks)
+        {
+            options.KnownIPNetworks.Add(network);
+        }
+
+        options.ForwardedHeaders = knownProxies.Count == 0 &&
+                                   knownNetworks.Count == 0
+            ? ForwardedHeaders.None
+            : ForwardedHeaders.XForwardedFor |
+              ForwardedHeaders.XForwardedProto;
+    });
+
+    builder.Services.AddHsts(options =>
+    {
+        options.MaxAge = TimeSpan.FromDays(365);
+        options.IncludeSubDomains = false;
+        options.Preload = false;
+    });
+
+    if (string.IsNullOrWhiteSpace(
+            builder.Configuration["SecurityHeaders:ContentSecurityPolicy"]))
+    {
+        throw new InvalidOperationException(
+            "SecurityHeaders:ContentSecurityPolicy must be configured.");
+    }
+
+    builder.Services.AddRateLimiter(options =>
+    {
+        var loginRateLimit = ReadRateLimit(builder.Configuration, "Login");
+        var refreshRateLimit = ReadRateLimit(builder.Configuration, "Refresh");
+        var passwordResetRateLimit = ReadRateLimit(builder.Configuration, "PasswordReset");
+
+        options.RejectionStatusCode =
+            StatusCodes.Status429TooManyRequests;
+
+        options.OnRejected = async (context, cancellationToken) =>
+        {
+            var response = context.HttpContext.Response;
+            response.StatusCode = StatusCodes.Status429TooManyRequests;
+            response.ContentType = "application/json";
+
+            if (!context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            {
+                Log.Warning("Rate limiter did not provide Retry-After metadata; using the longest configured window.");
+                retryAfter = new[] { loginRateLimit.Window, refreshRateLimit.Window, passwordResetRateLimit.Window }.Max();
+            }
+            response.Headers.RetryAfter = Math.Max(1, Math.Ceiling(retryAfter.TotalSeconds))
+                .ToString(CultureInfo.InvariantCulture);
+
+            var error = new ErrorResponse
+            {
+                Success = false,
+                Message = "Too many requests. Please try again later.",
+                ErrorCode = "RATE_LIMIT_EXCEEDED",
+                TraceId = context.HttpContext.TraceIdentifier
+            };
+
+            context.HttpContext.RequestServices
+                .GetRequiredService<ILogger<Program>>()
+                .LogWarning(
+                    MonitoringEvents.RateLimitRejected,
+                    "Request rejected by rate limiting. Policy={Policy} Method={Method} Path={Path} RetryAfterSeconds={RetryAfterSeconds}",
+                    context.HttpContext.GetEndpoint()?.Metadata
+                        .GetMetadata<EnableRateLimitingAttribute>()?.PolicyName ?? "unknown",
+                    context.HttpContext.Request.Method,
+                    context.HttpContext.Request.Path.Value,
+                    response.Headers.RetryAfter.ToString());
+
+            await response.WriteAsync(JsonSerializer.Serialize(error), cancellationToken);
+        };
+
+        options.AddPolicy("LoginRateLimit", context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString()
+                    ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = loginRateLimit.PermitLimit,
+                    Window = loginRateLimit.Window,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+
+        options.AddPolicy("RefreshRateLimit", context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                $"refresh:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = refreshRateLimit.PermitLimit,
+                    Window = refreshRateLimit.Window,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+
+        options.AddPolicy("PasswordResetRateLimit", context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                $"password-reset:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = passwordResetRateLimit.PermitLimit,
+                    Window = passwordResetRateLimit.Window,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+    });
+
+    builder.Services.AddSwaggerGen(options =>
+    {
+        options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "JWT Bearer token authentication."
+        });
+
+        options.AddSecurityRequirement(document =>
+            new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference("Bearer", document)] =
+                    new List<string>()
+            });
+    });
+
+     
     builder.Services.AddScoped<
         ICurrentUserService,
         CurrentUserService>();
 
     builder.Services.Configure<JwtSettings>(
-        builder.Configuration.GetSection("Jwt"));
+        builder.Configuration
+            .GetSection("Jwt"));
 
     var jwtSettings =
         builder.Configuration
@@ -48,6 +255,13 @@ try
 
     var key =
         jwtSettings["Key"];
+
+    if (string.IsNullOrWhiteSpace(key) ||
+        Encoding.UTF8.GetByteCount(key) < 32)
+    {
+        throw new InvalidOperationException(
+            "JWT signing key is missing or invalid. Configure Jwt:Key with at least 32 UTF-8 bytes using User Secrets in Development or the Jwt__Key environment variable.");
+    }
 
     builder.Services.AddAuthentication(
         JwtBearerDefaults.AuthenticationScheme)
@@ -57,11 +271,8 @@ try
             new TokenValidationParameters
             {
                 ValidateIssuer = true,
-
                 ValidateAudience = true,
-
                 ValidateLifetime = true,
-
                 ValidateIssuerSigningKey = true,
 
                 ValidIssuer =
@@ -79,38 +290,153 @@ try
 
     builder.Services.AddAuthorization();
 
+    var backgroundWorkersEnabled =
+        builder.Configuration.GetValue<bool?>("BackgroundWorkers:Enabled") ?? true;
+    if (backgroundWorkersEnabled)
+    {
+        builder.Services.AddHostedService<PromiseToPayReminderWorker>();
+        builder.Services.AddHostedService<FeeDueReminderWorker>();
+        ForMonitoringEvent(MonitoringEvents.WorkersEnabled)
+            .Information("Background workers are enabled.");
+    }
+    else
+    {
+        ForMonitoringEvent(MonitoringEvents.WorkersDisabled)
+            .Warning("Background workers are disabled; reminder processing will not run.");
+    }
+
+    builder.Services.AddEmailDelivery(builder.Configuration, builder.Environment);
+
     builder.Services.AddApplication();
 
-    builder.Services.AddPersistence();
+    builder.Services.AddPersistence(
+        builder.Configuration,
+        builder.Environment.IsProduction());
+
+    builder.Services.AddHealthChecks()
+        .AddCheck<DatabaseHealthCheck>(
+            "database",
+            tags: new[] { "ready" },
+            timeout: TimeSpan.FromSeconds(3));
 
     var app = builder.Build();
 
+    app.UseMiddleware<ForwardedHeaderAuditMiddleware>();
+
+    app.UseForwardedHeaders();
+
+    // Outside exception handling so every request, including failed ones, is logged
+    // with its final status code.
+    app.UseRequestLoggingMiddleware();
+
     app.UseGlobalExceptionHandling();
+
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseHsts();
+    }
+
+    app.UseMiddleware<SecurityHeadersMiddleware>();
+
+    app.UseHttpsRedirection();
 
     app.UseSwagger();
 
     app.UseSwaggerUI();
 
-    app.UseHttpsRedirection();
+    app.UseRouting();
+
+    app.UseRateLimiter();
 
     app.UseAuthentication();
+
+    app.UseMiddleware<UserSessionValidationMiddleware>();
 
     app.UseAuthorization();
 
     app.MapControllers();
 
-    Log.Information(
-        "MaaChhatralaya API Started Successfully");
+    app.MapHealthChecks("/health/live", new HealthCheckOptions
+    {
+        Predicate = _ => false
+    }).AllowAnonymous();
+
+    app.MapHealthChecks("/health/ready", new HealthCheckOptions
+    {
+        Predicate = check => check.Tags.Contains("ready"),
+        ResultStatusCodes =
+        {
+            [HealthStatus.Degraded] = StatusCodes.Status503ServiceUnavailable
+        }
+    }).AllowAnonymous();
+
+    app.Lifetime.ApplicationStarted.Register(() =>
+        ForMonitoringEvent(MonitoringEvents.ApplicationStarted)
+            .Information("MaaChhatralaya API Started Successfully"));
+    app.Lifetime.ApplicationStopping.Register(() =>
+        ForMonitoringEvent(MonitoringEvents.ApplicationStopping)
+            .Information("MaaChhatralaya API stopping"));
 
     app.Run();
 }
-catch (Exception ex)
+catch (Exception ex) when (ex is not HostAbortedException)
 {
-    Log.Fatal(
-        ex,
-        "Application startup failed");
+    ForMonitoringEvent(MonitoringEvents.StartupFailed)
+        .Fatal(
+            ex,
+            "Application startup failed");
+    Environment.ExitCode = 1;
 }
 finally
 {
     Log.CloseAndFlush();
+}
+
+static Serilog.Core.Logger CreateLogger(bool jsonConsole)
+{
+    var configuration = new LoggerConfiguration()
+        .MinimumLevel.Information()
+        .Enrich.FromLogContext()
+        .Enrich.WithProperty("Application", "MaaChhatralaya.API");
+
+    configuration = jsonConsole
+        ? configuration.WriteTo.Console(new RenderedCompactJsonFormatter())
+        : configuration.WriteTo.Console();
+
+    return configuration
+        .WriteTo.File(
+            "logs/app-.txt",
+            rollingInterval: RollingInterval.Day)
+        .CreateLogger();
+}
+
+// Gives static Serilog events the same EventId shape as Microsoft.Extensions.Logging events.
+static Serilog.ILogger ForMonitoringEvent(EventId eventId) =>
+    Log.ForContext(
+        "EventId",
+        new Dictionary<string, object?>
+        {
+            ["Id"] = eventId.Id,
+            ["Name"] = eventId.Name
+        },
+        destructureObjects: true);
+
+static (int PermitLimit, TimeSpan Window) ReadRateLimit(
+    IConfiguration configuration,
+    string policy)
+{
+    var section = configuration.GetSection($"RateLimiting:{policy}");
+    var permitLimit = section.GetValue<int>("PermitLimit");
+    var windowSeconds = section.GetValue<int>("WindowSeconds");
+    if (permitLimit <= 0 || windowSeconds is <= 0 or > 2147483)
+    {
+        throw new InvalidOperationException(
+            $"RateLimiting:{policy} requires a positive PermitLimit and WindowSeconds between 1 and 2147483.");
+    }
+
+    return (permitLimit, TimeSpan.FromSeconds(windowSeconds));
+}
+
+public partial class Program
+{
 }

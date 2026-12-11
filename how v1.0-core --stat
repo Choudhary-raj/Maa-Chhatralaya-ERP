@@ -1,0 +1,10 @@
+v0.1-foundation
+v0.3-database-validated
+v0.4-solution-scaffolded
+v0.5-domain-persistence-foundation
+v0.6-repositories
+v0.7-application-services
+v0.8-dependency-injection
+v0.9-controllers
+v1.0-core
+v1.1-architecture-hardening

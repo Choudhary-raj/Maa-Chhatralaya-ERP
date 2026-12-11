@@ -21,8 +21,14 @@ public sealed class JwtTokenService : IJwtTokenService
         _jwtSettings = jwtOptions.Value;
     }
 
-    public string GenerateToken(User user)
+    public string GenerateToken(User user, long sessionId)
     {
+        if (sessionId <= 0)
+        {
+            throw new InvalidOperationException(
+                "Cannot generate a JWT without a valid session ID.");
+        }
+
         var claims = new List<Claim>
 {
     new Claim(
@@ -38,13 +44,19 @@ public sealed class JwtTokenService : IJwtTokenService
         user.Username),
 
     new Claim(
-        "TenantId",
+        "tenantId",
         user.TenantId.ToString()),
 
     new Claim(
-        "RoleId",
-        user.RoleId.ToString())
+    "roleId",
+    user.RoleId.ToString()),
+
+new Claim(
+    ClaimTypes.Role,
+    user.Role?.RoleCode ?? string.Empty)
 };
+        claims.Add(new Claim("sessionId", sessionId.ToString()));
+
         var key = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(
                 _jwtSettings.Key));

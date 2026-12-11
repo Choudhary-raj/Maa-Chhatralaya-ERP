@@ -7,24 +7,18 @@ namespace MaaChhatralaya.Persistence.Configurations;
 public class BedAllocationConfiguration
     : IEntityTypeConfiguration<BedAllocation>
 {
-    public void Configure(EntityTypeBuilder<BedAllocation> builder)
+    public void Configure(
+        EntityTypeBuilder<BedAllocation> builder)
     {
-        builder.HasKey(x => x.Id);
+        builder.HasKey(
+            x => x.AllocationId);
 
-        builder.Property(x => x.AllocationDate)
+        builder.Property(
+            x => x.AllocatedDate)
             .IsRequired();
 
-        builder.Property(x => x.IsActive)
+        builder.Property(
+            x => x.IsActive)
             .HasDefaultValue(true);
-
-        builder.HasOne(x => x.Student)
-            .WithMany()
-            .HasForeignKey(x => x.StudentId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasOne(x => x.Bed)
-            .WithMany()
-            .HasForeignKey(x => x.BedId)
-            .OnDelete(DeleteBehavior.Restrict);
     }
 }

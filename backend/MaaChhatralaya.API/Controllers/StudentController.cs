@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs.Students;
-
 using MaaChhatralaya.Domain.Entities;
 
 namespace MaaChhatralaya.API.Controllers;
@@ -21,6 +21,7 @@ public class StudentController : ControllerBase
         _studentService = studentService;
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN")]
     [HttpPost]
     public async Task<IActionResult> Create(
         CreateStudentRequest request)
@@ -38,9 +39,14 @@ public class StudentController : ControllerBase
 
         await _studentService.CreateAsync(student);
 
-        return Ok("Student Admitted Successfully");
+        return Ok(
+            ApiResponse<bool>
+                .SuccessResponse(
+                    true,
+                    "Student admitted successfully."));
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]
     [HttpGet("{id:long}")]
     public async Task<IActionResult> GetById(
         long id)
@@ -50,18 +56,98 @@ public class StudentController : ControllerBase
 
         if (student is null)
         {
-            return NotFound();
+            return NotFound(
+                ApiResponse<object>
+                    .FailureResponse(
+                        "Student not found."));
         }
 
-        return Ok(student);
+        return Ok(
+            ApiResponse<Student>
+                .SuccessResponse(
+                    student,
+                    "Student retrieved successfully."));
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
         var students =
             await _studentService.GetAllAsync();
 
-        return Ok(students);
+        return Ok(
+            ApiResponse<IEnumerable<Student>>
+                .SuccessResponse(
+                    students,
+                    "Students retrieved successfully."));
     }
+
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN")]
+    [HttpPut("{id:long}")]
+public async Task<IActionResult> Update(
+    long id,
+    UpdateStudentRequest request)
+{
+    var student =
+        await _studentService
+            .GetByIdAsync(id);
+
+    if (student is null)
+    {
+        return NotFound(
+            ApiResponse<object>
+                .FailureResponse(
+                    "Student not found."));
+    }
+
+    student.FullName =
+        request.FullName;
+
+    student.MobileNumber =
+        request.MobileNumber;
+
+    student.Email =
+        request.Email;
+
+    student.Address =
+        request.Address;
+
+    await _studentService
+        .UpdateAsync(student);
+
+    return Ok(
+        ApiResponse<bool>
+            .SuccessResponse(
+                true,
+                "Student updated successfully."));
+}
+
+[Authorize(Roles = "SUPER_ADMIN,ADMIN")]
+[HttpPatch("{id:long}/deactivate")]
+public async Task<IActionResult> Deactivate(
+    long id)
+{
+    var student =
+        await _studentService
+            .GetByIdAsync(id);
+
+    if (student is null)
+    {
+        return NotFound(
+            ApiResponse<object>
+                .FailureResponse(
+                    "Student not found."));
+    }
+
+    await _studentService
+        .DeactivateAsync(student);
+
+    return Ok(
+        ApiResponse<bool>
+            .SuccessResponse(
+                true,
+                "Student deactivated successfully."));
+}
+
 }

@@ -32,6 +32,16 @@ public class BedRepository : IBedRepository
                     x.TenantId == tenantId);
     }
 
+    public Task<Bed?> GetByIdForUpdateAsync(
+        long bedId,
+        long tenantId)
+    {
+        return _context.Beds
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"Beds\" WHERE \"BedId\" = {bedId} AND \"TenantId\" = {tenantId} FOR UPDATE")
+            .SingleOrDefaultAsync();
+    }
+
     public async Task<List<Bed>> GetByRoomAsync(
         long roomId,
         long tenantId)
@@ -43,9 +53,46 @@ public class BedRepository : IBedRepository
             .ToListAsync();
     }
 
+public Task DeactivateAsync(Bed bed)
+{
+    bed.IsActive = false;
+
+    _context.Entry(bed).Property(item => item.IsActive).IsModified = true;
+
+    return Task.CompletedTask;
+}
+
+public async Task<List<Bed>> GetAllAsync(
+    long tenantId)
+{
+    return await _context.Beds
+        .Where(x => x.TenantId == tenantId)
+        .OrderBy(x => x.BedId)
+        .ToListAsync();
+}
+
+public async Task<bool> UpdateOccupancyAsync(
+    long bedId,
+    long tenantId,
+    bool isOccupied)
+{
+    var bed = await _context.Beds
+        .FirstOrDefaultAsync(x =>
+            x.BedId == bedId &&
+            x.TenantId == tenantId);
+
+    if (bed is null)
+    {
+        return false;
+    }
+
+    bed.IsOccupied = isOccupied;
+    return true;
+}
+
     public Task UpdateAsync(Bed bed)
     {
-        _context.Beds.Update(bed);
+        _context.Entry(bed).Property(item => item.BedNumber).IsModified = true;
 
         return Task.CompletedTask;
     }

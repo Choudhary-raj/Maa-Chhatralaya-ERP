@@ -1,4 +1,5 @@
 using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 
 using MaaChhatralaya.Domain.Entities;
@@ -9,15 +10,29 @@ namespace MaaChhatralaya.Application.Services;
 public class StudentService : IStudentService
 {
     private readonly IStudentRepository _studentRepository;
-
+    private readonly IBranchRepository _branchRepository;
+    private readonly IRoomRepository _roomRepository;
+    private readonly IBedRepository _bedRepository;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IAuditLogService _auditLogService;
+    private readonly ISubscriptionService _subscriptionService;
 
     public StudentService(
         IStudentRepository studentRepository,
-        ICurrentUserService currentUserService)
+        IBranchRepository branchRepository,
+        IRoomRepository roomRepository,
+        IBedRepository bedRepository,
+        ICurrentUserService currentUserService,
+        IAuditLogService auditLogService,
+        ISubscriptionService subscriptionService)
     {
         _studentRepository = studentRepository;
+        _branchRepository = branchRepository;
+        _roomRepository = roomRepository;
+        _bedRepository = bedRepository;
         _currentUserService = currentUserService;
+        _auditLogService = auditLogService;
+        _subscriptionService = subscriptionService;
     }
 
     public async Task CreateAsync(Student student)
@@ -25,10 +40,44 @@ public class StudentService : IStudentService
         student.TenantId =
             _currentUserService.TenantId;
 
+        if (student.TenantId <= 0)
+        {
+            throw new BusinessRuleException(
+                "The authenticated user does not have a valid tenant context.");
+        }
+
+        if (await _branchRepository.GetByIdAsync(
+                student.BranchId, student.TenantId) is null)
+        {
+            throw new NotFoundException("Branch not found.");
+        }
+
+        if (await _roomRepository.GetByIdAsync(
+                student.RoomId, student.TenantId) is null)
+        {
+            throw new NotFoundException("Room not found.");
+        }
+
+        if (await _bedRepository.GetByIdAsync(
+                student.BedId, student.TenantId) is null)
+        {
+            throw new NotFoundException("Bed not found.");
+        }
+
         student.IsActive = true;
         student.CreatedAt = DateTime.UtcNow;
 
-        await _studentRepository.AddAsync(student);
+        await _subscriptionService.ExecuteCreateWithinQuotaAsync(
+            student.TenantId,
+            SubscriptionQuota.Students,
+            () => _studentRepository.AddAsync(student));
+
+        await _auditLogService.LogAsync(
+            "Student",
+            "Create",
+            "Student",
+            student.StudentId,
+            $"Student '{student.FullName}' admitted.");
     }
 
     public async Task<Student?> GetByIdAsync(
@@ -43,5 +92,31 @@ public class StudentService : IStudentService
     {
         return await _studentRepository.GetAllAsync(
             _currentUserService.TenantId);
+    }
+
+    public async Task UpdateAsync(
+        Student student)
+    {
+        await _studentRepository.UpdateAsync(student);
+
+        await _auditLogService.LogAsync(
+            "Student",
+            "Update",
+            "Student",
+            student.StudentId,
+            $"Student '{student.FullName}' updated.");
+    }
+
+    public async Task DeactivateAsync(
+        Student student)
+    {
+        await _studentRepository.DeactivateAsync(student);
+
+        await _auditLogService.LogAsync(
+            "Student",
+            "Deactivate",
+            "Student",
+            student.StudentId,
+            $"Student '{student.FullName}' deactivated.");
     }
 }

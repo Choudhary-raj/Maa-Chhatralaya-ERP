@@ -8,5 +8,7 @@ public interface ICurrentUserService
 
     long RoleId { get; }
 
+    long SessionId { get; }
+
     string Username { get; }
 }

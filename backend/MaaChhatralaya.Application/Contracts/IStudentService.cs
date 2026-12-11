@@ -10,4 +10,9 @@ public interface IStudentService
         long studentId);
 
     Task<List<Student>> GetAllAsync();
+
+    Task UpdateAsync(Student student);
+
+    Task DeactivateAsync(Student student);
+    
 }

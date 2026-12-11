@@ -11,4 +11,10 @@ public interface IRoomService
 
     Task<List<Room>> GetByBranchAsync(
         long branchId);
+
+    Task<List<Room>> GetAllAsync();
+
+    Task UpdateAsync(Room room);
+
+    Task DeactivateAsync(Room room);
 }

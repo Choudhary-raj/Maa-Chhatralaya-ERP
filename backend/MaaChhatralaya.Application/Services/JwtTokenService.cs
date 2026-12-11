@@ -11,6 +11,16 @@ namespace MaaChhatralaya.Application.Services;
 
 public sealed class JwtTokenService : IJwtTokenService
 {
+    private static readonly HashSet<string> SupportedRoleCodes =
+        new(StringComparer.Ordinal)
+        {
+            "SUPER_ADMIN",
+            "ADMIN",
+            "WARDEN",
+            "ACCOUNTANT",
+            "STUDENT"
+        };
+
     private readonly JwtSettings _settings;
 
     public JwtTokenService(IOptions<JwtSettings> settings)
@@ -18,8 +28,23 @@ public sealed class JwtTokenService : IJwtTokenService
         _settings = settings.Value;
     }
 
-    public string GenerateToken(User user)
+    public string GenerateToken(User user, long sessionId)
     {
+        if (sessionId <= 0)
+        {
+            throw new InvalidOperationException(
+                "Cannot generate a JWT without a valid session ID.");
+        }
+
+        var roleCode = user.Role?.RoleCode;
+
+        if (string.IsNullOrWhiteSpace(roleCode) ||
+            !SupportedRoleCodes.Contains(roleCode))
+        {
+            throw new InvalidOperationException(
+                "Cannot generate a JWT for a user with a missing or unsupported role.");
+        }
+
         var claims = new List<Claim>
         {
             new Claim(
@@ -36,14 +61,14 @@ public sealed class JwtTokenService : IJwtTokenService
 
             new Claim(
                 ClaimTypes.Role,
-                 user.RoleId == 1
-                  ? "SUPER_ADMIN"
-                  : "USER"),
+                roleCode),
 
             new Claim(
                 "username",
                 user.Username)
         };
+
+        claims.Add(new Claim("sessionId", sessionId.ToString()));
 
         var key = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(_settings.Key));

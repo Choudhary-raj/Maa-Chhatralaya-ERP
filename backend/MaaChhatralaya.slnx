@@ -5,4 +5,5 @@
   <Project Path="MaaChhatralaya.Infrastructure/MaaChhatralaya.Infrastructure.csproj" />
   <Project Path="MaaChhatralaya.Persistence/MaaChhatralaya.Persistence.csproj" />
   <Project Path="MaaChhatralaya.Shared/MaaChhatralaya.Shared.csproj" />
+  <Project Path="MaaChhatralaya.IntegrationTests/MaaChhatralaya.IntegrationTests.csproj" />
 </Solution>

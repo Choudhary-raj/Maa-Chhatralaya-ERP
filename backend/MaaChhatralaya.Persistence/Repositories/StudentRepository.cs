@@ -33,6 +33,17 @@ public class StudentRepository : IStudentRepository
                 x.TenantId == tenantId);
     }
 
+    public Task<Student?> GetByIdForUpdateAsync(
+        long studentId,
+        long tenantId)
+    {
+        return _context.Students
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"Students\" WHERE \"StudentId\" = {studentId} AND \"TenantId\" = {tenantId} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync();
+    }
+
     public async Task<List<Student>> GetAllAsync(
         long tenantId)
     {
@@ -40,4 +51,25 @@ public class StudentRepository : IStudentRepository
             .Where(x => x.TenantId == tenantId)
             .ToListAsync();
     }
+
+    public async Task UpdateAsync(
+    Student student)
+{
+    _context.Students.Update(student);
+
+    await _context.SaveChangesAsync();
+}
+
+public async Task DeactivateAsync(
+    Student student)
+{
+    student.IsActive = false;
+
+    _context.Students.Update(student);
+
+    await _context.SaveChangesAsync();
+}
+
+
+
 }

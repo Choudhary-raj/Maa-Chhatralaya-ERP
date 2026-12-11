@@ -4,19 +4,32 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>6b303a41-ec4a-4bf1-9c2a-a47de725ced0</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
+
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <IncludeAssets>
+        runtime; build; native; contentfiles; analyzers; buildtransitive
+      </IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+
+    <PackageReference Include="Microsoft.OpenApi" Version="3.11.1" />
+
     <PackageReference Include="Serilog.AspNetCore" Version="11.0.1" />
+
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
+
     <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
+
     <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
+
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

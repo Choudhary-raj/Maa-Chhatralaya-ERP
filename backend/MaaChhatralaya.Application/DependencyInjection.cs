@@ -31,6 +31,22 @@ public static class DependencyInjection
             JwtTokenService>();
 
         services.AddScoped<
+            IRefreshTokenService,
+            RefreshTokenService>();
+
+        services.AddScoped<
+            IPasswordResetService,
+            PasswordResetService>();
+
+        services.AddScoped<
+            ISecuritySettingsService,
+            SecuritySettingsService>();
+
+        services.AddScoped<
+            ISubscriptionService,
+            SubscriptionService>();
+
+        services.AddScoped<
             IBedService,
             BedService>();
 
@@ -57,6 +73,53 @@ public static class DependencyInjection
         services.AddScoped<
             IFinanceService,
             FinanceService>();
+
+        services.AddScoped<
+            IRoleService,
+            RoleService>();
+
+        services.AddScoped<
+            IAttendanceService,
+            AttendanceService>();
+
+        services.AddScoped<
+            IVisitorService,
+            VisitorService>();
+
+        services.AddScoped<
+            IComplaintService,
+            ComplaintService>();
+
+        services.AddScoped<
+            IInventoryService,
+            InventoryService>();
+
+        services.AddScoped<
+            IAuditLogService,
+            AuditLogService>();
+        services.AddScoped<
+            INotificationService,
+            NotificationService>();
+
+        services.AddScoped<
+            IReportService,
+            ReportService>();
+services.AddScoped<
+    IRecoveryCaseService,
+    RecoveryCaseService>();
+
+services.AddScoped<
+    IFeeAssignmentService,
+    FeeAssignmentService>();
+
+services.AddScoped<
+    IPromiseToPayReminderService,
+    PromiseToPayReminderService>();
+
+
+services.AddScoped<
+    IFeeDueReminderService,
+    FeeDueReminderService>();
 
         return services;
     }
