@@ -1,0 +1,31 @@
+\set ON_ERROR_STOP on
+
+\if :{?s0_04_allow_disposable_drop}
+\else
+\echo 'STOP: teardown requires -v s0_04_allow_disposable_drop=true.'
+\quit
+\endif
+
+\if :s0_04_allow_disposable_drop
+\else
+\echo 'STOP: disposable teardown approval flag must be true.'
+\quit
+\endif
+
+SELECT CASE
+    WHEN current_database() = 'maa_chhatralaya_integration'
+     AND current_user = 'postgres'
+    THEN 'true'
+    ELSE 'false'
+END AS s0_04_teardown_target_ok
+\gset
+
+\if :s0_04_teardown_target_ok
+\else
+\echo 'STOP: connected database/user does not match the disposable integration target.'
+\quit
+\endif
+
+\echo 'Dropping only the explicitly named disposable database maa_chhatralaya_integration.'
+\connect postgres
+DROP DATABASE maa_chhatralaya_integration WITH (FORCE);
