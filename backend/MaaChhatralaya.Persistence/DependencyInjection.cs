@@ -2,7 +2,9 @@ using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.Services;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 using MaaChhatralaya.Domain.Interfaces;
 
@@ -14,11 +16,27 @@ namespace MaaChhatralaya.Persistence;
 public static class DependencyInjection
 {
     public static IServiceCollection AddPersistence(
-        this IServiceCollection services)
+        this IServiceCollection services,
+        IConfiguration configuration,
+        bool isProduction)
     {
+        var connectionString =
+            configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "ConnectionStrings:DefaultConnection must be configured.");
+        }
+
+        var postgresConnection = new NpgsqlConnectionStringBuilder(connectionString);
+        if (isProduction && postgresConnection.SslMode != SslMode.VerifyFull)
+        {
+            throw new InvalidOperationException(
+                "Production PostgreSQL connections must set SSL Mode=VerifyFull.");
+        }
+
         services.AddDbContext<HostelDbContext>(options =>
-            options.UseNpgsql(
-                "Host=localhost;Port=5432;Database=MaaChhatralayaDb;Username=postgres;Password=postgres"));
+            options.UseNpgsql(connectionString));
 
         services.AddScoped<
             ITenantRepository,

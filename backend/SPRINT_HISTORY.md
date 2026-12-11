@@ -389,4 +389,70 @@ Validation:
 - Full integration suite: 69 passed, 0 failed, using a disposable PostgreSQL container.
 - No migration files were created; existing migrations ran only in the disposable test database.
 
-Remaining: bed-to-room ownership validation, student and hostel role-policy review, hierarchy consistency and existing-data review, and broader tenant isolation.
+Remaining at that milestone: bed-to-room ownership validation, student and hostel role-policy review, hierarchy consistency and existing-data review, and broader tenant isolation. Bed ownership and student role restrictions were completed subsequently.
+
+## Security and Allocation Hardening Follow-up
+
+Date: 2026-12-10
+
+Completed:
+- Financial authorization restrictions and student endpoint role matrix, with RBAC tests.
+- Atomic role-change session and refresh-token revocation, same-role no-op, and login/refresh race protection.
+- Required session claims and active-session validation for authenticated JWTs.
+- Bed-to-room tenant ownership validation and transactional row locking for allocation and checkout.
+
+Validation:
+- Session-claim enforcement: Release build succeeded; 45 targeted and 101 full integration cases passed.
+- Bed ownership and allocation: Release build succeeded with 0 warnings and 0 errors; 30 focused concurrency and tenant-isolation cases passed using a disposable PostgreSQL container. The full suite was not rerun for this change.
+- No migration was created for these changes. Deployment status was not verified during documentation synchronization.
+
+Remaining: review historical data and hostel role policy, broader tenant isolation, and database-level allocation uniqueness.
+
+# Documentation Synchronization Sprint
+
+Date: 2026-12-10
+
+Status: ✅ Completed
+
+Goal:
+Synchronize project documentation with the latest completed implementation and operational evidence.
+
+Completed:
+- Closed the Authorization Chapter across Student, Hostel, Bed Allocation, Bed, Room, Attendance, Visitor, Complaint, Inventory, User, and Notification controllers.
+- Completed session-bound JWT validation, role-change session revocation, and session claim enforcement.
+- Completed student ownership, room ownership, and bed-to-room ownership tenant-isolation validation.
+- Completed Postmark email delivery, production provider startup validation, and email configuration hardening.
+- Added `/health/live` and `/health/ready` health checks.
+- Completed worker exception isolation, multi-tenant reminder coverage, and `BackgroundWorkers__Enabled`.
+- Updated `Microsoft.Bcl.Cryptography` and `System.Text.Json` dependencies.
+- Executed and documented the restore drill, including backup verification, restore verification, data validation, RPO measurement, and RTO measurement.
+- Implemented API, security, email, worker, and database-readiness monitoring signals.
+- Verified 171 integration tests passing, 0 failing, 0 skipped.
+
+Preserved:
+- All prior sprint history and historical implementation status.
+
+Outstanding operational readiness:
+- Development database migration alignment
+- Grafana Cloud deployment
+- Monitoring dashboard deployment
+- Staging environment deployment
+- Pilot-customer onboarding readiness
+- Notification recipient ownership validation
+- Production backup automation
+
+# Sprint 0 Progress Update
+
+Date: 2026-12-11
+
+Completed:
+- ✅ S0-10 Gap Analysis. Persisted the repository/specification comparison at `Docs/REFERENCE/S0-10_GAP_ANALYSIS_REPORT.md`.
+- ✅ S0-04 Database Baseline artifacts. Generated the additive baseline migration, role/bootstrap and RLS template artifacts without modifying historical migrations or applying a migration to a persistent database.
+- ✅ S0-06 Evidence Hardening. Added disposable PostgreSQL fixture and assertions for tenant row identity, cross-tenant read/update denial, runtime-role privileges, and FORCE RLS owner behavior.
+- ✅ S0-08 Secrets Governance remediation. Removed development credential defaults, restricted Compose ports to loopback, and enforced Production PostgreSQL `VerifyFull` TLS. Focused TLS tests and Compose configuration validation passed.
+
+Pending acceptance:
+- 🟡 S0-05 Pipeline implemented, acceptance pending. PR validation workflow jobs and the disabled staging placeholder are present. CI execution, required-check enforcement, and complete acceptance evidence remain pending.
+- 🟡 S0-06 Runtime execution pending. The PostgreSQL-backed baseline/isolation tests have not been run; runtime acceptance evidence remains outstanding.
+
+Sprint-0 exit is not declared complete until pipeline acceptance and S0-06 runtime verification are recorded.

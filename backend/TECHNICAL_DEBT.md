@@ -57,7 +57,6 @@ Pending:
 - Dashboard Validation
 
 Impact:
-
 Dashboard not fully representative.
 
 ---
@@ -88,7 +87,7 @@ Pending:
 
 - Apply the generated `AddRefreshTokens` migration during database deployment
 - Email Verification
-- Production password-reset email delivery
+- Configure and verify production Postmark password-reset email delivery
 - Brute Force Protection: review shared-IP and per-instance rate-limiting limitations
 - Complete security review before production deployment
 
@@ -181,11 +180,18 @@ Potential performance bottlenecks.
 
 Status:
 
-❌ Not Started
+🔄 Partial
 
 Priority:
 
 🟡 Medium
+
+Current:
+
+- Fee-due and promise-to-pay hosted reminder workers run daily.
+- Worker failures are logged and contained without stopping the API host.
+- Worker start, completion, duration, and processed count are logged.
+- Fee-due reminders cover all eligible tenants and preserve each assignment's tenant and recipient.
 
 Future Options:
 
@@ -196,11 +202,11 @@ Candidates:
 
 - Notifications
 - Report Generation
-- Scheduled Tasks
+- Distributed scheduling and locking
 
 Impact:
 
-Long-running jobs currently synchronous.
+Reminder scheduling still depends on the API process restart time and requires distributed coordination before multi-instance deployment.
 
 ---
 
@@ -325,7 +331,7 @@ Review:
 - Report Isolation
 - Dashboard Isolation
 
-Phase 1 completed in the working tree:
+Phase 1 implemented:
 
 - Hostel reads, updates, and deactivation are tenant-scoped; SUPER_ADMIN creation for a specified tenant is preserved.
 - Student creation validates branch, room, and bed tenant ownership; room creation validates branch ownership.
@@ -333,10 +339,11 @@ Phase 1 completed in the working tree:
 
 Remaining:
 
-- Validate tenant ownership of the room referenced when creating a bed.
+- Bed creation now validates tenant ownership of the referenced room; review existing records for invalid references.
 - Review role restrictions for hostel endpoints. Phase 1 did not change authorization policies; student endpoint role restrictions were implemented separately.
 - Decide whether to enforce branch-room-bed hierarchy consistency and investigate existing inconsistent references. No historical data was changed.
-- Evaluate database-level tenant constraints and concurrency risks; current ownership checks are application-level.
+- Evaluate database-level tenant constraints; current ownership checks are application-level.
+- Allocation and checkout now use tenant-scoped transactional row locks, but no database uniqueness indexes enforce active bed/student allocations. Review historical duplicates and occupancy inconsistencies before any separately approved remediation or migration. Older instances and direct database writers can bypass the lock protocol.
 - Continue cross-tenant, report, and dashboard isolation review across remaining modules.
 
 Impact:
@@ -394,24 +401,33 @@ Needed after growth.
 
 Status:
 
-❌ Not Started
+🟡 Application instrumentation implemented; platform setup pending
 
 Priority:
 
 🟠 High
 
-Future Features:
+Implemented:
 
-- Health Checks
-- Application Metrics
-- Error Tracking
-- Monitoring Dashboard
+- Health Checks (`/health/live`, `/health/ready`)
+- Structured JSON console logs with stable monitoring event names
+- Request, exception, security (failed login, lockout, rate limit), database readiness, email, and worker events
+- Alert rules, dashboard design, and alert-testing procedure documented in DEPLOYMENT_GUIDE.md
+
+Remaining before the Monitoring blocker can close:
+
+- Provision Grafana Cloud: log collector, liveness and readiness probes, alert rules, dashboard, on-call paging
+- Provider database, storage, slow-query, backup, and PITR alerts
+- Assign primary and backup owners for each alert
+- Execute the staging alert tests and record evidence
+- Postmark bounce/delivery visibility (status page subscription; webhooks later)
+- Application metrics (OpenTelemetry) remain optional; p95 latency is derived from request logs
 
 Tools:
 
 - Serilog
-- OpenTelemetry
-- Application Insights
+- Grafana Cloud
+- OpenTelemetry (future)
 
 Impact:
 
@@ -482,21 +498,49 @@ Prioritize it.
 
 # Current Top 5 Priorities
 
-1. Dashboard Completion
-
-2. Audit Trail Automation
-
-3. Automated Testing
-
-4. Tenant Isolation Review
-
-5. Global Exception Strategy Hardening
+1. Staging environment deployment and pilot-customer onboarding readiness
+2. Production backup automation and restore evidence retention
+3. Grafana Cloud and monitoring dashboard deployment
+4. Development database migration alignment
+5. Notification recipient ownership validation and broader tenant-isolation review
 
 ---
 
 Last Updated:
 
-2026-12-08
+2026-12-10
+
+# Documentation Synchronization - Resolved and Outstanding Items
+
+## Resolved from Active Technical Debt
+
+- Authorization Chapter controller RBAC hardening for the identified operational, hostel, student, and notification controllers.
+- Session-bound JWT validation and role-change session revocation.
+- Student, room, and bed-to-room ownership validation.
+- Postmark email provider implementation and production startup validation.
+- `/health/live` and `/health/ready` health checks.
+- Worker exception isolation, multi-tenant reminder coverage, and startup enablement switch.
+- Dependency remediation for `Microsoft.Bcl.Cryptography` and `System.Text.Json`.
+- Restore drill execution and backup/restore/data-validation evidence.
+- API, security, email, worker, and database-readiness monitoring event implementation.
+
+## Active Outstanding Items
+
+1. Development database migration alignment
+2. Grafana Cloud deployment
+3. Monitoring dashboard deployment
+4. Staging environment deployment
+5. Pilot-customer onboarding readiness
+6. Notification recipient ownership validation
+7. Production backup automation
+
+## Operational-Readiness Status
+
+- Integration tests: 171/171 passing.
+- Application and security hardening: substantially implemented.
+- Restore drill: executed and verified; exact RPO/RTO evidence must remain attached to the operational restore record.
+- Monitoring: application instrumentation implemented; platform provisioning and dashboard deployment pending.
+- Production backup: drill evidence exists, but recurring automated production backup has not closed.
 
 # High Priority Technical Debt
 
@@ -518,7 +562,7 @@ Status:
 
 ### Password Reset Delivery
 
-Password reset tokens are stored as SHA-256 hashes and the flow is implemented, but no production email provider is configured. Configure `PasswordReset:ResetLinkBaseUrl` and an approved email provider before enabling password reset in production. Reset/change revokes refresh sessions; stateless access JWTs remain valid until expiry.
+Password reset tokens are stored as SHA-256 hashes and Postmark delivery is implemented. Configure the provider credentials, verified sender, and `PasswordReset:ResetLinkBaseUrl` per environment, and verify actual delivery and alerts before enabling password reset in production. Reset/change revokes refresh sessions; subsequent requests with revoked session-bound access JWTs are rejected.
 
 Status:
 ⚠️ Production email delivery required
@@ -540,6 +584,8 @@ Status:
 `AddUserSessions` is generated but has not been applied to a persistent database. Apply it through the controlled migration process before deploying the security settings API and session-validation middleware. The migration backfills eligible active refresh-token families and initializes `LastPasswordChangeUtc` from each user's creation timestamp.
 
 Session-bound JWT validation performs a database check for authenticated requests. Monitor request latency and database load after deployment; retain the validation because it enforces immediate access-token invalidation after session revocation.
+
+Session-less legacy JWTs are rejected. Clients must remove stale bearer headers before login or refresh. Requests already past session validation can complete; direct database role changes or older application instances may bypass role-change revocation. Role-ID comparison does not detect an A-to-B-to-A role change during an in-flight login.
 
 ## Reverse Proxy and Security Headers
 
