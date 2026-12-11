@@ -1,0 +1,16 @@
+name: Staging Deployment (Disabled)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staging-deploy:
+    name: Staging deployment placeholder
+    if: ${{ false }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Confirm deployment remains disabled
+        run: echo "Staging deployment is disabled until a staging environment is approved."

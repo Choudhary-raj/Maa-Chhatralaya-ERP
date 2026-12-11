@@ -1,0 +1,156 @@
+name: PR Validation
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build .NET 10 solution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore solution
+        run: dotnet restore backend/MaaChhatralaya.slnx
+
+      - name: Build solution
+        run: dotnet build backend/MaaChhatralaya.slnx --configuration Release --no-restore
+
+  integration-tests:
+    name: PostgreSQL integration tests
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run integration tests
+        run: dotnet test backend/MaaChhatralaya.IntegrationTests/MaaChhatralaya.IntegrationTests.csproj --configuration Release --logger "console;verbosity=normal"
+
+  migration-safety:
+    name: Disposable PostgreSQL migration safety
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Apply migrations and verify database baseline in Testcontainers
+        run: dotnet test backend/MaaChhatralaya.IntegrationTests/MaaChhatralaya.IntegrationTests.csproj --configuration Release --filter "FullyQualifiedName~DatabaseBaselineTests" --logger "console;verbosity=normal"
+
+  secret-scan:
+    name: Secret scanning
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan for leaked secrets
+        run: >-
+          docker run --rm
+          --volume "$GITHUB_WORKSPACE:/repo:ro"
+          --workdir /repo
+          ghcr.io/gitleaks/gitleaks@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb
+          git --redact --exit-code 1 --no-banner /repo
+
+  dependency-scan:
+    name: NuGet vulnerability audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore and fail on NuGet vulnerability findings
+        run: >-
+          dotnet restore backend/MaaChhatralaya.slnx
+          -p:NuGetAudit=true
+          -p:NuGetAuditMode=all
+          -p:NuGetAuditLevel=low
+          -p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904
+
+  pr-gate:
+    name: Required PR validation gate
+    if: always()
+    needs:
+      - build
+      - integration-tests
+      - migration-safety
+      - secret-scan
+      - dependency-scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every validation job to pass
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          INTEGRATION_RESULT: ${{ needs.integration-tests.result }}
+          MIGRATION_RESULT: ${{ needs.migration-safety.result }}
+          SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
+          DEPENDENCY_SCAN_RESULT: ${{ needs.dependency-scan.result }}
+        run: |
+          failed=0
+          for result in \
+            "$BUILD_RESULT" \
+            "$INTEGRATION_RESULT" \
+            "$MIGRATION_RESULT" \
+            "$SECRET_SCAN_RESULT" \
+            "$DEPENDENCY_SCAN_RESULT"
+          do
+            if [ "$result" != "success" ]; then
+              echo "::error::A required validation job did not succeed: $result"
+              failed=1
+            fi
+          done
+          exit "$failed"
