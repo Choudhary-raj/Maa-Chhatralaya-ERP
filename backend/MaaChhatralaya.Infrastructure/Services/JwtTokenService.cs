@@ -44,11 +44,11 @@ public sealed class JwtTokenService : IJwtTokenService
         user.Username),
 
     new Claim(
-        "TenantId",
+        "tenantId",
         user.TenantId.ToString()),
 
     new Claim(
-    "RoleId",
+    "roleId",
     user.RoleId.ToString()),
 
 new Claim(

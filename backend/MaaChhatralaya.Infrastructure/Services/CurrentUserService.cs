@@ -41,6 +41,10 @@ public sealed class CurrentUserService : ICurrentUserService
                 .HttpContext?
                 .User
                 .FindFirst("tenantId")
+                ?.Value ?? _httpContextAccessor
+                .HttpContext?
+                .User
+                .FindFirst("TenantId")
                 ?.Value;
 
             return string.IsNullOrWhiteSpace(value)
@@ -57,6 +61,10 @@ public sealed class CurrentUserService : ICurrentUserService
                 .HttpContext?
                 .User
                 .FindFirst("roleId")
+                ?.Value ?? _httpContextAccessor
+                .HttpContext?
+                .User
+                .FindFirst("RoleId")
                 ?.Value;
 
             return string.IsNullOrWhiteSpace(value)
