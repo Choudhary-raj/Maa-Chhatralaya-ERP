@@ -1152,7 +1152,7 @@ Completed:
 - SUPER_ADMIN Plan Assignment
 - UNASSIGNED Tenant Rollout
 
-Current Integration Test Status:
+Integration Test Status at this milestone:
 
 - 50 Passing
 - 0 Failed
@@ -1165,3 +1165,33 @@ feature/swagger-jwt
 Latest Stable Commit:
 
 0b52626
+
+## Security Hardening Update (2026-12-10)
+
+- Financial endpoints and student endpoints have role-specific authorization; tenant isolation Phase 1 protects hostel operations and validates ownership of student and room references.
+- Role changes atomically revoke the affected user's sessions and refresh tokens. Authenticated JWTs require a valid session ID.
+- Bed creation validates room ownership. Bed allocation and checkout use tenant-scoped transactional row locks; database uniqueness constraints and historical-data remediation remain future work.
+- Session claim enforcement validation included 45 targeted and 101 full integration cases. The later bed-allocation change passed a Release build and 30 focused concurrency and tenant-isolation cases; the full suite was not rerun for that change.
+- These are implementation and test results, not confirmation of deployment.
+
+## Documentation Synchronization Sprint (2026-12-10)
+
+Completed and verified documentation baseline:
+
+- The Authorization Chapter is closed across Student, Hostel, Bed Allocation, Bed, Room, Attendance, Visitor, Complaint, Inventory, User, and Notification controllers.
+- Session-bound JWT validation, role-change session revocation, and session claim enforcement are completed.
+- Student ownership, room ownership, and bed-to-room ownership validation are implemented.
+- Postmark email delivery, production provider startup validation, health checks, worker reliability, and dependency security remediation are implemented.
+- Restore drill evidence was executed: backup verification, restore verification, data validation, RPO measurement, and RTO measurement were completed. Exact operational measurements remain the evidence record to maintain in deployment operations.
+- Monitoring signals are implemented for API, security, email, workers, and database readiness. Grafana Cloud provisioning and dashboard deployment remain outstanding.
+- Verified integration test status is 171 passing, 0 failing, 0 skipped.
+
+Outstanding operational-readiness work:
+
+- Development database migration alignment
+- Grafana Cloud deployment
+- Monitoring dashboard deployment
+- Staging environment deployment
+- Pilot-customer onboarding readiness
+- Notification recipient ownership validation
+- Production backup automation

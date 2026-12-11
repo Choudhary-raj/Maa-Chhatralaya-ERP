@@ -3,6 +3,7 @@ using MaaChhatralaya.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application.DTOs.Users;
 using MaaChhatralaya.Application.DTOs;
 
@@ -14,15 +15,26 @@ namespace MaaChhatralaya.API.Controllers;
 public class UserController : ControllerBase
 {
     private readonly IUserService _userService;
+    private readonly ICurrentUserService _currentUserService;
 
-    public UserController(IUserService userService)
+    public UserController(
+        IUserService userService,
+        ICurrentUserService currentUserService)
     {
         _userService = userService;
+        _currentUserService = currentUserService;
     }
 
     [HttpGet("{id:long}")]
     public async Task<IActionResult> GetById(long id)
     {
+        if (id != _currentUserService.UserId &&
+            !User.IsInRole("SUPER_ADMIN") &&
+            !User.IsInRole("ADMIN"))
+        {
+            return Forbid();
+        }
+
         var user = await _userService.GetByIdAsync(id);
 
         if (user is null)

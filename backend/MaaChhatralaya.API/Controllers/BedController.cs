@@ -10,7 +10,7 @@ namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN,ACCOUNTANT")]
 public class BedController : ControllerBase
 {
     private readonly IBedService _bedService;
@@ -21,6 +21,7 @@ public class BedController : ControllerBase
         _bedService = bedService;
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN")]
     [HttpPost]
     public async Task<IActionResult> Create(
         CreateBedRequest request)
@@ -126,6 +127,7 @@ public async Task<IActionResult> GetByRoom(
                 "Beds retrieved successfully."));
 }
 
+[Authorize(Roles = "SUPER_ADMIN,ADMIN")]
 [HttpPut("{id:long}")]
 public async Task<IActionResult> Update(
     long id,
@@ -156,6 +158,7 @@ public async Task<IActionResult> Update(
                 "Bed updated successfully."));
 }
 
+[Authorize(Roles = "SUPER_ADMIN,ADMIN")]
 [HttpPatch("{id:long}/deactivate")]
 public async Task<IActionResult> Deactivate(
     long id)

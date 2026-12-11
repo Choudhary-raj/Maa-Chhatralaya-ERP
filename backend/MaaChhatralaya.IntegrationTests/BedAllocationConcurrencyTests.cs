@@ -1,6 +1,9 @@
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using MaaChhatralaya.API.Middlewares;
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Persistence.Contexts;
 using MaaChhatralaya.Persistence.Repositories;
@@ -10,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace MaaChhatralaya.IntegrationTests;
@@ -127,8 +131,9 @@ public sealed class BedAllocationConcurrencyTests
     {
         await _fixture.ResetAndSeedAsync();
         var failure = new AuditFailureInterceptor();
+        var exceptionLogger = new ExceptionCaptureLogger();
         using var factory = new ApiFactory(_fixture.ConnectionString);
-        using var configuredFactory = CreateInterceptedFactory(factory, failure);
+        using var configuredFactory = CreateInterceptedFactory(factory, failure, exceptionLogger);
         using var client = await CreateAuthenticatedClientAsync(configuredFactory);
 
         var studentId = _fixture.Data.StudentA.StudentId;
@@ -143,6 +148,15 @@ public sealed class BedAllocationConcurrencyTests
             ? await CheckoutAsync(client, studentId)
             : await AllocateAsync(client, studentId, bedId);
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(error.GetProperty("Success").GetBoolean());
+        Assert.Equal("An unexpected error occurred.", error.GetProperty("Message").GetString());
+        Assert.Equal("INTERNAL_SERVER_ERROR", error.GetProperty("ErrorCode").GetString());
+        var traceId = error.GetProperty("TraceId").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(traceId));
+        Assert.Equal(JsonValueKind.Null, error.GetProperty("Details").ValueKind);
+        Assert.NotNull(exceptionLogger.Exception);
+        Assert.Equal(traceId, exceptionLogger.TraceId);
 
         await using var verify = _fixture.CreateDbContext();
         var allocations = await verify.BedAllocations.ToListAsync();
@@ -184,6 +198,10 @@ public sealed class BedAllocationConcurrencyTests
         using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users["admin-a"]);
         var response = await AllocateAsync(client, _fixture.Data.StudentA.StudentId, bedId);
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("BUSINESS_RULE", error.GetProperty("ErrorCode").GetString());
+        Assert.Equal("Bed is already occupied.", error.GetProperty("Message").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(error.GetProperty("TraceId").GetString()));
 
         await using var verify = _fixture.CreateDbContext();
         Assert.Equal(otherStudentId, (await verify.BedAllocations.SingleAsync()).StudentId);
@@ -301,7 +319,9 @@ public sealed class BedAllocationConcurrencyTests
     }
 
     private WebApplicationFactory<Program> CreateInterceptedFactory(
-        ApiFactory factory, IInterceptor interceptor)
+        ApiFactory factory,
+        IInterceptor interceptor,
+        ILogger<ExceptionMiddleware>? exceptionLogger = null)
     {
         return factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
@@ -311,7 +331,38 @@ public sealed class BedAllocationConcurrencyTests
                 services.AddDbContext<HostelDbContext>(options => options
                     .UseNpgsql(_fixture.ConnectionString)
                     .AddInterceptors(interceptor));
+                if (exceptionLogger is not null)
+                {
+                    services.AddSingleton(exceptionLogger);
+                }
             }));
+    }
+
+    private sealed class ExceptionCaptureLogger : ILogger<ExceptionMiddleware>
+    {
+        public Exception? Exception { get; private set; }
+        public string? TraceId { get; private set; }
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Error;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Error)
+            {
+                Exception = exception;
+                if (state is IEnumerable<KeyValuePair<string, object?>> properties)
+                {
+                    TraceId = properties.FirstOrDefault(item => item.Key == "TraceId").Value?.ToString();
+                }
+            }
+        }
     }
 
     private async Task<HttpClient> CreateAuthenticatedClientAsync(

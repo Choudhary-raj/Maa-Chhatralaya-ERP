@@ -15,8 +15,8 @@ public interface IStudentFeeAssignmentRepository
     Task SaveChangesAsync();
 
     Task<List<StudentFeeAssignment>>
-    GetAllActiveAsync(
-        long tenantId);
+        GetAllActiveAsync(long tenantId);
 
-        
+    Task<List<StudentFeeAssignment>>
+        GetDueForReminderAsync(DateTime asOfDateUtc);
 }

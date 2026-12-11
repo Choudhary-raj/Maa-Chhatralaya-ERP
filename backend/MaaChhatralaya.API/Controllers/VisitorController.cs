@@ -10,7 +10,7 @@ namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN")]
 public class VisitorController : ControllerBase
 {
     private readonly IVisitorService _visitorService;

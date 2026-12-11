@@ -40,6 +40,7 @@ public class HostelController : ControllerBase
         return Ok("Hostel Created Successfully");
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]
     [HttpGet]
     public async Task<IActionResult> GetAllHostels()
     {
@@ -48,6 +49,7 @@ public class HostelController : ControllerBase
         return Ok(hostels);
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]
     [HttpGet("{id:long}")]
 public async Task<IActionResult> GetById(
     long id)
@@ -63,6 +65,7 @@ public async Task<IActionResult> GetById(
     return Ok(hostel);
 }
 
+[Authorize(Roles = "SUPER_ADMIN,ADMIN")]
 [HttpPut("{id:long}")]
 public async Task<IActionResult> UpdateHostel(
     long id,
@@ -87,6 +90,7 @@ public async Task<IActionResult> UpdateHostel(
         "Hostel Updated Successfully");
 }
 
+[Authorize(Roles = "SUPER_ADMIN,ADMIN")]
 [HttpPatch("{id:long}/deactivate")]
 public async Task<IActionResult> DeactivateHostel(
     long id)

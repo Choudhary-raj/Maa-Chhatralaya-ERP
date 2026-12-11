@@ -10,7 +10,7 @@ namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN")]
 public class ComplaintController : ControllerBase
 {
     private readonly IComplaintService _complaintService;

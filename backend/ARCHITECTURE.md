@@ -242,7 +242,7 @@ Password-reset tokens are URL-safe, cryptographically random, stored only as SHA
 
 Password creation, reset, and change enforce 8–128 characters with uppercase, lowercase, numeric, and special characters. New passwords use BCrypt enhanced SHA-384 input handling; existing standard BCrypt hashes remain verifiable.
 
-Reset links are logged only in Development. Production email delivery requires an email provider; until configured, the API keeps its generic response and writes an error log without logging the token. Password changes and resets revoke refresh sessions, but already-issued stateless access JWTs remain valid until their 15-minute expiry.
+Postmark sends password reset email when configured. Development defaults to a logging provider that does not send email or log reset links, tokens, or recipients. Production requires Postmark configuration at startup. Provider failures produce a sanitized error log while forgot-password responses remain generic. Password changes and resets revoke refresh sessions; subsequent requests with revoked session-bound access JWTs are rejected.
 
 ---
 
@@ -617,10 +617,18 @@ Enterprise software maturity.
 - TraceId support
 
 ### Structured Logging
-- Request logging middleware
+- Request logging middleware (runs outside exception handling, so failed requests are logged with their final status)
 - Response time logging
 - TraceId logging
 - HTTP status logging
+- Monitoring events use stable `EventId` names defined in `Application/Common/MonitoringEvents.cs` (requests, unhandled exceptions, failed logins, lockouts, rate-limit rejections, database readiness, email acceptance and failure, worker runs, startup). Alert rules depend on these names; see DEPLOYMENT_GUIDE.md.
+- JSON console output outside Development and Testing for log shipping. Security events never include usernames, passwords, email addresses, or tokens.
+
+### Background Reminder Workers
+
+The fee-due and promise-to-pay reminder workers run as hosted services. Each run is logged at start and completion or failure with duration and processed count. Ordinary execution failures are contained within the run so they do not stop the API host; cancellation exceptions propagate for normal shutdown.
+
+Fee-due reminder selection is a system operation that reads all tenant-scoped assignments eligible as of the run date. Notifications retain the assignment's TenantId and recipient user ID. This operation intentionally differs from request-driven tenant-scoped repository methods; it must not be reused to expose data through a controller.
 
 ### Tenant Isolation Hardening - Phase 1
 
@@ -628,7 +636,23 @@ Hostel list and lookup operations use the authenticated user's tenant ID. Hostel
 
 Student creation checks branch, room, and bed ownership through existing tenant-scoped repository lookups before insertion. Room creation similarly checks branch ownership. Foreign and nonexistent references produce the same not-found response. These application-level checks do not enforce branch-room-bed hierarchy consistency or provide database-level tenant constraints.
 
-Integration coverage includes tenant-scoped hostel reads and writes, repository write rejection, preserved SUPER_ADMIN creation, and student/room ownership validation. Bed-to-room ownership validation, role-policy review, existing inconsistent records, and broader tenant-isolation review remain open.
+Bed creation also checks room ownership; foreign and nonexistent rooms receive the same not-found response. Integration coverage includes tenant-scoped hostel reads and writes, preserved SUPER_ADMIN creation, and student, room, and bed ownership validation. Hostel role-policy review, existing inconsistent records, and broader tenant-isolation review remain open.
+
+### Authorization Boundaries
+
+Fee assignment, fee collection, finance ledger, and fee structure endpoints allow SUPER_ADMIN, ADMIN, and ACCOUNTANT. Recovery case writes allow those roles; recovery case reads also allow WARDEN. Report and dashboard controllers remain SUPER_ADMIN-only.
+
+Student creation and updates allow SUPER_ADMIN, ADMIN, and WARDEN; reads additionally allow ACCOUNTANT; deactivation allows SUPER_ADMIN and ADMIN. STUDENT self-service is not implemented.
+
+Bed and room reads allow SUPER_ADMIN, ADMIN, WARDEN, and ACCOUNTANT; writes allow SUPER_ADMIN and ADMIN. Attendance, visitor, and complaint endpoints allow SUPER_ADMIN, ADMIN, and WARDEN. Inventory reads allow those roles plus ACCOUNTANT, while creation excludes ACCOUNTANT. User lookup by ID allows SUPER_ADMIN and ADMIN within their tenant, or the user themself.
+
+Notification creation allows SUPER_ADMIN, ADMIN, and WARDEN; authenticated users can list and mark their own notifications as read. The notification repository requires an active recipient belonging to the notification's tenant, including for reminder workers. Complaint, visitor, and fee-payment notifications select the active same-tenant ADMIN with the lowest user ID; if none exists, they use the authenticated actor. Explicit recipients are preserved and validated. SUPER_ADMIN is not an ADMIN candidate, but may be the fallback actor. This application check is not a database constraint; existing inconsistent worker recipients are rejected.
+
+### Bed Allocation Concurrency - Phase 1
+
+Allocation and checkout use the existing unit of work with tenant-scoped PostgreSQL row locks in student, bed, then existing-allocation order. Occupancy, allocation, and audit writes share the transaction. Existing active allocations are checked before allocating, and checkout rejects a bed with multiple active allocations. Bed update and deactivation write only their intended fields rather than restoring stale occupancy.
+
+These are application-coordinated locks, not database uniqueness constraints. Older instances or direct writers can bypass the protocol. Existing inconsistent records are not repaired; a later phase must assess historical data and database-level protection.
 
 ## Planned Security Enhancements
 
@@ -644,7 +668,9 @@ Integration coverage includes tenant-scoped hostel reads and writes, repository 
 
 Authenticated users can view their security profile, change their password, list active sessions, revoke one session, or revoke all sessions except the current one through `/api/security`.
 
-Each login creates a `UserSession` associated with the current refresh token. Refresh-token rotation advances the session's current token and updates its last-seen timestamp. JWTs issued at login and refresh contain the session ID; middleware checks that the session and its current refresh token remain active, so revocation invalidates access and refresh tokens. JWTs issued before this claim was introduced remain accepted only until their normal expiry.
+Each login creates a `UserSession` associated with the current refresh token. Refresh-token rotation advances the session's current token and updates its last-seen timestamp. JWTs issued at login and refresh contain the session ID; authenticated JWTs without a positive session ID, or without an active matching user and tenant session and refresh token, are rejected. Session-less legacy JWTs are no longer accepted.
+
+Role changes lock the user row and atomically update the role and revoke active sessions and refresh tokens for that user and tenant. Same-role assignments are no-ops. Login issuance compares the authenticated role with the locked database role before creating a session; refresh and role changes coordinate through the user lock. Requests already past session validation can still complete.
 
 Session reads and mutations are scoped to the authenticated user and tenant. Device name and user-agent values originate from the request's `User-Agent` header; IP address uses the direct connection address and does not trust forwarded headers unless proxy configuration explicitly establishes that trust.
 
@@ -708,3 +734,29 @@ Rules:
 - Trial tenants receive Starter limits.
 - SUPER_ADMIN controls plan assignment.
 - Quota enforcement starts after plan activation.
+
+## Operational Hardening Baseline - 2026-12-10
+
+### Authorization and Tenant Isolation
+
+The Authorization Chapter is closed for the Student, Hostel, Bed Allocation, Bed, Room, Attendance, Visitor, Complaint, Inventory, User, and Notification controllers. Controller policies follow role boundaries and tenant-scoped data access remains mandatory.
+
+Tenant isolation hardening validates student, room, and bed-to-room ownership. Bed allocation and checkout use tenant-scoped transactional row locks. Application checks remain in force until separately approved database constraints and historical-data remediation are implemented.
+
+### Session Security
+
+JWTs must carry a valid session claim that matches an active user session and tenant. Role changes revoke affected sessions and refresh-token families. Session validation provides immediate access revocation after password, session, or role changes.
+
+### Email Delivery and Health
+
+Email delivery uses environment-selected providers. The Postmark provider is required and validated in Production startup; Development and Testing may use the logging provider. Password-reset delivery is sanitized and tenant-neutral.
+
+Liveness is exposed at `/health/live` and readiness at `/health/ready`. Readiness validates PostgreSQL connectivity and must not be treated as application or data correctness validation.
+
+### Worker Reliability
+
+Reminder workers isolate ordinary execution failures so a failed run does not stop the API host. Fee-due processing covers eligible assignments across tenants while preserving assignment tenant and recipient ownership. `BackgroundWorkers__Enabled` controls worker startup.
+
+### Monitoring Signals
+
+Stable monitoring event names emit API, security, email, worker, and database-readiness signals. Grafana Cloud provisioning and a deployed operations dashboard remain infrastructure tasks, not application-instrumentation gaps.

@@ -6,6 +6,7 @@ using MaaChhatralaya.Application.Validators;
 
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace MaaChhatralaya.Application.Services;
 
@@ -18,15 +19,18 @@ public class UserService : IUserService
     private readonly IUserRepository _userRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly ISubscriptionService _subscriptionService;
+    private readonly ILogger<UserService> _logger;
 
     public UserService(
         IUserRepository userRepository,
         ICurrentUserService currentUserService,
-        ISubscriptionService subscriptionService)
+        ISubscriptionService subscriptionService,
+        ILogger<UserService> logger)
     {
         _userRepository = userRepository;
         _currentUserService = currentUserService;
         _subscriptionService = subscriptionService;
+        _logger = logger;
     }
 
     public async Task<User?> GetByIdAsync(long userId)
@@ -73,6 +77,7 @@ public async Task<User?> LoginAsync(
 
     if (user is null)
     {
+        LogLoginFailure("UnknownUser", null, null);
         return null;
     }
 
@@ -83,6 +88,7 @@ public async Task<User?> LoginAsync(
 
     if (!user.IsActive)
     {
+        LogLoginFailure("InactiveUser", user.UserId, user.TenantId);
         return null;
     }
 
@@ -90,16 +96,29 @@ public async Task<User?> LoginAsync(
 
     if (user.LockoutEndAtUtc > nowUtc)
     {
+        LogLoginFailure("LockedOut", user.UserId, user.TenantId);
         return null;
     }
 
     if (!isValidPassword)
     {
-        await _userRepository.RecordFailedLoginAsync(
+        LogLoginFailure("InvalidPassword", user.UserId, user.TenantId);
+
+        var lockedOut = await _userRepository.RecordFailedLoginAsync(
             user.UserId,
             MaxFailedLoginAttempts,
             nowUtc,
             nowUtc.Add(LoginLockoutDuration));
+
+        if (lockedOut)
+        {
+            _logger.LogWarning(
+                MonitoringEvents.AccountLockedOut,
+                "Account locked after repeated failed logins. UserId={UserId} TenantId={TenantId} LockoutMinutes={LockoutMinutes}",
+                user.UserId,
+                user.TenantId,
+                LoginLockoutDuration.TotalMinutes);
+        }
 
         return null;
     }
@@ -108,11 +127,23 @@ public async Task<User?> LoginAsync(
             user.UserId,
             nowUtc))
     {
+        LogLoginFailure("LockedOut", user.UserId, user.TenantId);
         return null;
     }
 
     return user;
 }
+
+    // Never include the submitted username or password; they may contain personal data or secrets.
+    private void LogLoginFailure(string reason, long? userId, long? tenantId)
+    {
+        _logger.LogWarning(
+            MonitoringEvents.LoginFailed,
+            "Login failed. Reason={Reason} UserId={UserId} TenantId={TenantId}",
+            reason,
+            userId,
+            tenantId);
+    }
 
     public async Task AssignRoleAsync(
         long userId,

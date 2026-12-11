@@ -29,16 +29,8 @@ public sealed class FeeDueReminderService
         var today =
             DateTime.UtcNow.Date;
 
-        var assignments =
-            await _repository
-                .GetAllActiveAsync(1);
-
         var dueAssignments =
-            assignments
-                .Where(x =>
-                    x.DueDate.Date <= today &&
-                    x.ReminderSentAt == null)
-                .ToList();
+            await _repository.GetDueForReminderAsync(today);
 
         foreach (var assignment in dueAssignments)
         {

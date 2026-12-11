@@ -9,7 +9,7 @@ namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN")]
 public class AttendanceController : ControllerBase
 {
     private readonly IAttendanceService _attendanceService;

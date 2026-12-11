@@ -21,6 +21,7 @@ public class NotificationController : ControllerBase
         _service = service;
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN")]
     [HttpPost]
     public async Task<IActionResult> Create(
         CreateNotificationRequest request)

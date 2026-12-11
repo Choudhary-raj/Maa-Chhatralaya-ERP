@@ -458,3 +458,63 @@ the applicable limit; trusted proxy configuration is required for correct
 client-IP resolution.
 
 Commit: 57202e2
+
+## Decision
+
+Date: 2026-12-10
+
+Title: Session Revocation and Claim Enforcement
+
+Decision:
+Revoke a user's active sessions and refresh tokens atomically when the role changes, and require a valid session claim on authenticated JWTs. Same-role assignments do not revoke sessions.
+
+Impact:
+Existing session-less JWTs are rejected. Login and refresh issuance use session-backed tokens; clients must clear stale bearer headers before reauthentication.
+
+## Decision
+
+Date: 2026-12-10
+
+Title: Bed Allocation Concurrency - Phase 1
+
+Decision:
+Use existing unit-of-work transactions and PostgreSQL row locks in student, bed, then existing-allocation order. Commit allocation, occupancy, and audit changes together.
+
+Impact:
+No schema or index changes were introduced. Protection depends on writers using the lock protocol; database uniqueness constraints and existing-data review remain a separate phase.
+
+## Decision
+
+Date: 2026-12-10
+
+Title: Authorization Chapter Closure
+
+Decision:
+Apply explicit controller role policies across Student, Hostel, Bed Allocation, Bed, Room, Attendance, Visitor, Complaint, Inventory, User, and Notification controllers, while preserving tenant-scoped application data access.
+
+Impact:
+The controller authorization baseline is closed for the identified modules. Notification recipient ownership and broader tenant-isolation review remain separate data-integrity and security tasks.
+
+## Decision
+
+Date: 2026-12-10
+
+Title: Postmark Production Email and Worker Controls
+
+Decision:
+Use provider-specific startup validation for Production email configuration and allow reminder workers to be disabled through `BackgroundWorkers__Enabled`.
+
+Impact:
+Production startup fails safely when required Postmark configuration is invalid. Worker failures are isolated, and workers can be stopped for controlled drills or recovery while isolated from normal application traffic.
+
+## Decision
+
+Date: 2026-12-10
+
+Title: Restore Drill and Monitoring Evidence
+
+Decision:
+Treat the restore drill and monitoring signal implementation as completed work, while keeping Grafana Cloud provisioning, dashboard deployment, staging validation, and backup automation as operational readiness tasks.
+
+Impact:
+Documentation distinguishes implemented telemetry and verified recovery evidence from not-yet-deployed infrastructure. Restore measurements are retained by the operational evidence process rather than invented in source documentation.

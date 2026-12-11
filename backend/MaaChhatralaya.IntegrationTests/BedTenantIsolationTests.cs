@@ -62,6 +62,8 @@ public sealed class BedTenantIsolationTests
         var foreignError = await foreignResponse.Content.ReadFromJsonAsync<JsonElement>();
         var missingError = await missingResponse.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("NOT_FOUND", foreignError.GetProperty("ErrorCode").GetString());
+        Assert.Equal("Room not found.", foreignError.GetProperty("Message").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(foreignError.GetProperty("TraceId").GetString()));
         Assert.Equal(
             foreignError.GetProperty("ErrorCode").GetString(),
             missingError.GetProperty("ErrorCode").GetString());

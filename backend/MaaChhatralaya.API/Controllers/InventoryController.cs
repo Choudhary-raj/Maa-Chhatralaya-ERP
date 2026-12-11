@@ -10,7 +10,7 @@ namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN,ACCOUNTANT")]
 public class InventoryController : ControllerBase
 {
     private readonly IInventoryService _inventoryService;
@@ -21,6 +21,7 @@ public class InventoryController : ControllerBase
         _inventoryService = inventoryService;
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN")]
     [HttpPost]
     public async Task<IActionResult> Create(
         CreateInventoryItemRequest request)

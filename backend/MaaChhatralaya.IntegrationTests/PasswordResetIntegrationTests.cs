@@ -2,7 +2,17 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
+using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.Services;
+using MaaChhatralaya.Infrastructure.Services;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using MaaChhatralaya.Application.DTOs.Auth;
 using MaaChhatralaya.Application.DTOs.Users;
 using MaaChhatralaya.Application.Security;
@@ -60,6 +70,100 @@ public sealed class PasswordResetIntegrationTests
         Assert.Equal(expectedHash, storedToken.TokenHash);
         Assert.NotEqual(rawToken, storedToken.TokenHash);
         Assert.Equal(64, storedToken.TokenHash.Length);
+    }
+
+    [Fact]
+    public async Task Forgot_password_remains_generic_when_email_delivery_fails()
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = factory.CreateClient();
+        factory.EmailService.FailDelivery = true;
+
+        using var existingResponse = await client.PostAsJsonAsync(
+            "/api/Auth/forgot-password",
+            new ForgotPasswordRequest { UsernameOrEmail = "admin-a" });
+        using var unknownResponse = await client.PostAsJsonAsync(
+            "/api/Auth/forgot-password",
+            new ForgotPasswordRequest { UsernameOrEmail = "missing-user" });
+
+        Assert.Equal(HttpStatusCode.OK, existingResponse.StatusCode);
+        Assert.Equal(existingResponse.StatusCode, unknownResponse.StatusCode);
+        Assert.Equal(await existingResponse.Content.ReadAsStringAsync(),
+            await unknownResponse.Content.ReadAsStringAsync());
+        Assert.Null(factory.EmailService.LastResetToken);
+        await using var context = _fixture.CreateDbContext();
+        Assert.Single(await context.PasswordResetTokens.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task Forgot_password_uses_postmark_and_keeps_generic_response(HttpStatusCode providerStatus)
+    {
+        await _fixture.ResetAndSeedAsync();
+        string? messageBody = null;
+        using var providerClient = new HttpClient(new EmailHandler(async request =>
+        {
+            messageBody = await request.Content!.ReadAsStringAsync();
+            return new HttpResponseMessage(providerStatus);
+        }));
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        var emailLogger = new CapturingLogger<PostmarkEmailService>();
+        var resetLogger = new CapturingLogger<PasswordResetService>();
+        using var configuredFactory = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IEmailService>();
+                services.AddSingleton<IEmailService>(new PostmarkEmailService(providerClient,
+                    new PostmarkEmailSettings("test-key", "sender@example.test", "https://example.test/reset"),
+                    emailLogger));
+                services.AddSingleton<ILogger<PasswordResetService>>(resetLogger);
+            }));
+        using var client = configuredFactory.CreateClient();
+
+        using var existing = await client.PostAsJsonAsync("/api/Auth/forgot-password",
+            new ForgotPasswordRequest { UsernameOrEmail = "admin-a" });
+        using var unknown = await client.PostAsJsonAsync("/api/Auth/forgot-password",
+            new ForgotPasswordRequest { UsernameOrEmail = "missing-user" });
+        Assert.Equal(HttpStatusCode.OK, existing.StatusCode);
+        Assert.Equal(existing.StatusCode, unknown.StatusCode);
+        Assert.Equal(await existing.Content.ReadAsStringAsync(), await unknown.Content.ReadAsStringAsync());
+
+        using var payload = JsonDocument.Parse(Assert.IsType<string>(messageBody));
+        Assert.Equal(_fixture.Data.Users["admin-a"].Email, payload.RootElement.GetProperty("To").GetString());
+        var text = Assert.IsType<string>(payload.RootElement.GetProperty("TextBody").GetString());
+        var link = text.Split("\n\n").Last();
+        var token = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(link).Query)["token"].ToString();
+        Assert.False(string.IsNullOrEmpty(token));
+
+        if (providerStatus == HttpStatusCode.OK)
+        {
+            var accepted = Assert.Single(emailLogger.For(MonitoringEvents.EmailAccepted));
+            Assert.Equal(200, accepted["ProviderStatusCode"]);
+            Assert.Empty(resetLogger.For(MonitoringEvents.EmailDeliveryFailed));
+        }
+        else
+        {
+            Assert.Empty(emailLogger.For(MonitoringEvents.EmailAccepted));
+            var failed = Assert.Single(resetLogger.For(MonitoringEvents.EmailDeliveryFailed));
+            Assert.Equal(EmailDeliveryFailure.Rejected, failed["Failure"]);
+            Assert.Equal(503, failed["ProviderStatusCode"]);
+        }
+
+        foreach (var entry in emailLogger.Entries.Concat(resetLogger.Entries))
+        {
+            var logged = entry.Message + string.Join("|", entry.Properties.Values);
+            Assert.DoesNotContain(token, logged);
+            Assert.DoesNotContain(_fixture.Data.Users["admin-a"].Email!, logged);
+            Assert.DoesNotContain("test-key", logged);
+        }
+
+        if (providerStatus == HttpStatusCode.OK)
+        {
+            using var reset = await ResetAsync(client, token);
+            Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+        }
     }
 
     [Fact]
@@ -316,5 +420,11 @@ public sealed class PasswordResetIntegrationTests
                 Token = token,
                 NewPassword = "AnotherValid123!"
             });
+    }
+
+    private sealed class EmailHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> send) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken) => send(request);
     }
 }

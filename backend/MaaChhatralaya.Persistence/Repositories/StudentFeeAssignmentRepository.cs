@@ -42,17 +42,26 @@ public sealed class StudentFeeAssignmentRepository
         await _context.SaveChangesAsync();
     }
 
-public async Task<List<StudentFeeAssignment>>
-    GetAllActiveAsync(
-        long tenantId)
-{
-    return await _context
-        .StudentFeeAssignments
-        .Where(x =>
-            x.TenantId == tenantId &&
-            x.IsActive)
-        .ToListAsync();
-}
+    public async Task<List<StudentFeeAssignment>>
+        GetAllActiveAsync(long tenantId)
+    {
+        return await _context
+            .StudentFeeAssignments
+            .Where(x =>
+                x.TenantId == tenantId &&
+                x.IsActive)
+            .ToListAsync();
+    }
 
+    public async Task<List<StudentFeeAssignment>>
+        GetDueForReminderAsync(DateTime asOfDateUtc)
+    {
+        return await _context.StudentFeeAssignments
+            .Where(x =>
+                x.IsActive &&
+                x.ReminderSentAt == null &&
+                x.DueDate.Date <= asOfDateUtc)
+            .ToListAsync();
+    }
 
 }

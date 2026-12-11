@@ -502,7 +502,7 @@ Prioritize it.
 2. Production backup automation and restore evidence retention
 3. Grafana Cloud and monitoring dashboard deployment
 4. Development database migration alignment
-5. Notification recipient ownership validation and broader tenant-isolation review
+5. Broader tenant-isolation review and database-level recipient integrity
 
 ---
 
@@ -523,6 +523,7 @@ Last Updated:
 - Dependency remediation for `Microsoft.Bcl.Cryptography` and `System.Text.Json`.
 - Restore drill execution and backup/restore/data-validation evidence.
 - API, security, email, worker, and database-readiness monitoring event implementation.
+- Notification recipient active-user and tenant validation at the repository boundary, including reminder-worker inserts.
 
 ## Active Outstanding Items
 
@@ -531,7 +532,7 @@ Last Updated:
 3. Monitoring dashboard deployment
 4. Staging environment deployment
 5. Pilot-customer onboarding readiness
-6. Notification recipient ownership validation
+6. Database-level notification recipient tenant integrity
 7. Production backup automation
 
 ## Operational-Readiness Status

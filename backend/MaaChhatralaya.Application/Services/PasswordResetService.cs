@@ -1,9 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
 using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Security;
 using MaaChhatralaya.Application.Validators;
 using MaaChhatralaya.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace MaaChhatralaya.Application.Services;
 
@@ -14,13 +17,16 @@ public sealed class PasswordResetService : IPasswordResetService
 
     private readonly IPasswordResetRepository _passwordResetRepository;
     private readonly IEmailService _emailService;
+    private readonly ILogger<PasswordResetService> _logger;
 
     public PasswordResetService(
         IPasswordResetRepository passwordResetRepository,
-        IEmailService emailService)
+        IEmailService emailService,
+        ILogger<PasswordResetService> logger)
     {
         _passwordResetRepository = passwordResetRepository;
         _emailService = emailService;
+        _logger = logger;
     }
 
     public async Task RequestPasswordResetAsync(string usernameOrEmail)
@@ -49,9 +55,18 @@ public sealed class PasswordResetService : IPasswordResetService
 
         if (created)
         {
-            await _emailService.SendPasswordResetLinkAsync(
-                user.Email,
-                token);
+            try
+            {
+                await _emailService.SendPasswordResetLinkAsync(user.Email, token);
+            }
+            catch (EmailDeliveryException exception)
+            {
+                _logger.LogError(
+                    MonitoringEvents.EmailDeliveryFailed,
+                    "Password reset email delivery failed. Failure={Failure} ProviderStatusCode={ProviderStatusCode}",
+                    exception.Failure,
+                    exception.StatusCode);
+            }
         }
     }
 
