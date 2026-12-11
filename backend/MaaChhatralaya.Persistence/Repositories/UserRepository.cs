@@ -28,6 +28,20 @@ public class UserRepository : IUserRepository
                 x.TenantId == tenantId);
 }
 
+    public Task<long?> GetFirstActiveAdminIdAsync(long tenantId)
+    {
+        return _context.Users
+            .Where(user =>
+                user.TenantId == tenantId &&
+                user.IsActive &&
+                user.Role != null &&
+                user.Role.RoleCode == "ADMIN" &&
+                (user.Role.TenantId == null || user.Role.TenantId == tenantId))
+            .OrderBy(user => user.UserId)
+            .Select(user => (long?)user.UserId)
+            .FirstOrDefaultAsync();
+    }
+
     public async Task<User?> GetByUsernameAsync(
         string username)
     {
@@ -37,13 +51,13 @@ public class UserRepository : IUserRepository
                 x => x.Username == username);
     }
 
-    public async Task RecordFailedLoginAsync(
+    public async Task<bool> RecordFailedLoginAsync(
         long userId,
         int maxFailedAttempts,
         DateTime nowUtc,
         DateTime lockoutEndAtUtc)
     {
-        await _context.Users
+        var updatedCount = await _context.Users
             .Where(user =>
                 user.UserId == userId &&
                 (user.LockoutEndAtUtc == null ||
@@ -68,6 +82,15 @@ public class UserRepository : IUserRepository
                               maxFailedAttempts
                                 ? lockoutEndAtUtc
                                 : user.LockoutEndAtUtc));
+
+        // Rows already locked are excluded by the filter above, so an updated row that is
+        // now locked was locked by this failure.
+        return updatedCount > 0 &&
+               await _context.Users
+                   .AsNoTracking()
+                   .AnyAsync(user =>
+                       user.UserId == userId &&
+                       user.LockoutEndAtUtc > nowUtc);
     }
 
     public async Task<bool> ResetLoginFailuresAsync(

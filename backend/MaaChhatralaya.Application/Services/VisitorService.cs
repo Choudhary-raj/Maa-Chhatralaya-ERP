@@ -69,10 +69,9 @@ public class VisitorService : IVisitorService
             visitor.VisitorId,
             $"Visitor '{visitor.VisitorName}' checked in.");
 
-        await _notificationService.CreateAsync(
+        await _notificationService.CreateForTenantAdminAsync(
             new Notification
             {
-                UserId = 1,
                 Title = "Visitor Check-In",
                 Message =
                     $"Visitor '{visitor.VisitorName}' entered hostel."

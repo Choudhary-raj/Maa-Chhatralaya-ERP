@@ -1,4 +1,5 @@
 using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 
 using MaaChhatralaya.Domain.Entities;
@@ -10,18 +11,33 @@ public class NotificationService
     : INotificationService
 {
     private readonly INotificationRepository _repository;
+    private readonly IUserRepository _userRepository;
 
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
 
     public NotificationService(
         INotificationRepository repository,
+        IUserRepository userRepository,
         ICurrentUserService currentUserService,
         IAuditLogService auditLogService)
     {
         _repository = repository;
+        _userRepository = userRepository;
         _currentUserService = currentUserService;
         _auditLogService = auditLogService;
+    }
+
+    public async Task CreateForTenantAdminAsync(Notification notification)
+    {
+        if (notification.UserId == 0)
+        {
+            notification.UserId =
+                await _userRepository.GetFirstActiveAdminIdAsync(_currentUserService.TenantId)
+                ?? _currentUserService.UserId;
+        }
+
+        await CreateAsync(notification);
     }
 
     public async Task CreateAsync(
@@ -63,11 +79,12 @@ public class NotificationService
         var notification =
             await _repository.GetByIdAsync(
                 notificationId,
-                _currentUserService.TenantId);
+                _currentUserService.TenantId,
+                _currentUserService.UserId);
 
         if (notification is null)
         {
-            throw new Exception(
+            throw new NotFoundException(
                 "Notification not found.");
         }
 

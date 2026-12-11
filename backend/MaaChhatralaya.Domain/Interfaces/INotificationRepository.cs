@@ -9,7 +9,8 @@ public interface INotificationRepository
 
     Task<Notification?> GetByIdAsync(
         long notificationId,
-        long tenantId);
+        long tenantId,
+        long userId);
 
     Task<List<Notification>>
         GetByUserIdAsync(

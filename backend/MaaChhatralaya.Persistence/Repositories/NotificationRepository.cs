@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
+using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Domain.Interfaces;
 using MaaChhatralaya.Persistence.Contexts;
@@ -20,18 +21,30 @@ public class NotificationRepository
     public async Task AddAsync(
         Notification notification)
     {
+        var recipientExists = await _context.Users.AnyAsync(user =>
+            user.UserId == notification.UserId &&
+            user.TenantId == notification.TenantId &&
+            user.IsActive);
+
+        if (!recipientExists)
+        {
+            throw new NotFoundException("Notification recipient not found.");
+        }
+
         await _context.Notifications
             .AddAsync(notification);
     }
 
     public async Task<Notification?> GetByIdAsync(
         long notificationId,
-        long tenantId)
+        long tenantId,
+        long userId)
     {
         return await _context.Notifications
             .FirstOrDefaultAsync(x =>
                 x.NotificationId == notificationId &&
-                x.TenantId == tenantId);
+                x.TenantId == tenantId &&
+                x.UserId == userId);
     }
 
     public async Task<List<Notification>>

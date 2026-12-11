@@ -8,10 +8,13 @@ public interface IUserRepository
         long userId,
         long tenantId);
 
+    Task<long?> GetFirstActiveAdminIdAsync(long tenantId);
+
     Task<User?> GetByUsernameAsync(
         string username);
 
-    Task RecordFailedLoginAsync(
+    // Returns true when this failure locked the account.
+    Task<bool> RecordFailedLoginAsync(
         long userId,
         int maxFailedAttempts,
         DateTime nowUtc,

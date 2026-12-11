@@ -68,10 +68,9 @@ public class FeeTransactionService
             transaction.Id,
             $"Fee collected: ₹{amount} from student '{student.FullName}'.");
 
-        await _notificationService.CreateAsync(
+        await _notificationService.CreateForTenantAdminAsync(
             new Notification
             {
-                UserId = 1,
                 Title = "Fee Received",
                 Message =
                     $"Fee payment of ₹{amount} received from {student.FullName}."

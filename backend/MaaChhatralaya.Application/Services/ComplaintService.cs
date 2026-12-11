@@ -65,10 +65,9 @@ public class ComplaintService
     complaint.ComplaintId,
     $"Complaint '{complaint.Title}' created.");
     
-    await _notificationService.CreateAsync(
+    await _notificationService.CreateForTenantAdminAsync(
     new Notification
     {
-        UserId = 1, // Warden/Admin for now
         Title = "New Complaint",
         Message =
             $"Complaint '{complaint.Title}' has been raised."
@@ -131,10 +130,9 @@ public class ComplaintService
     complaint.ComplaintId,
     $"Complaint '{complaint.Title}' resolved.");
 
-    await _notificationService.CreateAsync(
+    await _notificationService.CreateForTenantAdminAsync(
     new Notification
     {
-        UserId = 1,
         Title = "Complaint Resolved",
         Message =
             $"Complaint '{complaint.Title}' has been resolved."

@@ -7,6 +7,9 @@ public interface INotificationService
     Task CreateAsync(
         Notification notification);
 
+    Task CreateForTenantAdminAsync(
+        Notification notification);
+
     Task<List<Notification>>
         GetMyNotificationsAsync();
 
