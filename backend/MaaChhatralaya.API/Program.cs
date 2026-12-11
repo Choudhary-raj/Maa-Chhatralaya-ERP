@@ -9,10 +9,12 @@ using FluentValidation.AspNetCore;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.Validators;
 using Serilog;
+using Serilog.Formatting.Compact;
 using System.Text;
 using MaaChhatralaya.Infrastructure.Services;
 
 using MaaChhatralaya.API.Middlewares;
+using MaaChhatralaya.API.HealthChecks;
 using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application;
@@ -21,14 +23,10 @@ using System.Threading.RateLimiting;
 using System.Net;
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-Log.Logger = new LoggerConfiguration()
-    .MinimumLevel.Information()
-    .WriteTo.Console()
-    .WriteTo.File(
-        "logs/app-.txt",
-        rollingInterval: RollingInterval.Day)
-    .CreateLogger();
+Log.Logger = CreateLogger(jsonConsole: false);
 
 try
 {
@@ -37,6 +35,21 @@ try
 
     var builder =
         WebApplication.CreateBuilder(args);
+
+    var consoleFormat = builder.Configuration["Logging:ConsoleFormat"]
+        ?? (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")
+            ? "Text"
+            : "Json");
+    if (consoleFormat.Equals("Json", StringComparison.OrdinalIgnoreCase))
+    {
+        // Dispose first so the new logger can open the shared rolling log file.
+        Log.CloseAndFlush();
+        Log.Logger = CreateLogger(jsonConsole: true);
+    }
+    else if (!consoleFormat.Equals("Text", StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException("Logging:ConsoleFormat must be Json or Text.");
+    }
 
     builder.Host.UseSerilog();
 
@@ -159,6 +172,18 @@ builder.Services
                 ErrorCode = "RATE_LIMIT_EXCEEDED",
                 TraceId = context.HttpContext.TraceIdentifier
             };
+
+            context.HttpContext.RequestServices
+                .GetRequiredService<ILogger<Program>>()
+                .LogWarning(
+                    MonitoringEvents.RateLimitRejected,
+                    "Request rejected by rate limiting. Policy={Policy} Method={Method} Path={Path} RetryAfterSeconds={RetryAfterSeconds}",
+                    context.HttpContext.GetEndpoint()?.Metadata
+                        .GetMetadata<EnableRateLimitingAttribute>()?.PolicyName ?? "unknown",
+                    context.HttpContext.Request.Method,
+                    context.HttpContext.Request.Path.Value,
+                    response.Headers.RetryAfter.ToString());
+
             await response.WriteAsync(JsonSerializer.Serialize(error), cancellationToken);
         };
 
@@ -265,19 +290,34 @@ builder.Services
 
     builder.Services.AddAuthorization();
 
-    builder.Services.AddHostedService<
-    PromiseToPayReminderWorker>();
+    var backgroundWorkersEnabled =
+        builder.Configuration.GetValue<bool?>("BackgroundWorkers:Enabled") ?? true;
+    if (backgroundWorkersEnabled)
+    {
+        builder.Services.AddHostedService<PromiseToPayReminderWorker>();
+        builder.Services.AddHostedService<FeeDueReminderWorker>();
+        ForMonitoringEvent(MonitoringEvents.WorkersEnabled)
+            .Information("Background workers are enabled.");
+    }
+    else
+    {
+        ForMonitoringEvent(MonitoringEvents.WorkersDisabled)
+            .Warning("Background workers are disabled; reminder processing will not run.");
+    }
 
-    builder.Services.AddHostedService<
-    FeeDueReminderWorker>();
-
-    builder.Services.AddScoped<
-        IEmailService,
-        LoggingEmailService>();
+    builder.Services.AddEmailDelivery(builder.Configuration, builder.Environment);
 
     builder.Services.AddApplication();
 
-    builder.Services.AddPersistence();
+    builder.Services.AddPersistence(
+        builder.Configuration,
+        builder.Environment.IsProduction());
+
+    builder.Services.AddHealthChecks()
+        .AddCheck<DatabaseHealthCheck>(
+            "database",
+            tags: new[] { "ready" },
+            timeout: TimeSpan.FromSeconds(3));
 
     var app = builder.Build();
 
@@ -285,9 +325,11 @@ builder.Services
 
     app.UseForwardedHeaders();
 
-    app.UseGlobalExceptionHandling();
-
+    // Outside exception handling so every request, including failed ones, is logged
+    // with its final status code.
     app.UseRequestLoggingMiddleware();
+
+    app.UseGlobalExceptionHandling();
 
     if (!app.Environment.IsDevelopment())
     {
@@ -314,22 +356,70 @@ builder.Services
 
     app.MapControllers();
 
-    Log.Information(
-        "MaaChhatralaya API Started Successfully");
+    app.MapHealthChecks("/health/live", new HealthCheckOptions
+    {
+        Predicate = _ => false
+    }).AllowAnonymous();
+
+    app.MapHealthChecks("/health/ready", new HealthCheckOptions
+    {
+        Predicate = check => check.Tags.Contains("ready"),
+        ResultStatusCodes =
+        {
+            [HealthStatus.Degraded] = StatusCodes.Status503ServiceUnavailable
+        }
+    }).AllowAnonymous();
+
+    app.Lifetime.ApplicationStarted.Register(() =>
+        ForMonitoringEvent(MonitoringEvents.ApplicationStarted)
+            .Information("MaaChhatralaya API Started Successfully"));
+    app.Lifetime.ApplicationStopping.Register(() =>
+        ForMonitoringEvent(MonitoringEvents.ApplicationStopping)
+            .Information("MaaChhatralaya API stopping"));
 
     app.Run();
 }
-catch (Exception ex)
+catch (Exception ex) when (ex is not HostAbortedException)
 {
-    Log.Fatal(
-        ex,
-        "Application startup failed");
+    ForMonitoringEvent(MonitoringEvents.StartupFailed)
+        .Fatal(
+            ex,
+            "Application startup failed");
     Environment.ExitCode = 1;
 }
 finally
 {
     Log.CloseAndFlush();
 }
+
+static Serilog.Core.Logger CreateLogger(bool jsonConsole)
+{
+    var configuration = new LoggerConfiguration()
+        .MinimumLevel.Information()
+        .Enrich.FromLogContext()
+        .Enrich.WithProperty("Application", "MaaChhatralaya.API");
+
+    configuration = jsonConsole
+        ? configuration.WriteTo.Console(new RenderedCompactJsonFormatter())
+        : configuration.WriteTo.Console();
+
+    return configuration
+        .WriteTo.File(
+            "logs/app-.txt",
+            rollingInterval: RollingInterval.Day)
+        .CreateLogger();
+}
+
+// Gives static Serilog events the same EventId shape as Microsoft.Extensions.Logging events.
+static Serilog.ILogger ForMonitoringEvent(EventId eventId) =>
+    Log.ForContext(
+        "EventId",
+        new Dictionary<string, object?>
+        {
+            ["Id"] = eventId.Id,
+            ["Name"] = eventId.Name
+        },
+        destructureObjects: true);
 
 static (int PermitLimit, TimeSpan Window) ReadRateLimit(
     IConfiguration configuration,
