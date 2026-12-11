@@ -27,4 +27,9 @@
     <ProjectReference Include="..\MaaChhatralaya.Persistence\MaaChhatralaya.Persistence.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\Docs\REFERENCE\S0-04_ENUM_MANIFEST.json" Link="S0-04_ENUM_MANIFEST.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Docs\SQL\s0_04_rls_policy_template.sql" Link="s0_04_rls_policy_template.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
