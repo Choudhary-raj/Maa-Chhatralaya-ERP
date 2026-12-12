@@ -10,6 +10,10 @@ public interface IStudentRepository
         long studentId,
         long tenantId);
 
+    Task<Student?> GetByCodeAsync(
+        string studentCode,
+        long tenantId);
+
     Task<Student?> GetByIdForUpdateAsync(
         long studentId,
         long tenantId);

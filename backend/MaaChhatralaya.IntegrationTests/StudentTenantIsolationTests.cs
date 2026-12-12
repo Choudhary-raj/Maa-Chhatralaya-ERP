@@ -21,6 +21,147 @@ public sealed class StudentTenantIsolationTests
         _fixture = fixture;
     }
 
+    [Theory]
+    [InlineData("superadmin-a", HttpStatusCode.OK)]
+    [InlineData("admin-a", HttpStatusCode.OK)]
+    [InlineData("warden-a", HttpStatusCode.OK)]
+    [InlineData("accountant-a", HttpStatusCode.OK)]
+    [InlineData("student-a", HttpStatusCode.Forbidden)]
+    public async Task Student_code_lookup_uses_existing_read_roles(string username, HttpStatusCode expected)
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users[username]);
+
+        var response = await client.GetAsync("/api/Student/by-code/seed-stu-000001");
+
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.OK)
+        {
+            var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+            Assert.Equal(_fixture.Data.StudentA.StudentId, data.GetProperty("studentId").GetInt64());
+            Assert.Equal("SEED-STU-000001", data.GetProperty("studentCode").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task Student_code_lookup_is_exact_case_insensitive_and_tenant_scoped()
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var clientA = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users["admin-a"]);
+        using var clientB = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users["superadmin-b"]);
+
+        var ownA = await clientA.GetFromJsonAsync<JsonElement>("/api/Student/by-code/SeEd-StU-000001");
+        var ownB = await clientB.GetFromJsonAsync<JsonElement>("/api/Student/by-code/seed-stu-000001");
+        Assert.Equal(_fixture.Data.StudentA.StudentId, ownA.GetProperty("data").GetProperty("studentId").GetInt64());
+        Assert.Equal(_fixture.Data.StudentB.StudentId, ownB.GetProperty("data").GetProperty("studentId").GetInt64());
+
+        await using (var context = _fixture.CreateDbContextForTenant(_fixture.Data.TenantB.TenantId))
+        {
+            var foreign = await context.Students.SingleAsync();
+            foreign.StudentCode = "Foreign-Stu-000001";
+            await context.SaveChangesAsync();
+        }
+
+        var foreignResponse = await clientA.GetAsync("/api/Student/by-code/foreign-stu-000001");
+        var missingResponse = await clientA.GetAsync("/api/Student/by-code/missing-stu-000001");
+        Assert.Equal(HttpStatusCode.NotFound, foreignResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, missingResponse.StatusCode);
+        Assert.Equal(await missingResponse.Content.ReadAsStringAsync(),
+            await foreignResponse.Content.ReadAsStringAsync());
+
+        var mixedStoredCode = await clientB.GetFromJsonAsync<JsonElement>(
+            "/api/Student/by-code/FOREIGN-STU-000001");
+        Assert.Equal(_fixture.Data.StudentB.StudentId,
+            mixedStoredCode.GetProperty("data").GetProperty("studentId").GetInt64());
+        await using (var context = _fixture.CreateDbContext())
+        {
+            var student = await context.Students.SingleAsync();
+            student.StudentCode = "MCH-STU-000001";
+            await context.SaveChangesAsync();
+        }
+        var knownCode = await clientA.GetFromJsonAsync<JsonElement>(
+            "/api/Student/by-code/mch-stu-000001");
+        Assert.Equal("MCH-STU-000001",
+            knownCode.GetProperty("data").GetProperty("studentCode").GetString());
+        foreach (var partialOrPattern in new[] { "MCH-STU", "M_H-STU-000001", "M%25-STU-000001" })
+        {
+            Assert.Equal(HttpStatusCode.NotFound,
+                (await clientA.GetAsync($"/api/Student/by-code/{partialOrPattern}")).StatusCode);
+        }
+
+        using var anonymous = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await anonymous.GetAsync("/api/Student/by-code/SEED-STU-000001")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Student_code_lookup_treats_wildcard_characters_literally()
+    {
+        await _fixture.ResetAndSeedAsync();
+        await using (var context = _fixture.CreateDbContext())
+        {
+            var student = await context.Students.SingleAsync();
+            student.StudentCode = "MCH_%-STU-000001";
+            await context.SaveChangesAsync();
+        }
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users["admin-a"]);
+
+        var result = await client.GetFromJsonAsync<JsonElement>(
+            "/api/Student/by-code/MCH_%25-STU-000001");
+
+        Assert.Equal(_fixture.Data.StudentA.StudentId,
+            result.GetProperty("data").GetProperty("studentId").GetInt64());
+    }
+
+    [Fact]
+    public async Task Student_code_lookup_does_not_choose_between_case_only_duplicates()
+    {
+        await _fixture.ResetAndSeedAsync();
+        await using (var context = _fixture.CreateDbContext())
+        {
+            var student = _fixture.Data.StudentA;
+            context.Students.Add(new Student
+            {
+                TenantId = student.TenantId,
+                StudentCode = "seed-stu-000001",
+                BranchId = student.BranchId,
+                RoomId = student.RoomId,
+                BedId = student.BedId,
+                FullName = "Duplicate case code",
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users["admin-a"]);
+
+        var response = await client.GetAsync("/api/Student/by-code/SEED-STU-000001");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Swagger_documents_student_code_lookup()
+    {
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = factory.CreateClient();
+        var response = await client.GetAsync("/swagger/v1/swagger.json");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var operation = document.RootElement.GetProperty("paths")
+            .GetProperty("/api/Student/by-code/{studentCode}").GetProperty("get");
+        Assert.Contains("StudentCode", operation.GetProperty("summary").GetString());
+        Assert.Contains("case-insensitively", operation.GetProperty("description").GetString());
+        var responses = operation.GetProperty("responses");
+        Assert.True(responses.TryGetProperty("200", out _));
+        Assert.True(responses.TryGetProperty("404", out _));
+        Assert.True(responses.TryGetProperty("401", out _));
+        Assert.True(responses.TryGetProperty("403", out _));
+    }
+
     [Fact]
     public async Task Student_creation_accepts_same_tenant_references()
     {

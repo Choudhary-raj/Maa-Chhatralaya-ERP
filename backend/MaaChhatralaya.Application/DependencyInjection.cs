@@ -11,6 +11,7 @@ public static class DependencyInjection
         this IServiceCollection services)
     {
         services.AddScoped<IBusinessIdentifierGenerator, BusinessIdentifierGenerator>();
+        services.AddScoped<IStudentIdentifierSettingsService, StudentIdentifierSettingsService>();
 
         services.AddScoped<
             ITenantService,

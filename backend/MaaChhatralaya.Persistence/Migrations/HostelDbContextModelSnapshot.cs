@@ -444,6 +444,11 @@ namespace MaaChhatralaya.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("NumberSeriesId"));
 
+                    b.Property<long>("ConfigurationVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
                     b.Property<int>("IdentifierType")
                         .HasColumnType("integer");
 
@@ -465,6 +470,8 @@ namespace MaaChhatralaya.Persistence.Migrations
 
                     b.ToTable("number_series", null, t =>
                         {
+                            t.HasCheckConstraint("CK_number_series_configuration_version", "\"ConfigurationVersion\" > 0");
+
                             t.HasCheckConstraint("CK_number_series_identifier_type", "\"IdentifierType\" BETWEEN 1 AND 6");
 
                             t.HasCheckConstraint("CK_number_series_last_number", "\"LastNumber\" >= 0");

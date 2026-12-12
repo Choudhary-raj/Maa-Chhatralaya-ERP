@@ -33,6 +33,21 @@ public class StudentRepository : IStudentRepository
                 x.TenantId == tenantId);
     }
 
+    public async Task<Student?> GetByCodeAsync(
+        string studentCode,
+        long tenantId)
+    {
+        var escapedCode = studentCode
+            .Replace("\\", "\\\\")
+            .Replace("%", "\\%")
+            .Replace("_", "\\_");
+
+        return await _context.Students
+            .SingleOrDefaultAsync(x =>
+                x.TenantId == tenantId &&
+                EF.Functions.ILike(x.StudentCode, escapedCode, "\\"));
+    }
+
     public Task<Student?> GetByIdForUpdateAsync(
         long studentId,
         long tenantId)

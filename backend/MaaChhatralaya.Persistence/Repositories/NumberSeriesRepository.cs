@@ -65,6 +65,32 @@ public sealed class NumberSeriesRepository : INumberSeriesRepository
         return updated == 1;
     }
 
+    public async Task<bool> UpdatePrefixAsync(
+        IdentifierType identifierType,
+        string prefix,
+        long expectedConfigurationVersion)
+    {
+        var tenantId = ValidateContext(identifierType);
+        if (!NumberSeries.IsValidPrefix(prefix))
+        {
+            throw new ArgumentException("Invalid number series prefix.", nameof(prefix));
+        }
+
+        if (expectedConfigurationVersion <= 0 || expectedConfigurationVersion == long.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(expectedConfigurationVersion));
+        }
+
+        var updated = await _context.NumberSeries
+            .Where(series => series.TenantId == tenantId &&
+                             series.IdentifierType == identifierType &&
+                             series.ConfigurationVersion == expectedConfigurationVersion)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(series => series.Prefix, prefix)
+                .SetProperty(series => series.ConfigurationVersion, expectedConfigurationVersion + 1));
+        return updated == 1;
+    }
+
     private long ValidateContext(IdentifierType identifierType)
     {
         if (_tenantContext.TenantId <= 0 ||

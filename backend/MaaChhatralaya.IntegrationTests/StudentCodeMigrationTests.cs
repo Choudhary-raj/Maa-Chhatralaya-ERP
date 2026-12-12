@@ -67,6 +67,24 @@ public sealed class StudentCodeMigrationTests
         Assert.Contains("Student number series exhausted", exhausted.MessageText);
         await context.Database.ExecuteSqlRawAsync(
             """UPDATE number_series SET "LastNumber" = 999999 WHERE "TenantId" = 102;""");
+        await context.Database.MigrateAsync("20261212170341_AddStudentCode");
+        await using (var connection = new NpgsqlConnection(container.GetConnectionString()))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand(
+                """
+                SELECT "StudentCode" FROM "Students" WHERE "StudentId" = 30;
+                SELECT "Prefix", "LastNumber" FROM number_series WHERE "TenantId" = 101;
+                """, connection);
+            await using var reader = await command.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal("MCH-2026-STU-000011", reader.GetString(0));
+            Assert.True(await reader.NextResultAsync());
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal("MCH-2026", reader.GetString(0));
+            Assert.Equal(11, reader.GetInt64(1));
+        }
+
         await context.Database.MigrateAsync();
 
         await using (var connection = new NpgsqlConnection(container.GetConnectionString()))
@@ -75,7 +93,8 @@ public sealed class StudentCodeMigrationTests
             await using var command = new NpgsqlCommand(
                 """
                 SELECT "StudentId", "StudentCode" FROM "Students" ORDER BY "StudentId";
-                SELECT "TenantId", "LastNumber" FROM number_series ORDER BY "TenantId";
+                SELECT "TenantId", "LastNumber", "ConfigurationVersion", "Prefix"
+                FROM number_series ORDER BY "TenantId";
                 """, connection);
             await using var reader = await command.ExecuteReaderAsync();
             Assert.True(await reader.ReadAsync());
@@ -92,9 +111,12 @@ public sealed class StudentCodeMigrationTests
             Assert.True(await reader.ReadAsync());
             Assert.Equal(101, reader.GetInt64(0));
             Assert.Equal(11, reader.GetInt64(1));
+            Assert.Equal(1, reader.GetInt64(2));
+            Assert.Equal("MCH-2026", reader.GetString(3));
             Assert.True(await reader.ReadAsync());
             Assert.Equal(102, reader.GetInt64(0));
             Assert.Equal(1000000, reader.GetInt64(1));
+            Assert.Equal(1, reader.GetInt64(2));
         }
 
         var duplicate = await Assert.ThrowsAsync<PostgresException>(() =>

@@ -84,6 +84,12 @@ public sealed class BusinessIdentifierGeneratorTests
         public Task CreateSeriesAsync(IdentifierType identifierType, string prefix) =>
             throw new NotSupportedException();
 
+        public Task<bool> UpdatePrefixAsync(
+            IdentifierType identifierType,
+            string prefix,
+            long expectedConfigurationVersion) =>
+            throw new NotSupportedException();
+
         public Task<bool> UpdateSeriesAsync(IdentifierType identifierType, long expectedLastNumber)
         {
             Updates++;

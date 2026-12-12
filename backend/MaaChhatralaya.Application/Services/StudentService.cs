@@ -96,6 +96,14 @@ public class StudentService : IStudentService
             _currentUserService.TenantId);
     }
 
+    public async Task<Student?> GetByCodeAsync(
+        string studentCode)
+    {
+        return await _studentRepository.GetByCodeAsync(
+            studentCode,
+            _currentUserService.TenantId);
+    }
+
     public async Task<List<Student>> GetAllAsync()
     {
         return await _studentRepository.GetAllAsync(

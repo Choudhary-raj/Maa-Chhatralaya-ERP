@@ -44,6 +44,7 @@ public sealed class StudentControllerTests
         }
 
         public Task<Student?> GetByIdAsync(long studentId) => throw new NotSupportedException();
+        public Task<Student?> GetByCodeAsync(string studentCode) => throw new NotSupportedException();
         public Task<List<Student>> GetAllAsync() => throw new NotSupportedException();
         public Task UpdateAsync(Student student) => throw new NotSupportedException();
         public Task DeactivateAsync(Student student) => throw new NotSupportedException();

@@ -15,6 +15,8 @@ public sealed class NumberSeries
 
     public long LastNumber { get; set; }
 
+    public long ConfigurationVersion { get; set; } = 1;
+
     public static bool IsValidPrefix(string? prefix) =>
         prefix is { Length: > 0 and <= 20 } &&
         Regex.IsMatch(prefix, @"\A[A-Z0-9]+(-[A-Z0-9]+)*\z",

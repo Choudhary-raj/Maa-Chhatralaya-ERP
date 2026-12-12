@@ -10,4 +10,9 @@ public interface INumberSeriesRepository
     Task CreateSeriesAsync(IdentifierType identifierType, string prefix);
 
     Task<bool> UpdateSeriesAsync(IdentifierType identifierType, long expectedLastNumber);
+
+    Task<bool> UpdatePrefixAsync(
+        IdentifierType identifierType,
+        string prefix,
+        long expectedConfigurationVersion);
 }
