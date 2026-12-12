@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 
 using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Domain.Interfaces;
 
 namespace MaaChhatralaya.Infrastructure.Services;
 
@@ -34,15 +35,8 @@ public sealed class FeeDueReminderWorker
 
             try
             {
-                using var scope =
-                    _scopeFactory.CreateScope();
-
-                var service =
-                    scope.ServiceProvider
-                        .GetRequiredService<
-                            IFeeDueReminderService>();
-
-                var processed = await service.ProcessRemindersAsync();
+                var processed =
+                    await ProcessTenantsOnceAsync(stoppingToken);
                 stopwatch.Stop();
                 _logger.LogInformation(
                     MonitoringEvents.WorkerCompleted,
@@ -70,5 +64,56 @@ public sealed class FeeDueReminderWorker
                 TimeSpan.FromHours(24),
                 stoppingToken);
         }
+    }
+
+    public async Task<int> ProcessTenantsOnceAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await using var catalogScope =
+            _scopeFactory.CreateAsyncScope();
+        var tenantIds = await catalogScope.ServiceProvider
+            .GetRequiredService<ITenantRepository>()
+            .GetActiveTenantIdsAsync();
+
+        var processedTotal = 0;
+        foreach (var tenantId in tenantIds)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var tenantStopwatch = Stopwatch.StartNew();
+
+            try
+            {
+                await using var tenantScope =
+                    _scopeFactory.CreateAsyncScope();
+                tenantScope.ServiceProvider
+                    .GetRequiredService<IBackgroundTenantExecutionContext>()
+                    .SetTenantId(tenantId);
+
+                var service = tenantScope.ServiceProvider
+                    .GetRequiredService<IFeeDueReminderService>();
+                processedTotal += await service.ProcessRemindersAsync();
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                tenantStopwatch.Stop();
+                _logger.LogError(
+                    MonitoringEvents.WorkerFailed,
+                    exception,
+                    "{WorkerName} failed for TenantId={TenantId} after {ElapsedMilliseconds} ms.",
+                    nameof(FeeDueReminderWorker),
+                    tenantId,
+                    tenantStopwatch.ElapsedMilliseconds);
+                continue;
+            }
+
+            tenantStopwatch.Stop();
+        }
+
+        return processedTotal;
     }
 }

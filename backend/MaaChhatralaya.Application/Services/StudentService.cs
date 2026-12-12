@@ -3,6 +3,7 @@ using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 
 using MaaChhatralaya.Domain.Entities;
+using MaaChhatralaya.Domain.Enums;
 using MaaChhatralaya.Domain.Interfaces;
 
 namespace MaaChhatralaya.Application.Services;
@@ -16,6 +17,7 @@ public class StudentService : IStudentService
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
     private readonly ISubscriptionService _subscriptionService;
+    private readonly IBusinessIdentifierGenerator _identifierGenerator;
 
     public StudentService(
         IStudentRepository studentRepository,
@@ -24,7 +26,8 @@ public class StudentService : IStudentService
         IBedRepository bedRepository,
         ICurrentUserService currentUserService,
         IAuditLogService auditLogService,
-        ISubscriptionService subscriptionService)
+        ISubscriptionService subscriptionService,
+        IBusinessIdentifierGenerator identifierGenerator)
     {
         _studentRepository = studentRepository;
         _branchRepository = branchRepository;
@@ -33,6 +36,7 @@ public class StudentService : IStudentService
         _currentUserService = currentUserService;
         _auditLogService = auditLogService;
         _subscriptionService = subscriptionService;
+        _identifierGenerator = identifierGenerator;
     }
 
     public async Task CreateAsync(Student student)
@@ -70,14 +74,18 @@ public class StudentService : IStudentService
         await _subscriptionService.ExecuteCreateWithinQuotaAsync(
             student.TenantId,
             SubscriptionQuota.Students,
-            () => _studentRepository.AddAsync(student));
-
-        await _auditLogService.LogAsync(
-            "Student",
-            "Create",
-            "Student",
-            student.StudentId,
-            $"Student '{student.FullName}' admitted.");
+            async () =>
+            {
+                student.StudentCode = await _identifierGenerator.GenerateAsync(
+                    IdentifierType.Student);
+                await _studentRepository.AddAsync(student);
+                await _auditLogService.LogAsync(
+                    "Student",
+                    "Create",
+                    "Student",
+                    student.StudentId,
+                    $"Student '{student.FullName}' admitted.");
+            });
     }
 
     public async Task<Student?> GetByIdAsync(

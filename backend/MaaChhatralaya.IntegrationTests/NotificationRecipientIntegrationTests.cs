@@ -4,9 +4,11 @@ using System.Security.Claims;
 using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Domain.Entities;
+using MaaChhatralaya.Infrastructure.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace MaaChhatralaya.IntegrationTests;
@@ -207,24 +209,42 @@ public sealed class NotificationRecipientIntegrationTests
         await _fixture.ResetAndSeedAsync();
         await using (var context = _fixture.CreateDbContext())
         {
-            var assignment = await context.StudentFeeAssignments.SingleAsync(
+            var assignments = await context.StudentFeeAssignments
+                .IgnoreQueryFilters()
+                .ToListAsync();
+            var assignmentA = assignments.Single(
                 item => item.TenantId == _fixture.Data.TenantA.TenantId);
-            assignment.DueDate = DateTime.UtcNow.Date.AddDays(-1);
-            assignment.CreatedByUserId = _fixture.Data.Users["superadmin-b"].UserId;
+            assignmentA.DueDate = DateTime.UtcNow.Date.AddDays(-1);
+            assignmentA.CreatedByUserId =
+                _fixture.Data.Users["superadmin-b"].UserId;
+            assignments.Single(
+                item => item.TenantId == _fixture.Data.TenantB.TenantId)
+                .DueDate = DateTime.UtcNow.Date.AddDays(-1);
             await context.SaveChangesAsync();
         }
 
         using var factory = new ApiFactory(_fixture.ConnectionString);
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var worker = scope.ServiceProvider.GetRequiredService<IFeeDueReminderService>();
-            await Assert.ThrowsAsync<NotFoundException>(() => worker.ProcessRemindersAsync());
-        }
+        using var worker = new FeeDueReminderWorker(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            factory.Services.GetRequiredService<
+                ILogger<FeeDueReminderWorker>>());
+        Assert.Equal(1, await worker.ProcessTenantsOnceAsync());
 
         await using var verify = _fixture.CreateDbContext();
-        Assert.False(await verify.Notifications.AnyAsync(item => item.Title == "Fee Due Reminder"));
-        var storedAssignment = await verify.StudentFeeAssignments.SingleAsync(
-            item => item.TenantId == _fixture.Data.TenantA.TenantId);
-        Assert.Null(storedAssignment.ReminderSentAt);
+        var notifications = await verify.Notifications
+            .IgnoreQueryFilters()
+            .Where(item => item.Title == "Fee Due Reminder")
+            .ToListAsync();
+        var notification = Assert.Single(notifications);
+        Assert.Equal(_fixture.Data.TenantB.TenantId, notification.TenantId);
+        Assert.Equal(_fixture.Data.Users["superadmin-b"].UserId, notification.UserId);
+
+        var storedAssignments = await verify.StudentFeeAssignments
+            .IgnoreQueryFilters()
+            .ToListAsync();
+        Assert.Null(storedAssignments.Single(item =>
+            item.TenantId == _fixture.Data.TenantA.TenantId).ReminderSentAt);
+        Assert.NotNull(storedAssignments.Single(item =>
+            item.TenantId == _fixture.Data.TenantB.TenantId).ReminderSentAt);
     }
 }

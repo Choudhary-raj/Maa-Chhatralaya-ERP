@@ -5,6 +5,9 @@ using Respawn.Graph;
 using System.Security.Cryptography;
 using Testcontainers.PostgreSql;
 using Xunit;
+using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Domain.Entities;
+using MaaChhatralaya.Domain.Enums;
 using MaaChhatralaya.Persistence.Contexts;
 
 namespace MaaChhatralaya.IntegrationTests;
@@ -78,13 +81,35 @@ public sealed class PostgresFixture : IAsyncLifetime
         Data = await TestDataSeeder.SeedAsync(ConnectionString);
     }
 
+    public async Task ProvisionStudentSeriesAsync(long tenantId, string prefix = "MCH")
+    {
+        await using var context = CreateDbContextForTenant(tenantId);
+        context.NumberSeries.Add(new NumberSeries
+        {
+            TenantId = tenantId,
+            IdentifierType = IdentifierType.Student,
+            Prefix = prefix
+        });
+        await context.SaveChangesAsync();
+    }
+
     public HostelDbContext CreateDbContext(string? connectionString = null)
+    {
+        var tenantId = Data is null ? 0 : Data.TenantA.TenantId;
+        return CreateDbContextForTenant(tenantId, connectionString);
+    }
+
+    public HostelDbContext CreateDbContextForTenant(
+        long tenantId,
+        string? connectionString = null)
     {
         var options = new DbContextOptionsBuilder<HostelDbContext>()
             .UseNpgsql(connectionString ?? ConnectionString)
             .Options;
 
-        return new HostelDbContext(options);
+        return new HostelDbContext(
+            options,
+            new TestTenantExecutionContext(tenantId));
     }
 
     public async Task DisposeAsync()
@@ -124,6 +149,9 @@ public sealed class PostgresFixture : IAsyncLifetime
             GRANT USAGE, CREATE ON SCHEMA public TO maa_chhatralaya_migrator;
             GRANT SELECT, INSERT, UPDATE ON TABLE public."__EFMigrationsHistory"
                 TO maa_chhatralaya_migrator;
+            GRANT REFERENCES ("TenantId") ON TABLE public.tenants
+                TO maa_chhatralaya_migrator;
+            ALTER TABLE public."Students" OWNER TO maa_chhatralaya_migrator;
             ALTER DEFAULT PRIVILEGES FOR ROLE maa_chhatralaya_migrator
                 IN SCHEMA public GRANT USAGE ON TYPES
                 TO maa_chhatralaya_app;
@@ -156,4 +184,10 @@ public sealed class PostgresFixture : IAsyncLifetime
             .TrimEnd('=')
             .Replace('+', '-')
             .Replace('/', '_');
+
+    private sealed class TestTenantExecutionContext(long tenantId)
+        : ITenantExecutionContext
+    {
+        public long TenantId { get; } = tenantId;
+    }
 }

@@ -191,7 +191,7 @@ public sealed class DatabaseBaselineTests
     {
         await using var context = _fixture.CreateDbContext(_fixture.RuntimeConnectionString);
         await context.Database.OpenConnectionAsync();
-        var unitOfWork = new UnitOfWork(context, new TestCurrentUserService(1001));
+        var unitOfWork = new UnitOfWork(context, new TestTenantExecutionContext(1001));
 
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
@@ -203,7 +203,7 @@ public sealed class DatabaseBaselineTests
         foreach (var tenantId in new long[] { 0, -1 })
         {
             var noTenantWork =
-                new UnitOfWork(context, new TestCurrentUserService(tenantId));
+                new UnitOfWork(context, new TestTenantExecutionContext(tenantId));
 
             await noTenantWork.ExecuteInTransactionAsync(async () =>
             {
@@ -705,12 +705,8 @@ public sealed class DatabaseBaselineTests
 
     private sealed record EnumType(string Name, string[] Labels);
 
-    private sealed class TestCurrentUserService(long tenantId) : ICurrentUserService
+    private sealed class TestTenantExecutionContext(long tenantId) : ITenantExecutionContext
     {
-        public long UserId => 1;
         public long TenantId => tenantId;
-        public long RoleId => 1;
-        public long SessionId => 1;
-        public string Username => "s0-04-test";
     }
 }

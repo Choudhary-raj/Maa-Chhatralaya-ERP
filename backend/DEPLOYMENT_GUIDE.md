@@ -805,3 +805,55 @@ Enabled:
 - X-Frame-Options
 - Referrer-Policy
 - Permissions-Policy
+
+## Verified Local Development Database - 2026-12-12
+
+Docker PostgreSQL uses host port 5433 to avoid the Windows PostgreSQL listener on port 5432. The ignored `.env.development.local` provides local Compose settings; keep credentials out of tracked files.
+
+Development User Secrets `ConnectionStrings:DefaultConnection` target `maa_chhatralaya_ef_development` at `127.0.0.1:5433`. Clear any stale `ConnectionStrings__DefaultConnection` environment override in the API launch shell, because environment configuration takes precedence over User Secrets.
+
+All 23 existing migrations were applied only to this new database, through `20261211155730_AddS004DatabaseBaseline`. The legacy `maa_chhatralaya` database and `compose_pgdata` volume were retained. The baseline requires the cluster role `maa_chhatralaya_app`; the local prerequisite was created as NOLOGIN without administrative privileges.
+
+EF design-time operations require `ConnectionStrings__MigrationConnection` separately. Confirm its database target before any approved migration operation; do not apply the initial migration chain to the populated legacy schema.
+
+Readiness returned HTTP 200 `Healthy`; required login/security tables and user columns were verified. No development users were created, so successful login awaits separate seed approval. Staging and Production settings remain unchanged.
+
+### Opt-in Development Authentication Seed
+
+The separately approved seed now supplies one `dev-admin` account with the existing `SUPER_ADMIN` policy. It creates a `DEV_AUTH` tenant through the normal tenant/trial service and hashes the password through the existing user service.
+
+`DevelopmentSeed:Password` must be supplied through local secret configuration and satisfy the current password policy. The validated account's generated password is in Development User Secrets, not tracked configuration. Never log or commit it.
+
+Seeding is disabled unless `DevelopmentSeed:Enabled` is true. For an explicitly approved local seed run, set `DevelopmentSeed__Enabled=true` in the launch shell; clear that variable after validation. The seeder rejects non-Development environments and any target other than `127.0.0.1:5433/maa_chhatralaya_ef_development` before accessing the database.
+
+Existing matching accounts are retained without password resets or role changes by default. Conflicting or inactive accounts/tenants cause an explicit failure. Normal service transactions are retained; a failed initial run may leave the tenant or role already created, which a subsequent approved run reuses.
+
+For a separately approved Development password reset, replace `DevelopmentSeed:Password` in local User Secrets and explicitly set both `DevelopmentSeed__Enabled=true` and `DevelopmentSeed__ResetPassword=true` for the temporary API launch. Reset is default-off and requires the existing active `dev-admin`, matching active `DEV_AUTH` tenant, global `SUPER_ADMIN` role, and the same isolated Development database guard. It uses the existing hasher and transactional password-change repository, revokes refresh tokens and sessions, consumes outstanding reset tokens, clears lockout state, and records a `Security/DevelopmentPasswordReset` audit event. A repeat with the same password leaves the hash and sessions unchanged. Clear both launch variables afterward and keep `DevelopmentSeed:ResetPassword=false` in User Secrets.
+
+The approved reset was validated against the isolated Development database: old-password login returned 401; new-password login returned 200 and issued JWT/refresh tokens; authenticated profile, sessions, SUPER_ADMIN authorization and readiness returned 200. A second enabled startup preserved the password-change timestamp, reset audit count and active session, and the previously issued JWT remained valid. Reset enablement was process-local, the persisted reset flag remained false, and temporary API processes were stopped.
+
+Login and authenticated security-profile/SUPER_ADMIN checks passed with HTTP 200. The seed does not create sessions itself; normal login creates the refresh-token/session relationship. No authentication or authorization checks are bypassed.
+
+### Branch Management API
+
+Branch management exposes `POST /api/Branch`, `GET /api/Branch`, and `GET /api/Branch/{id}` through the existing Branch service. POST requires `SUPER_ADMIN` or `ADMIN`; GET also permits `WARDEN` and `ACCOUNTANT`, matching Room management authorization.
+
+Creation accepts `branchCode` and `branchName`. The existing service supplies the authenticated tenant, creation timestamp and active status, and retains subscription quota enforcement. GET responses use the existing Branch response DTO; an unavailable ID returns 404. Create a branch before creating rooms that reference its ID.
+
+The backup controller contains incomplete Bed code and remains unchanged. Restoring these endpoints does not require migrations or seed execution.
+
+Validation: the solution build passed with no warnings or errors, and all 8 Branch API tests passed. Tests exercised HTTP authorization, request/response mapping, missing-ID handling and all three paths in the generated Swagger document using in-memory service/session stubs, without database access. Persistent Branch creation was not executed.
+
+### Business Identifier Foundation
+
+The foundation provides independent tenant/type number series with the format `{PREFIX}-{TYPE}-{SEQ}`; for example, `MCH-2026-STU-000001`. Prefixes contain 1-20 characters: uppercase ASCII letters or digits, with hyphens only between nonempty alphanumeric segments. Type codes are `STU`, `EMP`, `INV`, `REC`, `CMP`, and `VIS`; the distinct codes and prefix restriction prevent cross-type formatting collisions. Sequence values are padded to at least six digits and never reset by the repository.
+
+Series creation and identifier generation require a valid tenant execution context and an existing database transaction. The caller must commit the number together with its business record and must not expose the generated value before commit. Student creation uses the foundation; the other business workflows do not. PostgreSQL application-table RLS remains separate work; tenant isolation here relies on the fail-closed EF filter and repository checks.
+
+The generated `AddNumberSeries` migration creates only the number-series table, constraints and runtime-role grants. Before any separately approved deployment, verify that `maa_chhatralaya_app` exists and the migration role has `REFERENCES` permission on `tenants."TenantId"`, plus authority to create the table and grant its privileges. It has been applied only to a disposable integration-test database, not to any persistent database. Direct database writes or restoring an older database backup can undermine non-reuse; controlled writer permissions and recovery reconciliation remain required.
+
+### Student Business Identifiers
+
+The `AddStudentCode` migration requires an existing Student number series (`IdentifierType = 1`) for every tenant with students. There is no series-provisioning API; provisioning requires a separately approved administrative workflow. The migration fails and rolls back if a required series is missing or exhausted. It locks and backfills students in StudentId order, advances each tenant's counter, then enforces a non-null StudentCode and a unique `(TenantId, StudentCode)` index. Student IDs remain unchanged.
+
+Before any separately approved rollout, verify the migration role owns `Students` (or has equivalent PostgreSQL owner privileges) and can select, lock and update `number_series`, in addition to the earlier migration prerequisites. Plan for table and series locks, take a verified backup, and coordinate application writers: older versions cannot insert students after the non-null column is applied. New Student creation fails until that tenant's series exists. Rolling back the migration drops the StudentCode column and its values; it does not restore prior counters. These migrations have been tested only in disposable databases, not applied to any persistent database.

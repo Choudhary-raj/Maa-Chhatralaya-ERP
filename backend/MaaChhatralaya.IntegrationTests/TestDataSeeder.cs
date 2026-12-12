@@ -365,6 +365,7 @@ public static class TestDataSeeder
         new()
         {
             TenantId = tenantId,
+            StudentCode = "SEED-STU-000001",
             BranchId = branchId,
             RoomId = roomId,
             BedId = bedId,

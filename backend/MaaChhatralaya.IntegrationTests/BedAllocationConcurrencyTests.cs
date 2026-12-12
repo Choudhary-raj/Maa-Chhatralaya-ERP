@@ -294,6 +294,7 @@ public sealed class BedAllocationConcurrencyTests
         var student = new Student
         {
             TenantId = source.TenantId,
+            StudentCode = "SEED-STU-000002",
             BranchId = source.BranchId,
             RoomId = source.RoomId,
             BedId = source.BedId,

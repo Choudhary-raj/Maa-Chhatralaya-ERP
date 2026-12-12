@@ -461,11 +461,81 @@ Status: Implementation baseline significantly complete; operational readiness wo
 
 ## Sprint 0 Status - 2026-12-11
 
-- ✅ **S0-10 Gap Analysis completed.** The review report is recorded in `Docs/REFERENCE/S0-10_GAP_ANALYSIS_REPORT.md`.
-- ✅ **S0-04 Database Baseline completed.** Additive baseline artifacts are prepared; runtime database verification is tracked separately under S0-06.
-- ✅ **S0-06 Evidence Hardening completed.** The disposable PostgreSQL fixture and isolation assertions are in place.
-- ✅ **S0-08 Secrets Governance completed.** Local Compose credential defaults were removed, service ports are loopback-bound, and Production PostgreSQL TLS verification is enforced. Focused TLS tests and Compose configuration validation passed; full-history secret-scan execution evidence is tracked with pipeline acceptance.
-- 🟡 **S0-05 Pipeline implemented; acceptance pending.** PR validation jobs and a disabled staging placeholder exist; CI execution and acceptance evidence remain pending.
-- 🟡 **S0-06 Runtime execution pending.** The PostgreSQL-backed baseline and isolation tests have not yet been executed; no persistent database migration was run.
+- ✅ **Sprint-0 Complete.** Database baseline, pipeline skeleton, runtime verification, secrets governance, and gap analysis are complete.
+- ✅ S0-04 Database Baseline.
+- ✅ S0-05 Pipeline Skeleton.
+- ✅ S0-06 Runtime Verification.
+- ✅ S0-08 Secrets Governance.
+- ✅ S0-10 Gap Analysis.
+
+## Sprint-1 Security Hardening - Complete
+
+Status: ✅ Completed and merged through PR #1
+
+Completed:
+- JWT claim alignment across tenant and role checks.
+- Notification recipient ownership validation for same-tenant recipients.
+- Tenant isolation evidence review.
+- Host startup stabilization.
+- Gitleaks false-positive handling.
+- Dependency vulnerability remediation.
+
+Validation evidence:
+- DatabaseBaselineTests: 3/3 passing.
+- Authentication tests passing.
+- Host startup tests passing.
+- EmailDeliveryTests passing.
+- Full integration suite: 189 passed, 0 failed, 0 skipped.
+- Build, secret scan, NuGet audit, PostgreSQL integration tests, migration safety, PR validation, and PR gate all succeeded.
+
+## Current Sprint Focus
+
+**Sprint-1 foundation implementation**
+
+Operational delivery now continues with the Sprint-1 implementation foundation, while the open architectural, backup, and test-host debt items remain tracked separately.
 
 Sprint-0 exit remains pending S0-05 acceptance and S0-06 runtime evidence.
+
+## Local Foundation Update - 2026-12-12
+
+Status: implemented and validated locally; these changes are not evidence of deployment.
+
+- Tenant isolation: tenant execution context and fail-closed EF query filters cover 16 business entities. Authentication and platform entities retain their existing handling; PostgreSQL RLS on application tables remains separate work.
+- Worker isolation: reminder workers enumerate active tenants and process each tenant in a separate scope with its own tenant context.
+- Reminder concurrency: fee-due and promise-to-pay reminders use conditional claims and a tenant transaction so notification writes and claims commit or roll back together. Same-tenant active-recipient validation remains in place.
+- JWT cleanup: the duplicate Infrastructure token service was removed; the registered Application implementation remains in use.
+- Design-time database factory: one factory remains and requires `ConnectionStrings__MigrationConnection`; runtime configuration is unchanged.
+- CI cleanup: the three empty workflow placeholders were removed locally. The existing PR validation workflow is unchanged; GitHub validation of this cleanup remains pending.
+
+Latest local validation: solution build passed with 0 warnings and 0 errors; the full integration suite passed 204/204. No RLS migration was created for these changes. Coordinate worker rollout because older instances do not use the new claim protocol.
+
+## Development Database Alignment - 2026-12-12
+
+- Docker PostgreSQL is isolated on `127.0.0.1:5433` from Windows PostgreSQL on port 5432.
+- Development User Secrets now target `maa_chhatralaya_ef_development`. The legacy `maa_chhatralaya` database and `compose_pgdata` volume were preserved.
+- All 23 existing migrations were applied only to the new database, through `20261211155730_AddS004DatabaseBaseline`. Login/security tables and user lockout/password-change columns were verified.
+- The baseline prerequisite role `maa_chhatralaya_app` was created with NOLOGIN and no administrative privileges; no legacy-database grants were added.
+- Solution build passed with 0 warnings/errors, and the Development API returned HTTP 200 `Healthy` from `/health/ready`.
+- No users were seeded. Successful user login remains unverified and requires separately approved development seed data. These results do not establish Staging or Production alignment.
+
+## Development Authentication Seed - 2026-12-12
+
+- Added explicit opt-in authentication seeding restricted to Development and `127.0.0.1:5433/maa_chhatralaya_ef_development`.
+- Seeded one `DEV_AUTH` tenant with the normal Starter trial, one global `SUPER_ADMIN` role, and one active `dev-admin` user through the existing tenant and user services.
+- The password is generated privately and held in Development User Secrets as `DevelopmentSeed:Password`; no credentials are stored in source or logged.
+- Validation: build passed without warnings/errors; 7 seed guard tests passed; login, authenticated security profile, SUPER_ADMIN authorization and readiness returned HTTP 200. One active matching refresh-token/session pair was verified.
+- Repeating opt-in startup left one user, tenant, SUPER_ADMIN role and session. No existing account was reset or elevated.
+- Seed enablement was process-local for validation only, and the temporary API was stopped. Legacy, Staging and Production databases were not seeded.
+
+## Development Login Blocker Closure - 2026-12-12
+
+Status: **Development login blocker CLOSED.**
+
+- Development database alignment is complete: Docker PostgreSQL uses `127.0.0.1:5433`, and Development User Secrets target the new EF-aligned `maa_chhatralaya_ef_development` database.
+- All 23 existing migrations were successfully applied and verified in that database, through `20261211155730_AddS004DatabaseBaseline`. The legacy database and its volume were preserved.
+- The opt-in Development Authentication Seeder supplies one tenant with its normal Starter trial, one global SUPER_ADMIN role and one active development admin, using current password hashing and service behavior.
+- Live validation succeeded: login returned HTTP 200 and issued JWT/refresh tokens; the issued JWT passed session-backed authentication at `/api/security/profile` and SUPER_ADMIN authorization at `/api/User/admin-test`, both HTTP 200.
+- `/health/ready` returned HTTP 200 `Healthy`. One active matching refresh-token/session pair was verified; repeating seed startup created no duplicates.
+- Build passed with 0 warnings/errors. Focused validation passed 8/8 tests: 7 seed guards and the existing JWT login regression test. This is not a new full-suite result.
+
+Evidence references: [DevelopmentAuthenticationSeeder](MaaChhatralaya.API/Development/DevelopmentAuthenticationSeeder.cs), [seed guard tests](MaaChhatralaya.IntegrationTests/DevelopmentAuthenticationSeedTests.cs), and [JWT login regression test](MaaChhatralaya.IntegrationTests/AuthenticationJwtIntegrationTests.cs). Validation was local only; Staging and Production readiness are not established by this closure.

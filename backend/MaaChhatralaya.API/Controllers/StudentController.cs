@@ -39,11 +39,13 @@ public class StudentController : ControllerBase
 
         await _studentService.CreateAsync(student);
 
-        return Ok(
-            ApiResponse<bool>
-                .SuccessResponse(
-                    true,
-                    "Student admitted successfully."));
+        return Ok(new StudentCreateResponse
+        {
+            Success = true,
+            Data = true,
+            Message = "Student admitted successfully.",
+            StudentCode = student.StudentCode
+        });
     }
 
     [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]

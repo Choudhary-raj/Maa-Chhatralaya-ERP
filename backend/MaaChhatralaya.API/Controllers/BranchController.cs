@@ -1,0 +1,84 @@
+using MaaChhatralaya.API.Models;
+using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.DTOs.Branches;
+using MaaChhatralaya.Domain.Entities;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MaaChhatralaya.API.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN,ACCOUNTANT")]
+public class BranchController : ControllerBase
+{
+    private readonly IBranchService _branchService;
+
+    public BranchController(IBranchService branchService)
+    {
+        _branchService = branchService;
+    }
+
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN")]
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateBranchRequest request)
+    {
+        var branch = new Branch
+        {
+            BranchCode = request.BranchCode,
+            BranchName = request.BranchName
+        };
+
+        await _branchService.CreateAsync(branch);
+
+        return Ok(
+            ApiResponse<bool>.SuccessResponse(
+                true,
+                "Branch created successfully."));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetAll()
+    {
+        var branches = await _branchService.GetAllAsync();
+        var response = branches.Select(branch => new BranchResponse
+        {
+            BranchId = branch.BranchId,
+            TenantId = branch.TenantId,
+            BranchCode = branch.BranchCode,
+            BranchName = branch.BranchName,
+            IsActive = branch.IsActive
+        });
+
+        return Ok(
+            ApiResponse<IEnumerable<BranchResponse>>.SuccessResponse(
+                response,
+                "Branches retrieved successfully."));
+    }
+
+    [HttpGet("{id:long}")]
+    public async Task<IActionResult> GetById(long id)
+    {
+        var branch = await _branchService.GetByIdAsync(id);
+        if (branch is null)
+        {
+            return NotFound(
+                ApiResponse<object>.FailureResponse(
+                    "Branch not found."));
+        }
+
+        var response = new BranchResponse
+        {
+            BranchId = branch.BranchId,
+            TenantId = branch.TenantId,
+            BranchCode = branch.BranchCode,
+            BranchName = branch.BranchName,
+            IsActive = branch.IsActive
+        };
+
+        return Ok(
+            ApiResponse<BranchResponse>.SuccessResponse(
+                response,
+                "Branch retrieved successfully."));
+    }
+}

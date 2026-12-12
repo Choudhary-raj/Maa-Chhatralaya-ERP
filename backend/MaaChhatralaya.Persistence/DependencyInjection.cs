@@ -1,9 +1,9 @@
 using MaaChhatralaya.Application.Contracts;
-using MaaChhatralaya.Application.Services;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 using MaaChhatralaya.Domain.Interfaces;
@@ -35,12 +35,25 @@ public static class DependencyInjection
                 "Production PostgreSQL connections must set SSL Mode=VerifyFull.");
         }
 
-        services.AddDbContext<HostelDbContext>(options =>
-            options.UseNpgsql(connectionString));
+        services.AddDbContext<HostelDbContext>((provider, options) =>
+        {
+            provider.GetRequiredService<ILogger<HostelDbContext>>()
+                .LogInformation(
+                    "Database target: Host={Host} Port={Port} Database={Database} Username={Username} PasswordLength={PasswordLength}",
+                    postgresConnection.Host,
+                    postgresConnection.Port,
+                    postgresConnection.Database,
+                    postgresConnection.Username,
+                    postgresConnection.Password?.Length);
+
+            options.UseNpgsql(connectionString);
+        });
 
         services.AddScoped<
             ITenantRepository,
             TenantRepository>();
+
+        services.AddScoped<INumberSeriesRepository, NumberSeriesRepository>();
 
         services.AddScoped<
             IUserRepository,
@@ -105,10 +118,6 @@ public static class DependencyInjection
         services.AddScoped<
             IHostelRepository,
             HostelRepository>();
-
-        services.AddScoped<
-            IHostelService,
-            HostelService>();
 
         services.AddScoped<
             IAttendanceRepository,

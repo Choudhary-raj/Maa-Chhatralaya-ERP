@@ -9,14 +9,14 @@ namespace MaaChhatralaya.Persistence;
 public sealed class UnitOfWork : IUnitOfWork
 {
     private readonly HostelDbContext _context;
-    private readonly ICurrentUserService _currentUserService;
+    private readonly ITenantExecutionContext _tenantExecutionContext;
 
     public UnitOfWork(
         HostelDbContext context,
-        ICurrentUserService currentUserService)
+        ITenantExecutionContext tenantExecutionContext)
     {
         _context = context;
-        _currentUserService = currentUserService;
+        _tenantExecutionContext = tenantExecutionContext;
     }
 
     public async Task ExecuteInTransactionAsync(Func<Task> operation)
@@ -27,7 +27,7 @@ public sealed class UnitOfWork : IUnitOfWork
 
         try
         {
-            var tenantId = _currentUserService.TenantId;
+            var tenantId = _tenantExecutionContext.TenantId;
             var tenantContext = tenantId > 0
                 ? tenantId.ToString(CultureInfo.InvariantCulture)
                 : string.Empty;

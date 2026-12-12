@@ -456,3 +456,103 @@ Pending acceptance:
 - 🟡 S0-06 Runtime execution pending. The PostgreSQL-backed baseline/isolation tests have not been run; runtime acceptance evidence remains outstanding.
 
 Sprint-0 exit is not declared complete until pipeline acceptance and S0-06 runtime verification are recorded.
+
+# Sprint-0 Closure
+
+Date: 2026-12-11
+
+Status: ✅ Completed
+
+Completed:
+- S0-04 Database Baseline
+- S0-05 Pipeline Skeleton
+- S0-06 Runtime Verification
+- S0-08 Secrets Governance
+- S0-10 Gap Analysis
+
+Validation:
+- PR Validation succeeded.
+- Build succeeded.
+- Secret scan succeeded.
+- NuGet audit succeeded.
+- PostgreSQL integration tests succeeded.
+- Migration safety succeeded.
+- PR gate succeeded.
+
+# Sprint-1 Security Hardening
+
+Date: 2026-12-11
+
+Status: ✅ Completed
+
+Completed:
+- JWT claim alignment.
+- Notification recipient ownership validation.
+- Tenant isolation evidence review.
+- Host startup stabilization.
+- Gitleaks false-positive handling.
+- Dependency vulnerability remediation.
+
+Validation:
+- DatabaseBaselineTests: 3/3 passed.
+- Authentication tests passed.
+- Host startup tests passed.
+- EmailDeliveryTests passed.
+- Full integration suite: 189 passed, 0 failed, 0 skipped.
+- PR Validation: succeeded.
+- PR #1 merged into main.
+
+Current focus:
+- Sprint-1 foundation implementation.
+
+# Local Foundation and Reliability Follow-up
+
+Date: 2026-12-12
+
+Status: implemented and validated locally; not a deployment record.
+
+Completed:
+- Added tenant execution context and fail-closed EF filters for 16 business entities.
+- Made both reminder workers process active tenants in separate tenant scopes.
+- Added transactional conditional claims for fee-due and promise-to-pay reminders, retaining notification recipient validation.
+- Removed the duplicate Infrastructure JWT token service while retaining the registered Application implementation.
+- Consolidated the design-time DbContext factory and required `ConnectionStrings__MigrationConnection`.
+- Removed three empty CI workflow placeholders; preserved the PR validation workflow.
+
+Validation:
+- Latest solution build: 0 warnings and 0 errors.
+- Latest reminder tests: 12 passed.
+- Latest full integration suite: 204 passed, 0 failed, 0 skipped.
+- Design-time EF tooling was verified with configured and missing migration connections; no persistent migration was applied.
+- Remaining workflows passed actionlint with the intentionally disabled staging condition excluded; the cleanup has not yet been validated by GitHub CI.
+
+PostgreSQL application-table RLS and deployment remain separate work. Mixed old and new reminder worker versions require coordinated rollout.
+
+# Development Database and Authentication Validation Closure
+
+Date: 2026-12-12
+
+Status: **Development login blocker CLOSED.**
+
+Completed:
+- Isolated Docker PostgreSQL on host port 5433 from Windows PostgreSQL on port 5432.
+- Created `maa_chhatralaya_ef_development` and configured Development User Secrets to target it, preserving legacy `maa_chhatralaya` and `compose_pgdata`.
+- Applied and verified all 23 existing migrations only in the new database, through `20261211155730_AddS004DatabaseBaseline`.
+- Implemented the opt-in Development Authentication Seeder with environment/database guards, current password hashing, normal tenant/trial creation and no existing-account resets.
+
+Validation:
+- Solution build: passed, 0 warnings and 0 errors.
+- Seed safety guards and existing JWT login regression: 8 passed, 0 failed.
+- Live login: HTTP 200; JWT and refresh token issued.
+- JWT and active-session validation: `/api/security/profile` returned HTTP 200 using the issued JWT.
+- SUPER_ADMIN authorization: `/api/User/admin-test` returned HTTP 200.
+- Database readiness: `/health/ready` returned HTTP 200 `Healthy`.
+- Verified one active matching refresh-token/session pair and unchanged seed counts on repeat startup.
+
+Evidence references:
+- [Development Authentication Seeder](MaaChhatralaya.API/Development/DevelopmentAuthenticationSeeder.cs)
+- [Development seed guard tests](MaaChhatralaya.IntegrationTests/DevelopmentAuthenticationSeedTests.cs)
+- [JWT login regression](MaaChhatralaya.IntegrationTests/AuthenticationJwtIntegrationTests.cs)
+- [Existing migration inventory](MaaChhatralaya.Persistence/Migrations)
+
+No legacy data, credentials, Staging or Production configuration were changed. Seed enablement was process-local, and temporary API processes were stopped. Earlier unseeded/unapplied statements remain historical milestones, not the current state of the new Development database.
