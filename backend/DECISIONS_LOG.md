@@ -715,10 +715,12 @@ Date: 2026-12-13
 
 Title: Staff and Employee Identifier Design
 
+Status: APPROVED
+
 Decision:
 - Staff and User are separate domain concepts; a staff member may exist without a login account.
-- The selected EmployeeCode format is `{TenantPrefix}-EMP-{Sequence}` with capacity for 44 characters.
-- The employee backfill source is unknown and requires separate investigation.
+- EmployeeCode format is `{TenantPrefix}-EMP-{Sequence}`.
+- EmployeeCode maximum length is 44 characters.
 
 Impact:
-Employee identifier type and formatting exist in the generic foundation, but a Staff entity and employee creation workflow are not implemented. Staff design and implementation remain future work; the 44-character decision differs from the earlier 30-character Staff data-design specification.
+The generic identifier foundation supports the Employee identifier type and formatting, but a Staff entity and employee creation workflow are not implemented. The earlier 30-character Staff data-design specification is superseded by this approved 44-character limit. The employee backfill source remains unknown and requires separate investigation.

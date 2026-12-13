@@ -75,6 +75,10 @@ public class HostelDbContext : DbContext
             .HasQueryFilter(entity =>
                 CurrentTenantId > 0 &&
                 entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Staff>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<BedAllocation>()
             .HasQueryFilter(entity =>
                 CurrentTenantId > 0 &&
@@ -117,6 +121,8 @@ public class HostelDbContext : DbContext
     }
 
     public DbSet<NumberSeries> NumberSeries => Set<NumberSeries>();
+
+    public DbSet<Staff> Staff => Set<Staff>();
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
