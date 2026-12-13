@@ -195,6 +195,73 @@ public sealed class StudentTenantIsolationTests
             item.EntityId == student.StudentId));
     }
 
+    [Theory]
+    [InlineData("room-branch")]
+    [InlineData("bed-room")]
+    public async Task Student_creation_rejects_mismatched_parent_references(
+        string mismatch)
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            _fixture.Data.Users["admin-a"]);
+        var source = _fixture.Data.StudentA;
+        long alternateRoomId;
+        long alternateBedId;
+
+        await using (var context = _fixture.CreateDbContext())
+        {
+            var branch = new Branch
+            {
+                TenantId = source.TenantId,
+                BranchCode = "BR-ALT",
+                BranchName = "Alternate branch",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow
+            };
+            context.Branches.Add(branch);
+            await context.SaveChangesAsync();
+
+            var room = new Room
+            {
+                TenantId = source.TenantId,
+                BranchId = branch.BranchId,
+                RoomNumber = "ALT-ROOM",
+                Capacity = 2,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow
+            };
+            context.Rooms.Add(room);
+            await context.SaveChangesAsync();
+            alternateRoomId = room.RoomId;
+
+            var bed = new Bed
+            {
+                TenantId = source.TenantId,
+                RoomId = room.RoomId,
+                BedNumber = "ALT-BED",
+                IsOccupied = false,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow
+            };
+            context.Beds.Add(bed);
+            await context.SaveChangesAsync();
+            alternateBedId = bed.BedId;
+        }
+
+        var request = mismatch == "room-branch"
+            ? CreateRequest(source.BranchId, alternateRoomId, alternateBedId)
+            : CreateRequest(source.BranchId, source.RoomId, alternateBedId);
+        var response = await client.PostAsJsonAsync("/api/Student", request);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("BUSINESS_RULE", error.GetProperty("ErrorCode").GetString());
+        await using var verify = _fixture.CreateDbContext();
+        Assert.False(await verify.Students.AnyAsync(
+            item => item.FullName == "New integration student"));
+    }
+
     [Fact]
     public async Task Student_creation_requires_a_preprovisioned_series()
     {

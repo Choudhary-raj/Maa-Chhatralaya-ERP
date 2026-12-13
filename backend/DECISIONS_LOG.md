@@ -668,3 +668,57 @@ Rules:
 - Access is limited to ADMIN and SUPER_ADMIN.
 - Audit logging is required.
 - Tenant is derived from the authenticated context.
+
+## Decision
+
+Date: 2026-12-13
+
+Title: Student Identifier Search
+
+Decision:
+- Student identifier search uses tenant-scoped, case-insensitive exact matching.
+- Foreign and missing StudentCodes return the same 404 response.
+
+Impact:
+StudentCode generation, storage, settings and search are implemented. The case-sensitive database uniqueness constraint does not prevent case-only duplicates; the search reports an error rather than selecting an arbitrary match. The earlier Student integration and settings deferrals are superseded for this workstream.
+
+## Decision
+
+Date: 2026-12-13
+
+Title: Student Admission Relationship Consistency
+
+Decision:
+- Student creation requires the selected Room to belong to the selected Branch and the selected Bed to belong to the selected Room.
+- Mismatched same-tenant references are rejected with a business-rule error; existing tenant-scoped not-found behavior for missing or foreign references is preserved.
+- Bed allocation remains a separate operation after Student creation.
+
+Impact:
+The admission service prevents inconsistent Branch → Room → Bed references without changing the schema or adding an admission feature. Focused integration regression cases cover both mismatched-parent cases.
+
+## Decision
+
+Date: 2026-12-13
+
+Title: Development Student Admission Validation
+
+Decision:
+- Validate the Student Identifier and admission workflow only against the isolated Development database.
+- Treat the applied `AddNumberSeriesConfigurationVersion` migration, generated StudentCode, Student record, BedAllocation, and Bed occupancy as verified for that database only.
+
+Impact:
+The live workflow completed for Student 2 (`MCH-STU-000002`) using Bed 2 (`A2`). This does not establish schema or workflow readiness in Staging or Production.
+
+## Decision
+
+Date: 2026-12-13
+
+Title: Staff and Employee Identifier Design
+
+Decision:
+- Staff and User are separate domain concepts; a staff member may exist without a login account.
+- The selected EmployeeCode format is `{TenantPrefix}-EMP-{Sequence}` with capacity for 44 characters.
+- The employee backfill source is unknown and requires separate investigation.
+
+Impact:
+Employee identifier type and formatting exist in the generic foundation, but a Staff entity and employee creation workflow are not implemented. Staff design and implementation remain future work; the 44-character decision differs from the earlier 30-character Staff data-design specification.

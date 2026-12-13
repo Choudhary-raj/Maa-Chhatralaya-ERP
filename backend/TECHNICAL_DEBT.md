@@ -659,3 +659,24 @@ Scope limits:
 - Earlier pending-migration statements remain applicable to environments not separately verified; this closure applies only to the new Development database.
 - Staging/Production alignment and legacy-schema compatibility remain separate work. Do not apply the initial EF migration chain to the populated legacy schema.
 - Temporary database-target diagnostics remain in place and require removal after diagnostics are complete; they are not part of the permanent authentication design.
+
+## Staff Foundation Design Decisions - 2026-12-13
+
+Status: Design reviewed; implementation and backfill source remain unverified or undecided.
+
+Staff and User are separate concepts. EmployeeCode is selected as `{TenantPrefix}-EMP-{Sequence}` with capacity for 44 characters; reconcile the older 30-character data-design specification before implementation.
+
+Resolve before Staff Foundation MVP implementation:
+- Initial scope, lifecycle transitions, rehire rules, exit and branch-transfer behavior.
+- Mapping Owner permissions to existing roles, read/write access, API versioning, pagination and filters.
+- Existing employee data source, import mapping, preservation of existing codes and duplicate handling.
+- Employee series provisioning, default prefix and settings ownership; case-insensitive uniqueness requirements.
+- Optional login creation or linking, session revocation, credential delivery, auto-lock and unlock policy.
+- Leave and handover behavior, field validation, retention and audit requirements.
+
+The repository does not yet contain a Staff entity or employee creation workflow. No Staff migration or backfill is authorized by this design record.
+
+## Student Identifier Operational Follow-up - 2026-12-13
+
+- Confirm and separately approve deployment of the configuration-version migration; at the last verified checkpoint it had not been applied to a persistent database.
+- Review case-only StudentCode duplicates and case-insensitive lookup performance before deciding whether a separately approved data or index change is needed.

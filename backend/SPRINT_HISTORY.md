@@ -556,3 +556,32 @@ Evidence references:
 - [Existing migration inventory](MaaChhatralaya.Persistence/Migrations)
 
 No legacy data, credentials, Staging or Production configuration were changed. Seed enablement was process-local, and temporary API processes were stopped. Earlier unseeded/unapplied statements remain historical milestones, not the current state of the new Development database.
+
+# Student Identifier Workstream - 2026-12-13
+
+The following workstream labels preserve the earlier sprint records and do not renumber the project-wide sprint history.
+
+## Sprint-1: Student Identifier Foundation
+
+Completed: NumberSeries, BusinessIdentifierGenerator, StudentCode generation and storage, and the StudentCode backfill migration. The approved local Development backfill produced `MCH-STU-000001` for the existing student.
+
+## Sprint-2: Student Identifier Settings
+
+Completed: tenant-scoped prefix settings, ADMIN/SUPER_ADMIN authorization, configuration-version concurrency checks and transactional audit. Existing codes and counters are preserved when the prefix changes. The settings migration was tested in disposable databases and had not been applied to a persistent database at the last verified checkpoint.
+
+## Sprint-3: Student Search by StudentCode
+
+Completed: tenant-scoped, case-insensitive exact lookup, identical 404 responses for foreign and missing codes, existing Student read authorization and Swagger documentation.
+
+Validation: the latest solution build passed with 0 warnings and 0 errors; the full suite passed 290 tests. The user reported that Swagger `GET /api/Student/by-code/MCH-STU-000001` returned HTTP 200; this was not independently rerun during documentation updates.
+
+## Student Admission End-to-End Validation - 2026-12-13
+
+Completed in the isolated Development database:
+- Applied and verified the approved `AddNumberSeriesConfigurationVersion` migration.
+- Restored Development admin authentication and created vacant Bed 2 (`A2`) in Room 101.
+- Created Student 2 with generated StudentCode `MCH-STU-000002`, then allocated Bed 2.
+- Verified the Student's Branch, Room, and Bed references, the active BedAllocation, and the Bed's occupied state.
+- Added Student creation checks for Room-to-Branch and Bed-to-Room consistency, with focused integration regression cases.
+
+Validation: the live admission and allocation workflow succeeded, readiness returned HTTP 200, and the solution build passed with 0 warnings and 0 errors. The full integration suite was not rerun for the hierarchy-validation changes. These results apply only to the isolated Development database and are not deployment evidence for other environments.

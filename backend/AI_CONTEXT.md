@@ -1209,3 +1209,16 @@ Status: **Development login blocker CLOSED.**
 - Evidence references: [Development Authentication Seeder](MaaChhatralaya.API/Development/DevelopmentAuthenticationSeeder.cs), [seed guard tests](MaaChhatralaya.IntegrationTests/DevelopmentAuthenticationSeedTests.cs), and [JWT login regression](MaaChhatralaya.IntegrationTests/AuthenticationJwtIntegrationTests.cs).
 
 Treat prior Development migration/login blockers as historical for this new database; do not reopen them without new evidence. This closure does not establish Staging or Production readiness. Seed credentials remain private in Development User Secrets, and enablement was not persisted.
+
+## Student Identifier Platform Continuity - 2026-12-13
+
+Completed locally:
+- StudentCode generation, storage and backfill; Student Identifier Settings; and exact, case-insensitive StudentCode search.
+- The approved local Development backfill produced `MCH-STU-000001`. The latest solution build passed with no warnings or errors and 290 tests passed.
+- User-reported Swagger validation: `GET /api/Student/by-code/MCH-STU-000001` returned HTTP 200.
+
+The settings configuration-version migration was tested in disposable databases; it had not been applied to a persistent database at the last verified checkpoint. Verify deployment state separately before rollout.
+
+Next planned work:
+- Staff Foundation Design, including unresolved decisions.
+- Staff Foundation MVP implementation after design and schema approval.

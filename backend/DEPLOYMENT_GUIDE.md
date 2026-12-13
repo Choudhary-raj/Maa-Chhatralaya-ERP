@@ -869,3 +869,10 @@ Before deploying this API, separately approve and apply `AddNumberSeriesConfigur
 `GET /api/Student/by-code/{studentCode}` performs an exact, case-insensitive lookup within the authenticated tenant. It uses the existing Student read roles: SUPER_ADMIN, ADMIN, WARDEN and ACCOUNTANT. Missing and foreign-tenant codes return the same 404 response. The Swagger operation documents the route and responses.
 
 The existing `(TenantId, StudentCode)` unique index is case-sensitive; the lookup can use its tenant portion but may not use its code portion for the case-insensitive comparison. Case-only duplicates within a tenant cause an error rather than returning an arbitrary student. No schema or index changes are included.
+
+### Student Identifier Rollout Checkpoint - 2026-12-13
+
+- The approved local Development rollout applied `AddNumberSeries` and `AddStudentCode`; its existing student was backfilled as `MCH-STU-000001`. Do not infer the migration state of other environments from this result.
+- Before applying `AddStudentCode` elsewhere, separately approve provisioning a Student series for every tenant with existing students. Record and verify each tenant, prefix and starting counter; the backfill advances counters and fails if a series is missing or exhausted. Student creation and settings also require an existing series.
+- The current NumberSeries model reads `ConfigurationVersion` as part of series operations, including StudentCode generation. Apply the separately approved `AddNumberSeriesConfigurationVersion` migration before deploying code that reads the updated model, not only before using the settings endpoints. At the last verified checkpoint this migration was tested only against disposable databases, not applied to a persistent database.
+- Latest local build: 0 warnings and 0 errors; 290 tests passed. The user reported Swagger `GET /api/Student/by-code/MCH-STU-000001` returned HTTP 200; it was not independently rerun during the documentation update.

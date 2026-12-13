@@ -539,3 +539,24 @@ Status: **Development login blocker CLOSED.**
 - Build passed with 0 warnings/errors. Focused validation passed 8/8 tests: 7 seed guards and the existing JWT login regression test. This is not a new full-suite result.
 
 Evidence references: [DevelopmentAuthenticationSeeder](MaaChhatralaya.API/Development/DevelopmentAuthenticationSeeder.cs), [seed guard tests](MaaChhatralaya.IntegrationTests/DevelopmentAuthenticationSeedTests.cs), and [JWT login regression test](MaaChhatralaya.IntegrationTests/AuthenticationJwtIntegrationTests.cs). Validation was local only; Staging and Production readiness are not established by this closure.
+
+## Student Identifier Platform - 2026-12-13
+
+### Current Completed Features
+
+- Student Identifier Foundation: tenant/type NumberSeries, BusinessIdentifierGenerator, StudentCode generation and storage.
+- Student Identifier Settings: authenticated tenant prefix read/update, concurrency protection and transactional audit.
+- Student Search: exact, case-insensitive StudentCode lookup scoped to the authenticated tenant.
+
+The identifier lifecycle supports **Generate → Store → Configure → Search**. The StudentCode backfill migration was completed in the approved local Development database; the existing student was verified as `MCH-STU-000001`.
+
+Validation: the latest solution build passed with 0 warnings and 0 errors; 290 tests passed. The user reported Swagger validation of `GET /api/Student/by-code/MCH-STU-000001` returning HTTP 200. This report was not independently rerun during documentation updates.
+
+## Student Admission Validation - 2026-12-13
+
+- Applied and verified `AddNumberSeriesConfigurationVersion` in the isolated Development database only. Do not infer migration state for other environments.
+- Restored Development admin authentication and completed one live admission: Bed 2 (`A2`), Student 2 (`MCH-STU-000002`), and active BedAllocation 2. Readback confirmed the Student references the expected Branch, Room, and Bed, and the allocated Bed is occupied.
+- Validated the separate API operations for Bed creation, Student creation, and Bed allocation, plus the resulting records and readiness. Solution build passed with 0 warnings and 0 errors.
+- Student creation now rejects a Room outside the selected Branch and a Bed outside the selected Room. Focused integration regression cases were added; the full integration suite was not rerun for this update.
+
+This evidence is local to the isolated Development database; it does not establish Staging or Production readiness.
