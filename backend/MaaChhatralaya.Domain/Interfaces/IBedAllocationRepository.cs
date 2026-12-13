@@ -16,6 +16,9 @@ public interface IBedAllocationRepository
         long allocationId,
         long tenantId);
 
+    Task<List<(BedAllocation Allocation, Bed? Bed, Room? Room, Branch? Branch)>>
+        GetHistoryByStudentIdAsync(long studentId, long tenantId);
+
     Task<BedAllocation?> GetActiveForUpdateAsync(
         long allocationId,
         long studentId,
@@ -23,6 +26,11 @@ public interface IBedAllocationRepository
 
     Task<bool> HasOtherActiveByBedIdAsync(
         long bedId,
+        long allocationId,
+        long tenantId);
+
+    Task<bool> HasOtherActiveByStudentIdAsync(
+        long studentId,
         long allocationId,
         long tenantId);
 

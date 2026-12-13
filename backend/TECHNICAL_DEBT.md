@@ -662,19 +662,19 @@ Scope limits:
 
 ## Staff Foundation Design Decisions - 2026-12-13
 
-Status: Staff core entity and migration generated; MVP design and backfill source remain open.
+Status: Staff core entity and migration generated; application-level EmployeeCode generation and `POST /api/staff` implemented and tested. Remaining Staff MVP design and backfill source remain open.
 
 Staff and User are separate concepts. The approved EmployeeCode format is `{TenantPrefix}-EMP-{Sequence}` with a maximum length of 44 characters; this supersedes the older 30-character data-design specification.
 
-Resolve before Staff Foundation MVP implementation:
+Remaining Staff MVP decisions:
 - Initial scope, lifecycle transitions, rehire rules, exit and branch-transfer behavior.
-- Mapping Owner permissions to existing roles, read/write access, API versioning, pagination and filters.
+- Remaining update/delete role access, API versioning, pagination and filters. Staff creation and list reads are restricted to `SUPER_ADMIN` and `ADMIN`; list results are tenant-scoped.
 - Existing employee data source, import mapping, preservation of existing codes and duplicate handling.
-- Employee series provisioning, default prefix and settings ownership; case-insensitive uniqueness requirements.
+- Automatic Employee series provisioning for new tenants, default prefix/settings ownership, and case-insensitive uniqueness requirements.
 - Optional login creation or linking, session revocation, credential delivery, auto-lock and unlock policy.
 - Leave and handover behavior, field validation, retention and audit requirements.
 
-The Staff entity and additive migration are generated but have not been applied to a database. No employee backfill or default Employee series provisioning is included; the existing employee-data source remains unknown.
+The Staff entity and additive migration are generated but have not been applied to a database. A guarded, one-time Development command provisions missing Employee series for existing tenants from their Student prefixes; this does not provision new tenants or add Employee settings. Update/delete APIs and employee backfill are not included. The existing employee-data source remains unknown.
 
 ## Student Identifier Operational Follow-up - 2026-12-13
 

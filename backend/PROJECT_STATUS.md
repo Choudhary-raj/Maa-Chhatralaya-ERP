@@ -560,3 +560,60 @@ Validation: the latest solution build passed with 0 warnings and 0 errors; 290 t
 - Student creation now rejects a Room outside the selected Branch and a Bed outside the selected Room. Focused integration regression cases were added; the full integration suite was not rerun for this update.
 
 This evidence is local to the isolated Development database; it does not establish Staging or Production readiness.
+
+## Staff Foundation API - 2026-12-13
+
+- Implemented authenticated `POST /api/staff` using the existing Staff service and EmployeeCode generation flow.
+- Request input is limited to required `FullName` (maximum 200 characters); response data includes `StaffId`, `EmployeeCode`, `FullName`, and the authenticated `TenantId`.
+- Creation is restricted to existing `SUPER_ADMIN` and `ADMIN` roles. No update/delete endpoints or schema changes were added.
+- Added a guarded, Development-only provisioning command for missing Employee NumberSeries. It uses each existing tenant's Student prefix, preserves existing series/counters, and reports tenants without a Student series.
+- The command ran against the isolated Development database: Tenant 1 (`DEV_AUTH`) was created with prefix `MCH` and `LastNumber=0`; a repeat run verified `AlreadyExists` without changing the counter.
+- Automatic provisioning for newly created tenants and deployment of the Staff migration remain separate prerequisites.
+
+Validation: Release solution build passed with 0 warnings and 0 errors. Focused Staff API, identifier, and tenant-isolation integration tests passed 43/43; the new provisioning integration tests passed 2/2 against disposable PostgreSQL.
+
+### Staff Read MVP
+
+- Added `GET /api/staff` for `SUPER_ADMIN` and `ADMIN`, returning StaffId, EmployeeCode, FullName, and TenantId in the existing response envelope.
+- Results are limited to the authenticated tenant, including SUPER_ADMIN requests. Empty results return an empty array.
+- No pagination, update/delete APIs, or schema changes were added.
+
+Validation: Release solution build passed with 0 warnings and 0 errors. Focused Staff API and identifier tests passed 12/12, including 5 new read cases covering created-record readback, cross-tenant exclusion, empty results, and role denial.
+
+### Staff-Branch Foundation
+
+- Added nullable Staff BranchId; unassigned records and existing Staff API payloads remain valid.
+- Staff creation validates any supplied BranchId through the tenant-scoped Branch repository before generating EmployeeCode.
+- Added a composite `(TenantId, BranchId)` foreign key, Branch alternate key, and Staff lookup index with restrictive deletion.
+- Generated `20261213163608_AddStaffBranchAssignment`; it has not been applied to Development or another persistent database. No transfer API, history, or automatic assignment was added.
+
+Validation: Release build passed with 0 warnings/errors. Staff API, identifier/branch relationship, and database baseline tests passed 19/19 in disposable PostgreSQL, including 4 new branch cases.
+
+### Student Transfer Application Foundation
+
+- Added `IStudentTransferService.TransferAsync(studentId, destinationBedId)` without an API.
+- One tenant transaction releases the source allocation/bed, creates the destination allocation, updates Student BranchId/RoomId/BedId, and records the audit event.
+- StudentCode, TenantId, CreatedAt, and prior allocation records are preserved. Student locks precede ordered bed locks and the source allocation lock.
+- Rejects inconsistent source allocations, foreign references, inactive destination hierarchy, occupied destinations, and transfer to the current bed.
+- No migration, transfer-history table, or persistent database changes were introduced.
+
+Validation: Release build passed with 0 warnings/errors; 42 focused transfer, bed-allocation concurrency, and Student tenant-isolation tests passed, including 12 new transfer cases.
+
+### Student Transfer API
+
+- Exposed `POST /api/students/{id}/transfer`, restricted to `SUPER_ADMIN`, `ADMIN`, and `WARDEN`, without changing existing Student routes.
+- Accepts positive `destinationBedId`; tenant identity comes from authentication.
+- Reuses the transfer service, returning permanent StudentCode and old/new BranchId, RoomId, and BedId in the existing API response envelope.
+- Placement snapshots are captured inside the locked transaction and returned only after commit. No schema, migration, or transfer-history changes were added.
+
+Validation: Release build passed with 0 warnings/errors; 57 focused transfer/API, allocation concurrency, Student isolation, and controller regression tests passed. Fourteen new API cases cover successful same/cross-branch transfers, unchanged StudentCode, occupied destinations, tenant isolation, authorization, and invalid input. Live Swagger execution was not performed.
+
+### Student Allocation History API
+
+- Added read-only `GET /api/students/{id}/allocation-history` for the approved `SUPER_ADMIN` and `ADMIN` roles.
+- Returns StudentCode with active and released allocations ordered by AllocatedDate, then AllocationId, including Bed/Room/Branch identifiers and display names.
+- Reuses the allocation repository and service. Tenant-filtered left joins preserve records with unavailable location references; details are nullable rather than exposing another tenant's data.
+- Location details reflect current referenced entities, not historical snapshots. The response is allocation history, not a guaranteed transfer-only ledger.
+- No schema, migration, or persistent database changes were introduced.
+
+Validation: Release build passed with 0 warnings/errors; 70 focused history, transfer, allocation concurrency, Student isolation, and controller tests passed, including 13 new history cases. Live Swagger validation remains separate.

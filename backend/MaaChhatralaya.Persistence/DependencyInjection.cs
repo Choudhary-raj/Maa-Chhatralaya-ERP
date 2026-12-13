@@ -54,6 +54,7 @@ public static class DependencyInjection
             TenantRepository>();
 
         services.AddScoped<INumberSeriesRepository, NumberSeriesRepository>();
+        services.AddScoped<IStaffRepository, StaffRepository>();
 
         services.AddScoped<
             IUserRepository,

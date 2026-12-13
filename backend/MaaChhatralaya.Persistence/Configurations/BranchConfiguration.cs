@@ -12,6 +12,8 @@ public class BranchConfiguration : IEntityTypeConfiguration<Branch>
 
         builder.HasKey(x => x.BranchId);
 
+        builder.HasAlternateKey(x => new { x.TenantId, x.BranchId });
+
         builder.Property(x => x.BranchCode)
             .HasMaxLength(50)
             .IsRequired();

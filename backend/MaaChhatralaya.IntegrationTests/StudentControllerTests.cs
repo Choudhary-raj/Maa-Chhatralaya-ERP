@@ -14,7 +14,8 @@ public sealed class StudentControllerTests
     public async Task Create_returns_generated_code_and_preserves_boolean_data()
     {
         var service = new StubStudentService();
-        var controller = new StudentController(service);
+        var controller = new StudentController(
+            service, new StubStudentTransferService(), new StubBedAllocationService());
 
         var result = await controller.Create(new CreateStudentRequest
         {
@@ -30,6 +31,20 @@ public sealed class StudentControllerTests
         Assert.True(response.Data);
         Assert.Equal("MCH-STU-000001", response.StudentCode);
         Assert.Equal(1, service.Created!.BranchId);
+    }
+
+    private sealed class StubBedAllocationService : IBedAllocationService
+    {
+        public Task AllocateBedAsync(long studentId, long bedId) => throw new NotSupportedException();
+        public Task CheckoutAsync(long studentId) => throw new NotSupportedException();
+        public Task<StudentAllocationHistoryResponse> GetHistoryAsync(long studentId) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class StubStudentTransferService : IStudentTransferService
+    {
+        public Task<StudentTransferResponse> TransferAsync(long studentId, long destinationBedId) =>
+            throw new NotSupportedException();
     }
 
     private sealed class StubStudentService : IStudentService

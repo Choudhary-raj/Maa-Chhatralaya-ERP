@@ -642,7 +642,7 @@ Implemented:
 - Migration
 - Tests
 
-Deferred:
+Deferred at foundation completion:
 - Student Integration
 - Employee Integration
 - Complaint Integration
@@ -650,7 +650,7 @@ Deferred:
 - Invoice Integration
 - Receipt Integration
 
-This decision supersedes the earlier implementation deferral for the foundation only; business workflow integrations remain deferred.
+StudentCode and Staff EmployeeCode generation integrations and `POST /api/staff` have since been implemented. A guarded, one-time Development operation provisions missing Employee series for existing tenants from each tenant's Student prefix; tenants without a Student series are reported and skipped. Automatic provisioning for new tenants, Employee settings, and Complaint, Visitor, Invoice, and Receipt integrations remain deferred.
 
 ## Decision
 
@@ -692,6 +692,8 @@ Decision:
 - Student creation requires the selected Room to belong to the selected Branch and the selected Bed to belong to the selected Room.
 - Mismatched same-tenant references are rejected with a business-rule error; existing tenant-scoped not-found behavior for missing or foreign references is preserved.
 - Bed allocation remains a separate operation after Student creation.
+- The Student transfer operation changes BranchId, RoomId, and BedId together with source release, destination allocation, occupancy, and audit logging in one tenant transaction. StudentCode, TenantId, and CreatedAt remain unchanged; existing allocation history is retained. `POST /api/students/{id}/transfer` exposes the service to the approved `SUPER_ADMIN`, `ADMIN`, and `WARDEN` roles and returns old/new placement captured inside the transaction, only after commit. No separate history table is included.
+- `GET /api/students/{id}/allocation-history` exposes existing active and released allocations to `SUPER_ADMIN` and `ADMIN` within the authenticated tenant. Current location references enrich the timeline; missing or foreign references yield nullable details without dropping records. This is allocation history, not a historical placement snapshot or a guaranteed transfer-only ledger.
 
 Impact:
 The admission service prevents inconsistent Branch → Room → Bed references without changing the schema or adding an admission feature. Focused integration regression cases cover both mismatched-parent cases.
@@ -721,6 +723,10 @@ Decision:
 - Staff and User are separate domain concepts; a staff member may exist without a login account.
 - EmployeeCode format is `{TenantPrefix}-EMP-{Sequence}`.
 - EmployeeCode maximum length is 44 characters.
+- `POST /api/staff` is restricted to the existing `SUPER_ADMIN` and `ADMIN` roles; TenantId comes from the authenticated context.
+- `GET /api/staff` uses the same approved roles and returns only the authenticated tenant's staff, with no cross-tenant SUPER_ADMIN bypass or pagination.
+- Staff has one optional current BranchId; existing records remain valid and unassigned. A composite tenant/branch foreign key prevents foreign-tenant assignment, and Staff creation checks branch existence within its tenant.
+- Branch transfers are deferred; future branch changes must preserve EmployeeCode. No assignment history or automatic assignment is included in this foundation.
 
 Impact:
-The generic identifier foundation supports the Employee identifier type and formatting, but a Staff entity and employee creation workflow are not implemented. The earlier 30-character Staff data-design specification is superseded by this approved 44-character limit. The employee backfill source remains unknown and requires separate investigation.
+The Staff application creation service and `POST /api/staff` generate and store EmployeeCode through the existing Employee NumberSeries and generator, within the tenant transaction. Missing Employee series for existing tenants can be provisioned through a guarded, one-time Development command using each tenant's Student prefix; this does not add automatic provisioning for new tenants or Employee settings. Employee backfill is not included. The earlier 30-character Staff data-design specification is superseded by this approved 44-character limit. The employee backfill source remains unknown and requires separate investigation.

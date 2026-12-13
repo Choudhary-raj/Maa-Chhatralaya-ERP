@@ -24,5 +24,11 @@ public sealed class StaffConfiguration : IEntityTypeConfiguration<Staff>
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(staff => new { staff.TenantId, staff.EmployeeCode })
             .IsUnique();
+        builder.HasOne<Branch>()
+            .WithMany()
+            .HasForeignKey(staff => new { staff.TenantId, staff.BranchId })
+            .HasPrincipalKey(branch => new { branch.TenantId, branch.BranchId })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(staff => new { staff.TenantId, staff.BranchId });
     }
 }

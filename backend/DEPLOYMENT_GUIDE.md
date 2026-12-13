@@ -876,3 +876,34 @@ The existing `(TenantId, StudentCode)` unique index is case-sensitive; the looku
 - Before applying `AddStudentCode` elsewhere, separately approve provisioning a Student series for every tenant with existing students. Record and verify each tenant, prefix and starting counter; the backfill advances counters and fails if a series is missing or exhausted. Student creation and settings also require an existing series.
 - The current NumberSeries model reads `ConfigurationVersion` as part of series operations, including StudentCode generation. Apply the separately approved `AddNumberSeriesConfigurationVersion` migration before deploying code that reads the updated model, not only before using the settings endpoints. At the last verified checkpoint this migration was tested only against disposable databases, not applied to a persistent database.
 - Latest local build: 0 warnings and 0 errors; 290 tests passed. The user reported Swagger `GET /api/Student/by-code/MCH-STU-000001` returned HTTP 200; it was not independently rerun during the documentation update.
+
+### Employee NumberSeries Provisioning
+
+The guarded `--provision-employee-series` command provisions only missing Employee series for existing tenants, using each tenant's Student series prefix. It preserves any existing Employee prefix and counter. A tenant without a Student series is reported and skipped, and the command exits unsuccessfully if any tenant is skipped.
+
+Run only in Development, from the `backend` directory, after building the solution:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+dotnet run --project MaaChhatralaya.API\MaaChhatralaya.API.csproj --configuration Release --no-build --no-launch-profile -- --provision-employee-series
+```
+
+The command rejects other environments and any database except `127.0.0.1:5433/maa_chhatralaya_ef_development`. It uses the application tenant context, repository, and transaction; no direct SQL provisioning is required. The approved Development run created Tenant 1's `MCH` Employee series at counter 0, and a repeat run confirmed it remained unchanged. This does not provision tenants created later or configure Staging/Production.
+
+### Staff-Branch Foundation Migration
+
+`20261213163608_AddStaffBranchAssignment` is generated only. It adds nullable `staff.BranchId`, a unique Branch alternate key on `(TenantId, BranchId)`, a Staff lookup index, and a restrictive composite foreign key. Existing Staff remain unassigned; EmployeeCodes are unchanged.
+
+Before a separately approved rollout, ensure the migration role owns both `staff` and `branches` (or has equivalent owner privileges), plan for schema locks, and coordinate application deployment: the updated Staff model reads BranchId even for unassigned records. This migration was validated only in disposable PostgreSQL; no persistent database was updated. Rolling it back removes stored branch assignments.
+
+### Student Transfer API Validation
+
+`POST /api/students/{id}/transfer` requires a session-backed JWT with `SUPER_ADMIN`, `ADMIN`, or `WARDEN`. The request is `{ "destinationBedId": 8 }` (replace 8 with a vacant active bed belonging to the same tenant). The Student must have a consistent active source allocation. The destination Room and Branch must also exist within that tenant and be active.
+
+Success returns HTTP 200 with unchanged StudentCode and old/new BranchId, RoomId, and BedId. Verify source release, destination allocation/occupancy, updated Student references, and audit logging. Invalid input returns 400, unavailable/foreign references return 404, and occupied or inconsistent state returns 409. The endpoint does not require a new migration; persistent execution requires separate approval. API integration tests passed in disposable PostgreSQL; live Swagger validation was not performed.
+
+### Student Allocation History API
+
+`GET /api/students/{id}/allocation-history` requires a session-backed JWT with `SUPER_ADMIN` or `ADMIN` and returns only the authenticated tenant's Student and allocation records. Success returns HTTP 200 with StudentCode and an `allocations` array ordered by AllocatedDate and AllocationId, including active and released records. A Student without allocations receives an empty array; a missing/foreign Student receives 404.
+
+BedNumber, RoomId/RoomNumber, and BranchId/BranchName are nullable when their tenant-scoped references are unavailable. Available display details reflect current entities, not historical snapshots. Inactive entities are not excluded from history. This is a read-only endpoint using existing allocation data; no new migration is required. Disposable integration validation passed; live Swagger validation was not performed.

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 
 using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Contracts;
@@ -14,11 +15,17 @@ namespace MaaChhatralaya.API.Controllers;
 public class StudentController : ControllerBase
 {
     private readonly IStudentService _studentService;
+    private readonly IStudentTransferService _transferService;
+    private readonly IBedAllocationService _allocationService;
 
     public StudentController(
-        IStudentService studentService)
+        IStudentService studentService,
+        IStudentTransferService transferService,
+        IBedAllocationService allocationService)
     {
         _studentService = studentService;
+        _transferService = transferService;
+        _allocationService = allocationService;
     }
 
     [Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN")]
@@ -46,6 +53,42 @@ public class StudentController : ControllerBase
             Message = "Student admitted successfully.",
             StudentCode = student.StudentCode
         });
+    }
+
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,WARDEN")]
+    [HttpPost("/api/students/{id:long}/transfer")]
+    [EndpointSummary("Transfer a student to another bed")]
+    [EndpointDescription("Transfers the authenticated tenant's student atomically and returns the old and new placement. StudentCode remains unchanged.")]
+    [ProducesResponseType(typeof(ApiResponse<StudentTransferResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Transfer(
+        [Range(typeof(long), "1", "9223372036854775807")] long id,
+        StudentTransferRequest request)
+    {
+        var response = await _transferService.TransferAsync(id, request.DestinationBedId);
+        return Ok(ApiResponse<StudentTransferResponse>.SuccessResponse(
+            response, "Student transferred successfully."));
+    }
+
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN")]
+    [HttpGet("/api/students/{id:long}/allocation-history")]
+    [EndpointSummary("View a student's allocation history")]
+    [EndpointDescription("Returns active and released allocations in chronological order within the authenticated tenant. Location details use current references and are null when unavailable.")]
+    [ProducesResponseType(typeof(ApiResponse<StudentAllocationHistoryResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> AllocationHistory(
+        [Range(typeof(long), "1", "9223372036854775807")] long id)
+    {
+        var response = await _allocationService.GetHistoryAsync(id);
+        return Ok(ApiResponse<StudentAllocationHistoryResponse>.SuccessResponse(
+            response, "Student allocation history retrieved successfully."));
     }
 
     [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]

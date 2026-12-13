@@ -24,6 +24,7 @@ using System.Threading.RateLimiting;
 using System.Net;
 using System.Globalization;
 using System.Text.Json;
+using Npgsql;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -325,7 +326,60 @@ builder.Services
             tags: new[] { "ready" },
             timeout: TimeSpan.FromSeconds(3));
 
-    var app = builder.Build();
+    await using var app = builder.Build();
+
+    if (args.Contains("--provision-employee-series", StringComparer.Ordinal))
+    {
+        if (!app.Environment.IsDevelopment())
+        {
+            throw new InvalidOperationException(
+                "Employee number series provisioning is restricted to Development.");
+        }
+
+        var database = new NpgsqlConnectionStringBuilder(
+            app.Configuration.GetConnectionString("DefaultConnection"));
+        if (database.Host != "127.0.0.1" ||
+            database.Port != 5433 ||
+            database.Database != "maa_chhatralaya_ef_development")
+        {
+            throw new InvalidOperationException(
+                "Employee number series provisioning requires the isolated Development database.");
+        }
+
+        List<long> tenantIds;
+        await using (var tenantScope = app.Services.CreateAsyncScope())
+        {
+            var tenantRepository = tenantScope.ServiceProvider
+                .GetRequiredService<MaaChhatralaya.Domain.Interfaces.ITenantRepository>();
+            tenantIds = (await tenantRepository.GetAllAsync())
+                .Select(tenant => tenant.TenantId)
+                .OrderBy(tenantId => tenantId)
+                .ToList();
+        }
+
+        var hasMissingStudentSeries = false;
+        foreach (var tenantId in tenantIds)
+        {
+            await using var tenantScope = app.Services.CreateAsyncScope();
+            var provisioningService = tenantScope.ServiceProvider
+                .GetRequiredService<IEmployeeNumberSeriesProvisioningService>();
+            var result = await provisioningService.ProvisionAsync(tenantId);
+
+            Console.WriteLine(
+                $"TenantId={result.TenantId}; Status={result.Status}; Prefix={result.Prefix ?? "<none>"}; LastNumber={result.LastNumber?.ToString(CultureInfo.InvariantCulture) ?? "<none>"}");
+            hasMissingStudentSeries |=
+                result.Status ==
+                MaaChhatralaya.Application.DTOs.NumberSeries.EmployeeNumberSeriesProvisioningStatus.StudentSeriesMissing;
+        }
+
+        if (tenantIds.Count == 0)
+        {
+            Console.WriteLine("No tenants found.");
+        }
+
+        Environment.ExitCode = hasMissingStudentSeries ? 1 : 0;
+        return;
+    }
 
     await DevelopmentAuthenticationSeeder.SeedAsync(
         app.Services,

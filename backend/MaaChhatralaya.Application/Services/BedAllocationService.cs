@@ -1,6 +1,7 @@
 using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.DTOs.Students;
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Domain.Interfaces;
 
@@ -206,6 +207,32 @@ public class BedAllocationService : IBedAllocationService
                 allocation.AllocationId,
                 $"Bed {bedId} checked out for student {studentId}.");
         });
+    }
+
+    public async Task<StudentAllocationHistoryResponse> GetHistoryAsync(long studentId)
+    {
+        var tenantId = GetTenantId();
+        var student = await _studentRepository.GetByIdAsync(studentId, tenantId)
+            ?? throw new NotFoundException("Student not found.");
+        var history = await _allocationRepository.GetHistoryByStudentIdAsync(studentId, tenantId);
+
+        return new StudentAllocationHistoryResponse
+        {
+            StudentCode = student.StudentCode,
+            Allocations = history.Select(row => new StudentAllocationHistoryEntry
+            {
+                AllocationId = row.Allocation.AllocationId,
+                BedId = row.Allocation.BedId,
+                BedNumber = row.Bed?.BedNumber,
+                RoomId = row.Room?.RoomId,
+                RoomNumber = row.Room?.RoomNumber,
+                BranchId = row.Branch?.BranchId,
+                BranchName = row.Branch?.BranchName,
+                AllocatedDate = row.Allocation.AllocatedDate,
+                ReleasedDate = row.Allocation.ReleasedDate,
+                IsActive = row.Allocation.IsActive
+            }).ToList()
+        };
     }
 
     private long GetTenantId()

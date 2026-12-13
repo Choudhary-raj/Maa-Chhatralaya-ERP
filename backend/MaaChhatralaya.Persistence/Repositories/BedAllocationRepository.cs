@@ -63,10 +63,50 @@ public class BedAllocationRepository
             item.IsActive);
     }
 
+    public Task<bool> HasOtherActiveByStudentIdAsync(
+        long studentId,
+        long allocationId,
+        long tenantId)
+    {
+        return _context.BedAllocations.AnyAsync(item =>
+            item.StudentId == studentId &&
+            item.AllocationId != allocationId &&
+            item.TenantId == tenantId &&
+            item.IsActive);
+    }
+
     public async Task AddAsync(
         BedAllocation allocation)
     {
         await _context.BedAllocations.AddAsync(allocation);
+    }
+
+    public async Task<List<(BedAllocation Allocation, Bed? Bed, Room? Room, Branch? Branch)>>
+        GetHistoryByStudentIdAsync(long studentId, long tenantId)
+    {
+        var rows = await (
+            from allocation in _context.BedAllocations
+            where allocation.StudentId == studentId && allocation.TenantId == tenantId
+            join bed in _context.Beds.Where(item => item.TenantId == tenantId)
+                on allocation.BedId equals bed.BedId into beds
+            from bed in beds.DefaultIfEmpty()
+            join room in _context.Rooms.Where(item => item.TenantId == tenantId)
+                on bed.RoomId equals room.RoomId into rooms
+            from room in rooms.DefaultIfEmpty()
+            join branch in _context.Branches.Where(item => item.TenantId == tenantId)
+                on room.BranchId equals branch.BranchId into branches
+            from branch in branches.DefaultIfEmpty()
+            orderby allocation.AllocatedDate, allocation.AllocationId
+            select new { Allocation = allocation, Bed = bed, Room = room, Branch = branch })
+            .AsNoTracking()
+            .ToListAsync();
+
+        var history = new List<(BedAllocation Allocation, Bed? Bed, Room? Room, Branch? Branch)>();
+        foreach (var row in rows)
+        {
+            history.Add((row.Allocation, row.Bed, row.Room, row.Branch));
+        }
+        return history;
     }
 
     public async Task SaveChangesAsync()

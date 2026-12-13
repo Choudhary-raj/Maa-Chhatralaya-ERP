@@ -152,6 +152,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             GRANT REFERENCES ("TenantId") ON TABLE public.tenants
                 TO maa_chhatralaya_migrator;
             ALTER TABLE public."Students" OWNER TO maa_chhatralaya_migrator;
+            ALTER TABLE public.branches OWNER TO maa_chhatralaya_migrator;
             ALTER DEFAULT PRIVILEGES FOR ROLE maa_chhatralaya_migrator
                 IN SCHEMA public GRANT USAGE ON TYPES
                 TO maa_chhatralaya_app;

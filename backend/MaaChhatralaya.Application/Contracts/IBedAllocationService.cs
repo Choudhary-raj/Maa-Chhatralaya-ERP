@@ -1,3 +1,5 @@
+using MaaChhatralaya.Application.DTOs.Students;
+
 namespace MaaChhatralaya.Application.Contracts;
 
 public interface IBedAllocationService
@@ -8,4 +10,6 @@ public interface IBedAllocationService
 
     Task CheckoutAsync(
         long studentId);
+
+    Task<StudentAllocationHistoryResponse> GetHistoryAsync(long studentId);
 }

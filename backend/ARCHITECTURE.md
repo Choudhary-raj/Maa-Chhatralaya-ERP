@@ -155,6 +155,8 @@ BedAllocation
 ↓
 Bed
 
+Student transfers use a dedicated application service and the existing tenant UnitOfWork. The service locks Student, both Beds in ascending BedId order, and the source allocation, then changes current Branch/Room/Bed references, allocations, occupancy, and audit records atomically. StudentCode and tenant identity remain unchanged. Checkout and allocation are not called as separate transactions. `POST /api/students/{id}/transfer` is a thin authenticated endpoint over this service; old/new placement is captured within the transaction and returned only after commit. No new history table is introduced.
+
 ---
 
 ## Finance
