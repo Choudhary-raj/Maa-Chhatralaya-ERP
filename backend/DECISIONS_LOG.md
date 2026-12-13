@@ -518,3 +518,207 @@ Treat the restore drill and monitoring signal implementation as completed work, 
 
 Impact:
 Documentation distinguishes implemented telemetry and verified recovery evidence from not-yet-deployed infrastructure. Restore measurements are retained by the operational evidence process rather than invented in source documentation.
+
+## Decision
+
+Date: 2026-12-11
+
+Title: Standardize JWT Tenant and Role Claims
+
+Decision:
+Standardize JWT claims on `tenantId` and `roleId`, while retaining a controlled legacy-claim fallback for compatible existing tokens.
+
+Impact:
+Tenant and role authorization checks use a consistent claim contract. Legacy tokens remain temporarily compatible while claim alignment removes ambiguity.
+
+## Decision
+
+Date: 2026-12-11
+
+Title: Notification Recipient Tenant Ownership
+
+Decision:
+Notification recipients must belong to the same tenant as the notification operation. Cross-tenant recipient references are rejected.
+
+Impact:
+Notification creation and worker-generated notifications preserve tenant ownership and prevent cross-tenant recipient use.
+
+## Decision
+
+Date: 2026-12-11
+
+Title: ADMIN as Tenant Notification Role
+
+Decision:
+Select `ADMIN` as the tenant-level notification role for notification authorization and routing decisions.
+
+Impact:
+Tenant notification operations have an explicit role boundary alongside `SUPER_ADMIN`, `WARDEN`, and existing notification roles.
+
+## Decision
+
+Date: 2026-12-11
+
+Title: Gitleaks False-Positive Governance
+
+Decision:
+Handle verified Gitleaks false-positive findings through fingerprints recorded in `.gitleaksignore`.
+
+Impact:
+Legitimate findings continue to be blocked while confirmed false positives are excluded consistently and auditable per fingerprint.
+
+## Decision
+
+Date: 2026-12-12
+
+Title: Tenant Execution and Reminder Claims
+
+Decision:
+Use a dedicated tenant execution context and fail-closed EF query filters for the selected business entities. Reminder workers enumerate active tenants and create a separate tenant scope for each; they do not use a global tenant bypass. Fee-due and promise-to-pay reminders conditionally claim eligible rows and create notifications in the same tenant transaction.
+
+Impact:
+Notification recipient validation remains mandatory. PostgreSQL application-table RLS is a separate phase, and older worker instances must not be assumed to follow the claim protocol.
+
+## Decision
+
+Date: 2026-12-12
+
+Title: Consolidate Token Service and Design-Time Factory
+
+Decision:
+Retain the registered Application JWT token service and a single design-time DbContext factory. EF design-time operations require an explicitly configured `ConnectionStrings__MigrationConnection`.
+
+Impact:
+The duplicate implementations are removed locally. Runtime database configuration is unchanged, and EF tooling fails explicitly when the migration connection is missing.
+
+## Decision
+
+Date: 2026-12-12
+
+Title: Remove Empty CI Workflow Placeholders
+
+Decision:
+Remove the empty backend-build, frontend-build and test workflow placeholders while preserving the existing PR validation workflow.
+
+Impact:
+The cleanup is local until shipped. It does not add main-push validation; GitHub checks and branch-protection dependencies require verification during the approved release process.
+
+## Decision
+
+Date: 2026-12-12
+
+Title: Tenant Configurable Business Identifier System
+
+Status: Approved For Future Implementation
+
+Priority: Sprint-2 Candidate
+
+Decision:
+- Every tenant (hostel) will have independent business identifier numbering.
+- Internal database primary keys remain unchanged.
+- Business identifiers are human-readable references only.
+- Hostel owners should be allowed to configure prefixes.
+- The default format should be prefix plus sequential number, for example `MCH-000001` and `MCH-000002`.
+- Uniqueness should be enforced per tenant.
+- Future support may include templates such as `{PREFIX}-{YEAR}-{SEQ}`.
+
+The design has been reviewed and accepted. Implementation is intentionally deferred until Student and related business workflows are more mature. Avoid premature implementation and revisit this decision during Sprint-2 planning.
+
+## Decision
+
+Date: 2026-12-12
+
+Title: Generic Business Identifier Foundation
+
+Status: Implemented
+
+Scope: Foundation Only
+
+Implemented:
+- IdentifierType
+- NumberSeries
+- Generator
+- Repository
+- Migration
+- Tests
+
+Deferred:
+- Student Integration
+- Employee Integration
+- Complaint Integration
+- Visitor Integration
+- Invoice Integration
+- Receipt Integration
+
+This decision supersedes the earlier implementation deferral for the foundation only; business workflow integrations remain deferred.
+
+## Decision
+
+Date: 2026-12-12
+
+Title: Student Identifier Settings Module
+
+Status: Approved For Sprint-2
+
+Design: Reviewed
+
+Rules:
+- Existing StudentCodes never change.
+- Prefix changes affect future students only.
+- Access is limited to ADMIN and SUPER_ADMIN.
+- Audit logging is required.
+- Tenant is derived from the authenticated context.
+
+## Decision
+
+Date: 2026-12-13
+
+Title: Student Identifier Search
+
+Decision:
+- Student identifier search uses tenant-scoped, case-insensitive exact matching.
+- Foreign and missing StudentCodes return the same 404 response.
+
+Impact:
+StudentCode generation, storage, settings and search are implemented. The case-sensitive database uniqueness constraint does not prevent case-only duplicates; the search reports an error rather than selecting an arbitrary match. The earlier Student integration and settings deferrals are superseded for this workstream.
+
+## Decision
+
+Date: 2026-12-13
+
+Title: Student Admission Relationship Consistency
+
+Decision:
+- Student creation requires the selected Room to belong to the selected Branch and the selected Bed to belong to the selected Room.
+- Mismatched same-tenant references are rejected with a business-rule error; existing tenant-scoped not-found behavior for missing or foreign references is preserved.
+- Bed allocation remains a separate operation after Student creation.
+
+Impact:
+The admission service prevents inconsistent Branch → Room → Bed references without changing the schema or adding an admission feature. Focused integration regression cases cover both mismatched-parent cases.
+
+## Decision
+
+Date: 2026-12-13
+
+Title: Development Student Admission Validation
+
+Decision:
+- Validate the Student Identifier and admission workflow only against the isolated Development database.
+- Treat the applied `AddNumberSeriesConfigurationVersion` migration, generated StudentCode, Student record, BedAllocation, and Bed occupancy as verified for that database only.
+
+Impact:
+The live workflow completed for Student 2 (`MCH-STU-000002`) using Bed 2 (`A2`). This does not establish schema or workflow readiness in Staging or Production.
+
+## Decision
+
+Date: 2026-12-13
+
+Title: Staff and Employee Identifier Design
+
+Decision:
+- Staff and User are separate domain concepts; a staff member may exist without a login account.
+- The selected EmployeeCode format is `{TenantPrefix}-EMP-{Sequence}` with capacity for 44 characters.
+- The employee backfill source is unknown and requires separate investigation.
+
+Impact:
+Employee identifier type and formatting exist in the generic foundation, but a Staff entity and employee creation workflow are not implemented. Staff design and implementation remain future work; the 44-character decision differs from the earlier 30-character Staff data-design specification.

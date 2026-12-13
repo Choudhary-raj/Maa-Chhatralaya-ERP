@@ -10,6 +10,9 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(
         this IServiceCollection services)
     {
+        services.AddScoped<IBusinessIdentifierGenerator, BusinessIdentifierGenerator>();
+        services.AddScoped<IStudentIdentifierSettingsService, StudentIdentifierSettingsService>();
+
         services.AddScoped<
             ITenantService,
             TenantService>();
@@ -25,6 +28,10 @@ public static class DependencyInjection
         services.AddScoped<
             IRoomService,
             RoomService>();
+
+        services.AddScoped<
+            IHostelService,
+            HostelService>();
 
         services.AddScoped<
             IJwtTokenService,

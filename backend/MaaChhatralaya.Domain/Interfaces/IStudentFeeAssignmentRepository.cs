@@ -18,5 +18,13 @@ public interface IStudentFeeAssignmentRepository
         GetAllActiveAsync(long tenantId);
 
     Task<List<StudentFeeAssignment>>
-        GetDueForReminderAsync(DateTime asOfDateUtc);
+        GetDueForReminderAsync(
+            DateTime asOfDateUtc,
+            long tenantId);
+
+    Task<bool> TryClaimReminderAsync(
+        long assignmentId,
+        long tenantId,
+        DateTime asOfDateUtc,
+        DateTime reminderSentAtUtc);
 }

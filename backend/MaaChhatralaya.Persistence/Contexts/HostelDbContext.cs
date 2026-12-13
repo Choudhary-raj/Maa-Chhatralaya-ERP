@@ -1,22 +1,122 @@
 using Microsoft.EntityFrameworkCore;
+using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Domain.Entities;
 
 namespace MaaChhatralaya.Persistence.Contexts;
 
 public class HostelDbContext : DbContext
 {
+    private static readonly ITenantExecutionContext NoTenantExecutionContext =
+        new NoTenantContext();
+
+    private readonly ITenantExecutionContext _tenantExecutionContext;
+
     public HostelDbContext(DbContextOptions<HostelDbContext> options)
-        : base(options)
+        : this(options, NoTenantExecutionContext)
     {
     }
+
+    public HostelDbContext(
+        DbContextOptions<HostelDbContext> options,
+        ITenantExecutionContext tenantExecutionContext)
+        : base(options)
+    {
+        _tenantExecutionContext = tenantExecutionContext;
+    }
+
+    public long CurrentTenantId => _tenantExecutionContext.TenantId;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(HostelDbContext).Assembly);
 
+        modelBuilder.Entity<Student>()
+            .Property(entity => entity.StudentCode)
+            .HasMaxLength(44)
+            .IsRequired();
+        modelBuilder.Entity<Student>()
+            .HasIndex(entity => new { entity.TenantId, entity.StudentCode })
+            .IsUnique();
+
+        modelBuilder.Entity<NumberSeries>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Bed>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<AuditLog>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Attendance>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Branch>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Notification>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<InventoryItem>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Room>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Student>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<BedAllocation>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Hostel>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<StudentFeeAssignment>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<FeeTransaction>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<RecoveryCase>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Complaint>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<FeeStructure>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Visitor>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+
         base.OnModelCreating(modelBuilder);
     }
+
+    private sealed class NoTenantContext : ITenantExecutionContext
+    {
+        public long TenantId => 0;
+    }
+
+    public DbSet<NumberSeries> NumberSeries => Set<NumberSeries>();
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
 

@@ -3,6 +3,7 @@ using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 
 using MaaChhatralaya.Domain.Entities;
+using MaaChhatralaya.Domain.Enums;
 using MaaChhatralaya.Domain.Interfaces;
 
 namespace MaaChhatralaya.Application.Services;
@@ -16,6 +17,7 @@ public class StudentService : IStudentService
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
     private readonly ISubscriptionService _subscriptionService;
+    private readonly IBusinessIdentifierGenerator _identifierGenerator;
 
     public StudentService(
         IStudentRepository studentRepository,
@@ -24,7 +26,8 @@ public class StudentService : IStudentService
         IBedRepository bedRepository,
         ICurrentUserService currentUserService,
         IAuditLogService auditLogService,
-        ISubscriptionService subscriptionService)
+        ISubscriptionService subscriptionService,
+        IBusinessIdentifierGenerator identifierGenerator)
     {
         _studentRepository = studentRepository;
         _branchRepository = branchRepository;
@@ -33,6 +36,7 @@ public class StudentService : IStudentService
         _currentUserService = currentUserService;
         _auditLogService = auditLogService;
         _subscriptionService = subscriptionService;
+        _identifierGenerator = identifierGenerator;
     }
 
     public async Task CreateAsync(Student student)
@@ -52,16 +56,30 @@ public class StudentService : IStudentService
             throw new NotFoundException("Branch not found.");
         }
 
-        if (await _roomRepository.GetByIdAsync(
-                student.RoomId, student.TenantId) is null)
+        var room = await _roomRepository.GetByIdAsync(
+            student.RoomId, student.TenantId);
+        if (room is null)
         {
             throw new NotFoundException("Room not found.");
         }
 
-        if (await _bedRepository.GetByIdAsync(
-                student.BedId, student.TenantId) is null)
+        if (room.BranchId != student.BranchId)
+        {
+            throw new BusinessRuleException(
+                "The room does not belong to the specified branch.");
+        }
+
+        var bed = await _bedRepository.GetByIdAsync(
+            student.BedId, student.TenantId);
+        if (bed is null)
         {
             throw new NotFoundException("Bed not found.");
+        }
+
+        if (bed.RoomId != student.RoomId)
+        {
+            throw new BusinessRuleException(
+                "The bed does not belong to the specified room.");
         }
 
         student.IsActive = true;
@@ -70,14 +88,18 @@ public class StudentService : IStudentService
         await _subscriptionService.ExecuteCreateWithinQuotaAsync(
             student.TenantId,
             SubscriptionQuota.Students,
-            () => _studentRepository.AddAsync(student));
-
-        await _auditLogService.LogAsync(
-            "Student",
-            "Create",
-            "Student",
-            student.StudentId,
-            $"Student '{student.FullName}' admitted.");
+            async () =>
+            {
+                student.StudentCode = await _identifierGenerator.GenerateAsync(
+                    IdentifierType.Student);
+                await _studentRepository.AddAsync(student);
+                await _auditLogService.LogAsync(
+                    "Student",
+                    "Create",
+                    "Student",
+                    student.StudentId,
+                    $"Student '{student.FullName}' admitted.");
+            });
     }
 
     public async Task<Student?> GetByIdAsync(
@@ -85,6 +107,14 @@ public class StudentService : IStudentService
     {
         return await _studentRepository.GetByIdAsync(
             studentId,
+            _currentUserService.TenantId);
+    }
+
+    public async Task<Student?> GetByCodeAsync(
+        string studentCode)
+    {
+        return await _studentRepository.GetByCodeAsync(
+            studentCode,
             _currentUserService.TenantId);
     }
 

@@ -72,7 +72,9 @@ public sealed class HostelTenantIsolationTests
 
         await using var context = _fixture.CreateDbContext();
         var own = await context.Hostels.SingleAsync(hostel => hostel.HostelId == hostelA);
-        var foreign = await context.Hostels.SingleAsync(hostel => hostel.HostelId == hostelB);
+        var foreign = await context.Hostels
+            .IgnoreQueryFilters()
+            .SingleAsync(hostel => hostel.HostelId == hostelB);
         Assert.Equal("Updated hostel", own.HostelName);
         Assert.Equal("UPDATED", own.HostelCode);
         Assert.Equal("Updated address", own.Address);
@@ -103,7 +105,9 @@ public sealed class HostelTenantIsolationTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await using var context = _fixture.CreateDbContext();
-        var created = await context.Hostels.SingleAsync(
+        var created = await context.Hostels
+            .IgnoreQueryFilters()
+            .SingleAsync(
             hostel => hostel.HostelCode == "PLATFORM");
         Assert.Equal(_fixture.Data.TenantB.TenantId, created.TenantId);
         Assert.Equal(HttpStatusCode.NotFound,
@@ -119,7 +123,10 @@ public sealed class HostelTenantIsolationTests
         var (_, hostelB) = await SeedHostelsAsync();
         await using var context = _fixture.CreateDbContext();
         var repository = new HostelRepository(context);
-        var foreign = await context.Hostels.AsNoTracking().SingleAsync(
+        var foreign = await context.Hostels
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(
             hostel => hostel.HostelId == hostelB);
         foreign.HostelName = "Attempted cross-tenant update";
 
@@ -128,7 +135,10 @@ public sealed class HostelTenantIsolationTests
         Assert.False(await repository.DeactivateAsync(
             hostelB, _fixture.Data.TenantA.TenantId));
 
-        var stored = await context.Hostels.AsNoTracking().SingleAsync(
+        var stored = await context.Hostels
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(
             hostel => hostel.HostelId == hostelB);
         Assert.Equal("Tenant B hostel", stored.HostelName);
         Assert.True(stored.IsActive);

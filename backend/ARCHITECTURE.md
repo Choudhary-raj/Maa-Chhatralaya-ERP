@@ -760,3 +760,16 @@ Reminder workers isolate ordinary execution failures so a failed run does not st
 ### Monitoring Signals
 
 Stable monitoring event names emit API, security, email, worker, and database-readiness signals. Grafana Cloud provisioning and a deployed operations dashboard remain infrastructure tasks, not application-instrumentation gaps.
+
+## Student Identifier Platform - 2026-12-13
+
+The implemented lifecycle is **Generate → Store → Configure → Search**:
+
+1. Student creation derives the tenant from authenticated context and invokes `IBusinessIdentifierGenerator` with `IdentifierType.Student` inside the existing creation transaction.
+2. `BusinessIdentifierGenerator` and the tenant-scoped NumberSeries repository lock the tenant/type series, advance its counter and format `{PREFIX}-STU-{SEQ}`. Student creation stores the resulting StudentCode and audit entry in the same transaction. The database enforces uniqueness on `(TenantId, StudentCode)`.
+3. ADMIN and SUPER_ADMIN use `GET` and `PUT /api/number-series/student` to read or update the tenant prefix. Updates lock the same series row, compare the configuration version and write the audit entry in the transaction. Existing codes and counters do not change; the new prefix applies to future students.
+4. `GET /api/Student/by-code/{studentCode}` applies existing Student read roles and searches within the authenticated tenant using case-insensitive exact matching. Foreign and missing codes return the same 404 response.
+
+The NumberSeries framework supports other identifier types, but Student is the only integrated business workflow. EF tenant filters and repository checks provide application-level isolation; application-table PostgreSQL RLS remains separate work. The current StudentCode unique index is case-sensitive, so case-only duplicates cause a search error rather than an arbitrary result.
+
+The StudentCode backfill was applied in the approved local Development database. The configuration-version migration had not been applied to a persistent database at the last verified checkpoint; rollout requires separate approval.

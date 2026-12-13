@@ -8,5 +8,7 @@ public interface ITenantRepository
 
     Task<IEnumerable<Tenant>> GetAllAsync();
 
+    Task<List<long>> GetActiveTenantIdsAsync();
+
     Task AddAsync(Tenant tenant);
 }

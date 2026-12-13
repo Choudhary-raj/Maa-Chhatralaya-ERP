@@ -185,6 +185,28 @@ Never:
 - Ignore security warnings
 - Disable protections without approval
 
+## AI TOOL ACCESS & REPOSITORY SECURITY GATE
+
+No AI platform, coding agent, autonomous development tool, or AI orchestration system may receive repository access until a documented AI Tool Readiness Review is complete.
+
+Repository access requires validation evidence, including secret scanning, code scanning, dependency scanning, repository review, and security checklist results.
+
+Critical security findings block approval. Least-privilege permissions shall be granted for the repository, workspace, project, branch, and environment.
+
+Trust is established through verification, not vendor reputation, popularity, marketing claims, or assumptions.
+
+A new review is required after major architecture, authentication, authorization, tenancy, infrastructure, deployment, or security changes.
+
+Security validation precedes convenience. Repository protection takes priority over development acceleration. No productivity gain justifies bypassing security controls.
+
+### Verification Before Access Rule
+
+No repository access decision shall be based solely on assumptions.
+
+Validation evidence must be reviewed before approving any new AI platform.
+
+Operational validation procedures, verification commands, checklists, and approval workflows shall be maintained in supporting security documents rather than within this constitution.
+
 ---
 
 # DATABASE PRINCIPLES
@@ -306,6 +328,91 @@ Then:
 3. Implement
 4. Validate
 5. Document
+
+---
+
+## EXECUTION OVER ANALYSIS PRINCIPLE
+
+Reviews must unlock a decision or implementation. A review that does not change a decision, unblock implementation, or identify an unresolved actionable risk is incomplete.
+
+Do not create repeated reports covering the same topic. Readiness reports, evidence reports, action plans, closure plans, and decision matrices must not be repeated unless they address a materially different scope or contain new evidence.
+
+After sufficient certainty is reached:
+
+1. Analyze
+2. Recommend
+3. Implement
+4. Validate
+5. Ship
+
+Avoid opening new investigations when the current blocker is already known. Prioritize implementation and validation of the known blocker over speculative alternatives.
+
+CI failures are actionable evidence and take priority over additional speculative review.
+
+- One failing check: identify one fix.
+- Implement that fix.
+- Push after the required approval.
+- Rerun the affected validation.
+- Repeat only for the next concrete failure.
+
+Do not repeatedly re-audit findings that are already closed. A closed finding is not reopened without new evidence or a documented regression.
+
+Use reports as decision tools, not as substitutes for implementation. Prefer a concise implementation plan with explicit acceptance criteria over additional review chains.
+
+Prefer shipping validated improvements over creating additional planning documents. Documentation must follow implementation and validation when work is complete, while implementation plans may precede approved implementation.
+
+Always distinguish:
+
+- **Review mode:** examine evidence, identify a decision or blocker, and stop when no new actionable result is possible.
+- **Implementation mode:** modify the approved scope, add focused tests, and prepare only the required validation.
+- **Release mode:** verify the approved release gates, review CI and PR evidence, and execute the approved release process.
+
+## LOOP PREVENTION RULE
+
+- If two or more reports already describe the same issue, create no additional report unless new evidence exists or the scope is materially different.
+- When an issue has a root cause, implementation plan, and validation strategy, further analysis requires explicit justification.
+- Avoid analysis paralysis.
+- Move to implementation after sufficient evidence.
+- Continue only enough analysis to identify the next concrete action, then implement and validate it.
+
+---
+
+## VALIDATION OVER ASSUMPTION RULE
+
+- Trust validation evidence over assumptions.
+- Repository checks, build results, test results, migration-safety checks, CI feedback, and PR findings take precedence over speculation.
+- Investigate only concrete discrepancies; do not reopen unrelated analysis.
+- When implementation and validation are complete, close the analysis phase and move forward.
+- Do not reopen a closed investigation unless new evidence exists.
+
+## REPORT COMPLETION RULE
+
+- Reports must lead to implementation.
+- Avoid repeated analysis of already understood problems.
+- A report is complete when it identifies:
+  - root cause
+  - actionable fix
+  - validation strategy
+- Reports are decision tools, not substitutes for implementation.
+- A report should end with an action.
+- A report must never become the action.
+
+## CI FEEDBACK PRINCIPLE
+
+- CI and PR feedback become the source of truth once available.
+- CI failures take priority over speculative review.
+- One failing check → one fix → push → rerun.
+- Move to the next check only after the current check passes or is conclusively blocked.
+- When CI, tests, and validation disagree with assumptions, trust the validation results.
+
+## ANALYSIS CLOSURE RULE
+
+- When sufficient evidence exists and a validated implementation path is known, stop creating additional reports and start executing.
+- Avoid creating root-cause reports, action plans, closure plans, decision matrices, and follow-up reports for the same issue unless new evidence appears.
+- Prefer:
+  Analyze → Decide → Implement → Validate → Ship
+  over:
+  Analyze → Report → Review → Matrix → New Report
 
 ---
 

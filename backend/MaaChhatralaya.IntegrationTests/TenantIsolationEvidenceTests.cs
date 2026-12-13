@@ -96,6 +96,8 @@ public sealed class TenantIsolationEvidenceTests
 
         await using var verify = _fixture.CreateDbContext();
         Assert.Equal("Contacted", (await verify.RecoveryCases.SingleAsync(x => x.Id == caseAId)).Status);
-        Assert.Equal("Pending", (await verify.RecoveryCases.SingleAsync(x => x.Id == caseBId)).Status);
+        Assert.Equal("Pending", (await verify.RecoveryCases
+            .IgnoreQueryFilters()
+            .SingleAsync(x => x.Id == caseBId)).Status);
     }
 }

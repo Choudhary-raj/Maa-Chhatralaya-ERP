@@ -39,11 +39,13 @@ public class StudentController : ControllerBase
 
         await _studentService.CreateAsync(student);
 
-        return Ok(
-            ApiResponse<bool>
-                .SuccessResponse(
-                    true,
-                    "Student admitted successfully."));
+        return Ok(new StudentCreateResponse
+        {
+            Success = true,
+            Data = true,
+            Message = "Student admitted successfully.",
+            StudentCode = student.StudentCode
+        });
     }
 
     [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]
@@ -67,6 +69,27 @@ public class StudentController : ControllerBase
                 .SuccessResponse(
                     student,
                     "Student retrieved successfully."));
+    }
+
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]
+    [HttpGet("by-code/{studentCode}")]
+    [EndpointSummary("Find a student by StudentCode")]
+    [EndpointDescription("Matches the entire StudentCode case-insensitively within the authenticated tenant. Foreign and missing codes return the same 404 response.")]
+    [ProducesResponseType(typeof(ApiResponse<Student>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetByCode(string studentCode)
+    {
+        var student = await _studentService.GetByCodeAsync(studentCode);
+
+        if (student is null)
+        {
+            return NotFound(ApiResponse<object>.FailureResponse("Student not found."));
+        }
+
+        return Ok(ApiResponse<Student>.SuccessResponse(
+            student, "Student retrieved successfully."));
     }
 
     [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]

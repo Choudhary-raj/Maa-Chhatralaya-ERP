@@ -1,3 +1,4 @@
+using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application.Contracts;
 
 using MaaChhatralaya.Domain.Entities;
@@ -13,14 +14,20 @@ public sealed class FeeDueReminderService
 
     private readonly INotificationRepository
         _notificationRepository;
+    private readonly ITenantExecutionContext _tenantExecutionContext;
+    private readonly IUnitOfWork _unitOfWork;
 
     public FeeDueReminderService(
         IStudentFeeAssignmentRepository repository,
-        INotificationRepository notificationRepository)
+        INotificationRepository notificationRepository,
+        ITenantExecutionContext tenantExecutionContext,
+        IUnitOfWork unitOfWork)
     {
         _repository = repository;
         _notificationRepository =
             notificationRepository;
+        _tenantExecutionContext = tenantExecutionContext;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<int>
@@ -28,42 +35,56 @@ public sealed class FeeDueReminderService
     {
         var today =
             DateTime.UtcNow.Date;
-
-        var dueAssignments =
-            await _repository.GetDueForReminderAsync(today);
-
-        foreach (var assignment in dueAssignments)
+        var tenantId = _tenantExecutionContext.TenantId;
+        if (tenantId <= 0)
         {
-            await _notificationRepository
-                .AddAsync(
-                    new Notification
-                    {
-                        TenantId =
-                            assignment.TenantId,
-
-                        UserId =
-                            assignment.CreatedByUserId,
-
-                        Title =
-                            "Fee Due Reminder",
-
-                        Message =
-                            $"Student ID {assignment.StudentId} fee is due."
-                    });
-
-            assignment.ReminderSentAt =
-                DateTime.UtcNow;
+            throw new InvalidOperationException(
+                "Tenant context is required to process fee reminders.");
         }
 
-        if (dueAssignments.Any())
+        var processed = 0;
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            await _notificationRepository
-                .SaveChangesAsync();
+            var dueAssignments =
+                await _repository.GetDueForReminderAsync(today, tenantId);
 
-            await _repository
-                .SaveChangesAsync();
-        }
+            foreach (var assignment in dueAssignments)
+            {
+                if (!await _repository.TryClaimReminderAsync(
+                        assignment.Id,
+                        tenantId,
+                        today,
+                        DateTime.UtcNow))
+                {
+                    continue;
+                }
 
-        return dueAssignments.Count;
+                await _notificationRepository
+                    .AddAsync(
+                        new Notification
+                        {
+                            TenantId =
+                                assignment.TenantId,
+
+                            UserId =
+                                assignment.CreatedByUserId,
+
+                            Title =
+                                "Fee Due Reminder",
+
+                            Message =
+                                $"Student ID {assignment.StudentId} fee is due."
+                        });
+
+                processed++;
+            }
+
+            if (processed > 0)
+            {
+                await _notificationRepository.SaveChangesAsync();
+            }
+        });
+
+        return processed;
     }
 }

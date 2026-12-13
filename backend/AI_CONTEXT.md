@@ -1195,3 +1195,30 @@ Outstanding operational-readiness work:
 - Pilot-customer onboarding readiness
 - Notification recipient ownership validation
 - Production backup automation
+
+## Development Authentication Validation Closure - 2026-12-12
+
+Status: **Development login blocker CLOSED.**
+
+- Development database alignment is complete. Docker PostgreSQL is isolated at `127.0.0.1:5433`; Development User Secrets target `maa_chhatralaya_ef_development`, not legacy `maa_chhatralaya`.
+- All 23 existing migrations were successfully applied and verified only in the new database, through `20261211155730_AddS004DatabaseBaseline`. Legacy data and `compose_pgdata` were preserved.
+- The opt-in Development Authentication Seeder creates minimal tenant/trial, SUPER_ADMIN role and admin-user data through existing services and current password hashing. It rejects non-Development environments and other database targets.
+- Build passed with 0 warnings/errors; focused seed safety and JWT login regression validation passed 8/8.
+- Live login issued JWT/refresh tokens with HTTP 200. The issued JWT passed active-session validation at `/api/security/profile` and SUPER_ADMIN authorization at `/api/User/admin-test`, both HTTP 200.
+- `/health/ready` returned HTTP 200 `Healthy`. One active matching refresh-token/session pair was verified, and repeat seed startup created no duplicates.
+- Evidence references: [Development Authentication Seeder](MaaChhatralaya.API/Development/DevelopmentAuthenticationSeeder.cs), [seed guard tests](MaaChhatralaya.IntegrationTests/DevelopmentAuthenticationSeedTests.cs), and [JWT login regression](MaaChhatralaya.IntegrationTests/AuthenticationJwtIntegrationTests.cs).
+
+Treat prior Development migration/login blockers as historical for this new database; do not reopen them without new evidence. This closure does not establish Staging or Production readiness. Seed credentials remain private in Development User Secrets, and enablement was not persisted.
+
+## Student Identifier Platform Continuity - 2026-12-13
+
+Completed locally:
+- StudentCode generation, storage and backfill; Student Identifier Settings; and exact, case-insensitive StudentCode search.
+- The approved local Development backfill produced `MCH-STU-000001`. The latest solution build passed with no warnings or errors and 290 tests passed.
+- User-reported Swagger validation: `GET /api/Student/by-code/MCH-STU-000001` returned HTTP 200.
+
+The settings configuration-version migration was tested in disposable databases; it had not been applied to a persistent database at the last verified checkpoint. Verify deployment state separately before rollout.
+
+Next planned work:
+- Staff Foundation Design, including unresolved decisions.
+- Staff Foundation MVP implementation after design and schema approval.

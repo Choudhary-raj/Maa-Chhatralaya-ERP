@@ -54,14 +54,37 @@ public sealed class StudentFeeAssignmentRepository
     }
 
     public async Task<List<StudentFeeAssignment>>
-        GetDueForReminderAsync(DateTime asOfDateUtc)
+        GetDueForReminderAsync(
+            DateTime asOfDateUtc,
+            long tenantId)
     {
         return await _context.StudentFeeAssignments
+                .AsNoTracking()
             .Where(x =>
+                x.TenantId == tenantId &&
                 x.IsActive &&
                 x.ReminderSentAt == null &&
                 x.DueDate.Date <= asOfDateUtc)
+            .OrderBy(x => x.Id)
             .ToListAsync();
     }
 
+    public async Task<bool> TryClaimReminderAsync(
+        long assignmentId,
+        long tenantId,
+        DateTime asOfDateUtc,
+        DateTime reminderSentAtUtc)
+    {
+        var updated = await _context.StudentFeeAssignments
+            .Where(x =>
+                x.Id == assignmentId &&
+                x.TenantId == tenantId &&
+                x.IsActive &&
+                x.ReminderSentAt == null &&
+                x.DueDate.Date <= asOfDateUtc)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.ReminderSentAt, reminderSentAtUtc));
+
+        return updated == 1;
+    }
 }

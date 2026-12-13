@@ -1,3 +1,4 @@
+using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application.Contracts;
 
 using MaaChhatralaya.Domain.Entities;
@@ -13,16 +14,22 @@ public sealed class PromiseToPayReminderService
 
     private readonly INotificationRepository
         _notificationRepository;
+    private readonly ITenantExecutionContext _tenantExecutionContext;
+    private readonly IUnitOfWork _unitOfWork;
 
     public PromiseToPayReminderService(
         IRecoveryCaseRepository recoveryRepository,
-        INotificationRepository notificationRepository)
+        INotificationRepository notificationRepository,
+        ITenantExecutionContext tenantExecutionContext,
+        IUnitOfWork unitOfWork)
     {
         _recoveryRepository =
             recoveryRepository;
 
         _notificationRepository =
             notificationRepository;
+        _tenantExecutionContext = tenantExecutionContext;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<int>
@@ -30,51 +37,56 @@ public sealed class PromiseToPayReminderService
     {
         var today =
             DateTime.UtcNow.Date;
-
-        var cases =
-            await _recoveryRepository
-                .GetAllAsync();
-
-        var dueCases =
-            cases.Where(x =>
-                x.PromiseToPayDate.HasValue &&
-                x.PromiseToPayDate.Value.Date == today &&
-                x.Status != "Recovered" &&
-                x.ReminderSentAt == null)
-            .ToList();
-
-        foreach (var recoveryCase in dueCases)
+        var tenantId = _tenantExecutionContext.TenantId;
+        if (tenantId <= 0)
         {
-            await _notificationRepository
-                .AddAsync(
-                    new Notification
-                    {
-                        TenantId =
-                            recoveryCase.TenantId,
-
-                        UserId =
-                            recoveryCase.CreatedByUserId,
-
-                        Title =
-                            "Promise To Pay Reminder",
-
-                        Message =
-                            $"Recovery case for Student ID {recoveryCase.StudentId} is due today."
-                    });
-
-            recoveryCase.ReminderSentAt =
-                DateTime.UtcNow;
+            throw new InvalidOperationException(
+                "Tenant context is required to process promise-to-pay reminders.");
         }
 
-        if (dueCases.Any())
+        var processed = 0;
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            await _notificationRepository
-                .SaveChangesAsync();
+            var dueCases = await _recoveryRepository
+                .GetDueForReminderAsync(today, tenantId);
 
-            await _recoveryRepository
-                .SaveChangesAsync();
-        }
+            foreach (var recoveryCase in dueCases)
+            {
+                if (!await _recoveryRepository.TryClaimReminderAsync(
+                        recoveryCase.Id,
+                        tenantId,
+                        today,
+                        DateTime.UtcNow))
+                {
+                    continue;
+                }
 
-        return dueCases.Count;
+                await _notificationRepository
+                    .AddAsync(
+                        new Notification
+                        {
+                            TenantId =
+                                recoveryCase.TenantId,
+
+                            UserId =
+                                recoveryCase.CreatedByUserId,
+
+                            Title =
+                                "Promise To Pay Reminder",
+
+                            Message =
+                                $"Recovery case for Student ID {recoveryCase.StudentId} is due today."
+                        });
+
+                processed++;
+            }
+
+            if (processed > 0)
+            {
+                await _notificationRepository.SaveChangesAsync();
+            }
+        });
+
+        return processed;
     }
 }

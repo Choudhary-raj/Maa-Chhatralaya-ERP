@@ -25,6 +25,15 @@ public class TenantRepository : ITenantRepository
         return await _context.Tenants.ToListAsync();
     }
 
+    public async Task<List<long>> GetActiveTenantIdsAsync()
+    {
+        return await _context.Tenants
+            .Where(tenant => tenant.IsActive)
+            .OrderBy(tenant => tenant.TenantId)
+            .Select(tenant => tenant.TenantId)
+            .ToListAsync();
+    }
+
     public async Task AddAsync(Tenant tenant)
     {
         await _context.Tenants.AddAsync(tenant);

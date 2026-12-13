@@ -436,6 +436,50 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.NumberSeries", b =>
+                {
+                    b.Property<long>("NumberSeriesId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("NumberSeriesId"));
+
+                    b.Property<long>("ConfigurationVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
+                    b.Property<int>("IdentifierType")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("LastNumber")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("NumberSeriesId");
+
+                    b.HasIndex("TenantId", "IdentifierType")
+                        .IsUnique();
+
+                    b.ToTable("number_series", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_number_series_configuration_version", "\"ConfigurationVersion\" > 0");
+
+                            t.HasCheckConstraint("CK_number_series_identifier_type", "\"IdentifierType\" BETWEEN 1 AND 6");
+
+                            t.HasCheckConstraint("CK_number_series_last_number", "\"LastNumber\" >= 0");
+
+                            t.HasCheckConstraint("CK_number_series_prefix", "\"Prefix\" ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$'");
+                        });
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.PasswordResetToken", b =>
                 {
                     b.Property<long>("PasswordResetTokenId")
@@ -642,10 +686,18 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.Property<long>("RoomId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("StudentCode")
+                        .IsRequired()
+                        .HasMaxLength(44)
+                        .HasColumnType("character varying(44)");
+
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint");
 
                     b.HasKey("StudentId");
+
+                    b.HasIndex("TenantId", "StudentCode")
+                        .IsUnique();
 
                     b.ToTable("Students");
                 });
@@ -1108,6 +1160,15 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.HasKey("VisitorId");
 
                     b.ToTable("Visitors");
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.NumberSeries", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.PasswordResetToken", b =>

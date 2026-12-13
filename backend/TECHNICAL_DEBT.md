@@ -537,11 +537,21 @@ Last Updated:
 
 ## Operational-Readiness Status
 
-- Integration tests: 171/171 passing.
+- Integration tests: 189/189 passing.
 - Application and security hardening: substantially implemented.
 - Restore drill: executed and verified; exact RPO/RTO evidence must remain attached to the operational restore record.
 - Monitoring: application instrumentation implemented; platform provisioning and dashboard deployment pending.
 - Production backup: drill evidence exists, but recurring automated production backup has not closed.
+
+# Open Sprint-1 Technical Debt
+
+The following items remain open:
+
+- **Outbox Pattern:** Delivery guarantees and reliable outbound-event processing are not implemented.
+- **Idempotency Foundation:** Request idempotency keys and replay protection are not established across relevant workflows.
+- **Permission Framework:** Fine-grained authorization beyond the current RBAC and tenant-boundary implementation remains pending.
+- **Production backup automation evidence:** A restore drill is complete, but recurring production backup automation evidence remains open.
+- **Test-host architecture follow-up:** Disposable test-host setup and host startup behavior require further architectural follow-up.
 
 # High Priority Technical Debt
 
@@ -610,3 +620,63 @@ configurable.
 The subscription data model, plan catalog, trial flow, quota checks, and SUPER_ADMIN management APIs are implemented. The generated `AddSubscriptionFoundation` migration is not applied; deploy it only through the controlled migration process.
 
 Pre-existing tenants are migrated to `Unassigned` with no plan and no quota enforcement. New tenants receive a 30-day Starter Trial, with quota enforcement beginning only after SUPER_ADMIN activation/plan assignment. Billing provider integration is not included. Starter/Professional annual prices and active-bed quota values remain provisional because no annual prices or bed limits were specified.
+
+## Local Foundation Follow-up - 2026-12-12
+
+Completed locally:
+- Fail-closed EF query filters for 16 business entities and tenant-scoped reminder worker execution.
+- Transactional conditional claims for fee-due and promise-to-pay reminders.
+- Duplicate JWT service and design-time DbContext factory cleanup; the remaining factory requires an explicit migration connection.
+- Removal of the three empty CI workflow placeholders without changing the PR validation workflow.
+
+Remaining:
+- PostgreSQL RLS enforcement and verification on application tables remain separate from the EF filter foundation. Authentication and platform entities need their existing special handling preserved.
+- Coordinate deployment of the reminder claim protocol across worker instances; older instances and direct writers can bypass it. Existing duplicate notifications are not repaired by these changes.
+- Confirm production secret usage and operational configuration through the approved security and deployment processes; local cleanup does not establish deployed state.
+- Verify the workflow cleanup in GitHub CI and confirm branch-protection dependencies. Main-push validation is not added by the cleanup.
+- Outbox delivery, idempotency, backup automation, monitoring deployment and safe staging rollout remain open.
+
+Latest local baseline: build passed with 0 warnings and 0 errors; 204 integration tests passed. This does not establish deployment or persistent database migration status.
+
+## Development Login Blocker - Closed 2026-12-12
+
+Status: **Development login blocker CLOSED.**
+
+Resolved for local Development:
+- Docker/Windows PostgreSQL port ambiguity was removed by isolating Docker on `127.0.0.1:5433`.
+- A separate EF-aligned `maa_chhatralaya_ef_development` database was created, preserving the incompatible legacy database and its data.
+- All 23 existing migrations were applied and verified in the new database. Login/security tables and required user columns are present.
+- The guarded, opt-in Development Authentication Seeder provides minimal authentication data through existing tenant/user services and current password hashing.
+
+Closure evidence:
+- Build passed without warnings/errors; focused seed/JWT regression tests passed 8/8.
+- Live login issued JWT/refresh tokens with HTTP 200.
+- Authenticated security profile and SUPER_ADMIN authorization returned HTTP 200.
+- Readiness returned HTTP 200 `Healthy`; an active matching refresh-token/session pair and repeat-seed idempotency were verified.
+- Evidence code: [seeder](MaaChhatralaya.API/Development/DevelopmentAuthenticationSeeder.cs), [guard tests](MaaChhatralaya.IntegrationTests/DevelopmentAuthenticationSeedTests.cs), [JWT regression test](MaaChhatralaya.IntegrationTests/AuthenticationJwtIntegrationTests.cs).
+
+Scope limits:
+- Earlier pending-migration statements remain applicable to environments not separately verified; this closure applies only to the new Development database.
+- Staging/Production alignment and legacy-schema compatibility remain separate work. Do not apply the initial EF migration chain to the populated legacy schema.
+- Temporary database-target diagnostics remain in place and require removal after diagnostics are complete; they are not part of the permanent authentication design.
+
+## Staff Foundation Design Decisions - 2026-12-13
+
+Status: Design reviewed; implementation and backfill source remain unverified or undecided.
+
+Staff and User are separate concepts. EmployeeCode is selected as `{TenantPrefix}-EMP-{Sequence}` with capacity for 44 characters; reconcile the older 30-character data-design specification before implementation.
+
+Resolve before Staff Foundation MVP implementation:
+- Initial scope, lifecycle transitions, rehire rules, exit and branch-transfer behavior.
+- Mapping Owner permissions to existing roles, read/write access, API versioning, pagination and filters.
+- Existing employee data source, import mapping, preservation of existing codes and duplicate handling.
+- Employee series provisioning, default prefix and settings ownership; case-insensitive uniqueness requirements.
+- Optional login creation or linking, session revocation, credential delivery, auto-lock and unlock policy.
+- Leave and handover behavior, field validation, retention and audit requirements.
+
+The repository does not yet contain a Staff entity or employee creation workflow. No Staff migration or backfill is authorized by this design record.
+
+## Student Identifier Operational Follow-up - 2026-12-13
+
+- Confirm and separately approve deployment of the configuration-version migration; at the last verified checkpoint it had not been applied to a persistent database.
+- Review case-only StudentCode duplicates and case-insensitive lookup performance before deciding whether a separately approved data or index change is needed.

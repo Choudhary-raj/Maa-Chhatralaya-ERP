@@ -9,6 +9,9 @@ public interface IStudentService
     Task<Student?> GetByIdAsync(
         long studentId);
 
+    Task<Student?> GetByCodeAsync(
+        string studentCode);
+
     Task<List<Student>> GetAllAsync();
 
     Task UpdateAsync(Student student);

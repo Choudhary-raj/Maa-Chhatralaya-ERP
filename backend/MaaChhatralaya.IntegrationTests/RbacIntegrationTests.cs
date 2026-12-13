@@ -156,6 +156,7 @@ public sealed class RbacIntegrationTests
         HttpStatusCode deactivateStatus)
     {
         await _fixture.ResetAndSeedAsync();
+        await _fixture.ProvisionStudentSeriesAsync(_fixture.Data.TenantA.TenantId);
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users[username]);
@@ -233,7 +234,9 @@ public sealed class RbacIntegrationTests
             storedStudent.Address);
         Assert.Equal(deactivateStatus != HttpStatusCode.OK, storedStudent.IsActive);
 
-        var storedForeignStudent = await context.Students.SingleAsync(
+        var storedForeignStudent = await context.Students
+            .IgnoreQueryFilters()
+            .SingleAsync(
             item => item.StudentId == foreignStudent.StudentId);
         Assert.Equal(foreignStudent.FullName, storedForeignStudent.FullName);
         Assert.Equal(foreignStudent.MobileNumber, storedForeignStudent.MobileNumber);
@@ -330,10 +333,12 @@ public sealed class RbacIntegrationTests
             stored.Address);
         Assert.Equal(mutationStatus != HttpStatusCode.OK, stored.IsActive);
         Assert.Equal(createStatus == HttpStatusCode.OK,
-            await verify.Hostels.AnyAsync(item =>
+            await verify.Hostels.IgnoreQueryFilters().AnyAsync(item =>
                 item.HostelCode == "PLATFORM-RBAC" &&
                 item.TenantId == _fixture.Data.TenantB.TenantId));
-        var foreign = await verify.Hostels.SingleAsync(item => item.HostelId == foreignHostelId);
+        var foreign = await verify.Hostels
+            .IgnoreQueryFilters()
+            .SingleAsync(item => item.HostelId == foreignHostelId);
         Assert.Equal("Foreign RBAC hostel", foreign.HostelName);
         Assert.True(foreign.IsActive);
     }
@@ -358,6 +363,7 @@ public sealed class RbacIntegrationTests
             var otherStudent = new Student
             {
                 TenantId = source.TenantId,
+                StudentCode = "SEED-STU-000002",
                 BranchId = source.BranchId,
                 RoomId = source.RoomId,
                 BedId = availableBed.BedId,
@@ -496,9 +502,13 @@ public sealed class RbacIntegrationTests
         Assert.Equal(allowed ? "RBAC updated room" : "A-101", storedRoom.RoomNumber);
         Assert.Equal(!allowed, storedRoom.IsActive);
         Assert.Equal(foreignBed.BedNumber,
-            (await verify.Beds.SingleAsync(item => item.BedId == foreignBed.BedId)).BedNumber);
+            (await verify.Beds
+                .IgnoreQueryFilters()
+                .SingleAsync(item => item.BedId == foreignBed.BedId)).BedNumber);
         Assert.Equal("B-101",
-            (await verify.Rooms.SingleAsync(item => item.RoomId == foreignStudent.RoomId)).RoomNumber);
+            (await verify.Rooms
+                .IgnoreQueryFilters()
+                .SingleAsync(item => item.RoomId == foreignStudent.RoomId)).RoomNumber);
     }
 
     [Theory]
@@ -524,9 +534,11 @@ public sealed class RbacIntegrationTests
                 .Select(item => item.VisitorId).SingleAsync();
             complaintId = await context.Complaints.Where(item => item.TenantId == tenantId)
                 .Select(item => item.ComplaintId).SingleAsync();
-            foreignVisitorId = await context.Visitors.Where(item => item.TenantId == _fixture.Data.TenantB.TenantId)
+            foreignVisitorId = await context.Visitors.IgnoreQueryFilters()
+                .Where(item => item.TenantId == _fixture.Data.TenantB.TenantId)
                 .Select(item => item.VisitorId).SingleAsync();
-            foreignComplaintId = await context.Complaints.Where(item => item.TenantId == _fixture.Data.TenantB.TenantId)
+            foreignComplaintId = await context.Complaints.IgnoreQueryFilters()
+                .Where(item => item.TenantId == _fixture.Data.TenantB.TenantId)
                 .Select(item => item.ComplaintId).SingleAsync();
         }
 
@@ -818,7 +830,9 @@ public sealed class RbacIntegrationTests
         await using var verify = _fixture.CreateDbContext();
         Assert.True((await verify.Notifications.SingleAsync(item => item.NotificationId == ownId)).IsRead);
         Assert.False((await verify.Notifications.SingleAsync(item => item.NotificationId == otherId)).IsRead);
-        Assert.False((await verify.Notifications.SingleAsync(item => item.NotificationId == foreignId)).IsRead);
+        Assert.False((await verify.Notifications
+            .IgnoreQueryFilters()
+            .SingleAsync(item => item.NotificationId == foreignId)).IsRead);
         Assert.Equal(createStatus == HttpStatusCode.OK,
             await verify.Notifications.AnyAsync(item => item.Title == "RBAC notification" && item.TenantId == caller.TenantId));
     }

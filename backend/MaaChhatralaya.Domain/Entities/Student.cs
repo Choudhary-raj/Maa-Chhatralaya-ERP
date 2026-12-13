@@ -6,6 +6,8 @@ public class Student
 
     public long TenantId { get; set; }
 
+    public string StudentCode { get; set; } = string.Empty;
+
     public long BranchId { get; set; }
 
     public long RoomId { get; set; }

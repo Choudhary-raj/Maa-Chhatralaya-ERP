@@ -184,38 +184,29 @@ public sealed class AuthenticationJwtIntegrationTests
     [Theory]
     [InlineData(0L)]
     [InlineData(-1L)]
-    public void Jwt_generators_reject_nonpositive_session_ids(long sessionId)
+    public void Jwt_generator_rejects_nonpositive_session_ids(long sessionId)
     {
         var options = Options.Create(new JwtSettings());
         var user = new MaaChhatralaya.Domain.Entities.User();
-        IJwtTokenService application =
+        IJwtTokenService generator =
             new MaaChhatralaya.Application.Services.JwtTokenService(options);
-        IJwtTokenService infrastructure =
-            new MaaChhatralaya.Infrastructure.Services.JwtTokenService(options);
 
-        Assert.Throws<InvalidOperationException>(() => application.GenerateToken(user, sessionId));
-        Assert.Throws<InvalidOperationException>(() => infrastructure.GenerateToken(user, sessionId));
+        Assert.Throws<InvalidOperationException>(() => generator.GenerateToken(user, sessionId));
     }
 
     [Fact]
-    public async Task Jwt_generators_include_the_required_session_id()
+    public async Task Registered_jwt_generator_includes_the_required_session_id()
     {
         await _fixture.ResetAndSeedAsync();
         using var factory = new ApiFactory(_fixture.ConnectionString);
-        var options = factory.Services.GetRequiredService<IOptions<JwtSettings>>();
         var user = _fixture.Data.Users["accountant-a"];
-        IJwtTokenService[] generators =
-        [
-            new MaaChhatralaya.Application.Services.JwtTokenService(options),
-            new MaaChhatralaya.Infrastructure.Services.JwtTokenService(options)
-        ];
+        using var scope = factory.Services.CreateScope();
+        var generator = scope.ServiceProvider.GetRequiredService<IJwtTokenService>();
 
-        foreach (var generator in generators)
-        {
-            var token = new JwtSecurityTokenHandler().ReadJwtToken(
-                generator.GenerateToken(user, 42));
-            Assert.Equal("42", token.Claims.Single(claim => claim.Type == "sessionId").Value);
-        }
+        Assert.IsType<MaaChhatralaya.Application.Services.JwtTokenService>(generator);
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(
+            generator.GenerateToken(user, 42));
+        Assert.Equal("42", token.Claims.Single(claim => claim.Type == "sessionId").Value);
     }
 
     [Fact]

@@ -15,6 +15,7 @@ using MaaChhatralaya.Infrastructure.Services;
 
 using MaaChhatralaya.API.Middlewares;
 using MaaChhatralaya.API.HealthChecks;
+using MaaChhatralaya.API.Development;
 using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application;
@@ -244,6 +245,11 @@ builder.Services
     builder.Services.AddScoped<
         ICurrentUserService,
         CurrentUserService>();
+    builder.Services.AddScoped<RequestTenantExecutionContext>();
+    builder.Services.AddScoped<ITenantExecutionContext>(
+        provider => provider.GetRequiredService<RequestTenantExecutionContext>());
+    builder.Services.AddScoped<IBackgroundTenantExecutionContext>(
+        provider => provider.GetRequiredService<RequestTenantExecutionContext>());
 
     builder.Services.Configure<JwtSettings>(
         builder.Configuration
@@ -320,6 +326,11 @@ builder.Services
             timeout: TimeSpan.FromSeconds(3));
 
     var app = builder.Build();
+
+    await DevelopmentAuthenticationSeeder.SeedAsync(
+        app.Services,
+        app.Environment,
+        app.Configuration);
 
     app.UseMiddleware<ForwardedHeaderAuditMiddleware>();
 
