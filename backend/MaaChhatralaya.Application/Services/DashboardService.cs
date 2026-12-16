@@ -11,19 +11,34 @@ public class DashboardService
 {
     private readonly IDashboardRepository _repository;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IFeeBalanceService _balanceService;
+    private readonly IUnitOfWork _unitOfWork;
 
     public DashboardService(
         IDashboardRepository repository,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IFeeBalanceService balanceService,
+        IUnitOfWork unitOfWork)
     {
         _repository = repository;
         _currentUserService = currentUserService;
+        _balanceService = balanceService;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<DashboardSummaryDto>
     GetSummaryAsync()
+    {
+        DashboardSummaryDto? result = null;
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+            result = await GetSummaryCoreAsync(), System.Data.IsolationLevel.RepeatableRead);
+        return result ?? throw new InvalidOperationException("The dashboard summary did not complete.");
+    }
+
+    private async Task<DashboardSummaryDto> GetSummaryCoreAsync()
 {
     var tenantId = GetTenantId();
+    var balances = await _balanceService.GetBalancesAsync(tenantId);
 
     var totalBeds =
         await _repository.GetTotalBedsAsync(
@@ -86,9 +101,11 @@ if (totalStudentsForAttendance > 0)
         OccupancyPercentage =
             occupancyPercentage,
 
-        TotalCollection =
-            await _repository.GetTotalCollectionAsync(
-                tenantId),
+        TotalCollection = balances.Sum(item => item.TotalPayments),
+        LegacyPaymentAmount = balances.Sum(item => item.LegacyPaymentAmount),
+        UnallocatedCredit = balances.Sum(item => item.UnallocatedCredit),
+        UnknownLegacyAmount = balances.Sum(item => item.UnknownLegacyAmount),
+        UnknownAssignmentCount = balances.Sum(item => item.UnknownAssignmentCount),
 
         TransactionCount =
             await _repository.GetTransactionCountAsync(
@@ -113,18 +130,10 @@ public async Task<OutstandingFeeDashboardDto>
 {
 var tenantId = GetTenantId();
 
-    var assigned =
-        await _repository
-        .GetTotalAssignedAmountAsync(
-            tenantId);
-
-    var collected =
-        await _repository
-        .GetTotalCollectedAmountAsync(
-            tenantId);
-
-    var outstanding =
-        assigned - collected;
+    var balances = await _balanceService.GetBalancesAsync(tenantId);
+    var assigned = balances.Sum(item => item.AssignedAmount);
+    var collected = balances.Sum(item => item.TotalPayments);
+    var allocated = balances.Sum(item => item.AllocatedAmount);
 
     decimal recovery = 0;
 
@@ -132,7 +141,7 @@ var tenantId = GetTenantId();
     {
         recovery =
             Math.Round(
-                (collected * 100) / assigned,
+                (allocated * 100) / assigned,
                 2);
     }
 
@@ -145,15 +154,18 @@ var tenantId = GetTenantId();
             collected,
 
         TotalOutstandingAmount =
-            outstanding,
+            balances.Sum(item => item.OutstandingAmount),
 
         TotalDefaulters =
-            await _repository
-                .GetTotalDefaultersAsync(
-                    tenantId),
+            balances.Count(item => item.OutstandingAmount > 0),
 
         RecoveryPercentage =
-            recovery
+            recovery,
+        AllocatedAmount = allocated,
+        UnknownLegacyAmount = balances.Sum(item => item.UnknownLegacyAmount),
+        UnknownAssignmentCount = balances.Sum(item => item.UnknownAssignmentCount),
+        UnallocatedCredit = balances.Sum(item => item.UnallocatedCredit),
+        LegacyPaymentAmount = balances.Sum(item => item.LegacyPaymentAmount)
     };
 }
 

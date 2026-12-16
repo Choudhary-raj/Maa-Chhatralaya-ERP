@@ -22,4 +22,6 @@ public interface IReportService
     Task<List<FeeDefaulterReportDto>>
         GetFeeDefaultersReportAsync();
 
+    Task<BranchOutstandingReportDto> GetBranchOutstandingAsync();
+
 }

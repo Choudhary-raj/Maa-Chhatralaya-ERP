@@ -11,4 +11,10 @@ public sealed class OutstandingFeeDashboardDto
     public int TotalDefaulters { get; set; }
 
     public decimal RecoveryPercentage { get; set; }
+
+    public decimal AllocatedAmount { get; set; }
+    public decimal UnknownLegacyAmount { get; set; }
+    public int UnknownAssignmentCount { get; set; }
+    public decimal UnallocatedCredit { get; set; }
+    public decimal LegacyPaymentAmount { get; set; }
 }

@@ -26,12 +26,17 @@ public sealed class FeeAssignmentService
     private readonly IAuditLogService
         _auditLogService;
 
+    private readonly IAssignmentOwnershipService _ownershipService;
+    private readonly IUnitOfWork _unitOfWork;
+
     public FeeAssignmentService(
         IStudentFeeAssignmentRepository repository,
         IStudentRepository studentRepository,
         IFeeStructureRepository feeStructureRepository,
         ICurrentUserService currentUserService,
-        IAuditLogService auditLogService)
+        IAuditLogService auditLogService,
+        IAssignmentOwnershipService ownershipService,
+        IUnitOfWork unitOfWork)
     {
         _repository = repository;
         _studentRepository = studentRepository;
@@ -42,6 +47,8 @@ public sealed class FeeAssignmentService
 
         _auditLogService =
             auditLogService;
+        _ownershipService = ownershipService;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task AssignAsync(
@@ -49,68 +56,53 @@ public sealed class FeeAssignmentService
     {
         var tenantId = GetTenantId();
 
-        var student =
-            await _studentRepository.GetByIdAsync(
-                request.StudentId,
-                tenantId);
-
-        if (student is null)
+        if (request.BranchId <= 0)
         {
-            throw new NotFoundException(
-                "Student not found.");
+            throw new BusinessRuleException("A valid owning branch is required.");
         }
 
-        var feeStructure =
-            await _feeStructureRepository.GetByIdAsync(
-                request.FeeStructureId,
-                tenantId);
-
-        if (feeStructure is null)
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            throw new NotFoundException(
-                "Fee structure not found.");
-        }
+            var student = await _studentRepository.GetByIdForUpdateAsync(
+                request.StudentId, tenantId);
+            if (student is null)
+            {
+                throw new NotFoundException("Student not found.");
+            }
 
-        var assignment =
-            new StudentFeeAssignment
+            var feeStructure = await _feeStructureRepository.GetByIdAsync(
+                request.FeeStructureId, tenantId);
+            if (feeStructure is null)
+            {
+                throw new NotFoundException("Fee structure not found.");
+            }
+
+            var createdAt = DateTime.UtcNow;
+            var assignment = new StudentFeeAssignment
             {
                 TenantId = tenantId,
-
-                StudentId =
-                    request.StudentId,
-
-                FeeStructureId =
-                    request.FeeStructureId,
-
-                AssignedAmount =
-                    request.AssignedAmount,
-
-                EffectiveFrom =
-                    DateTime.UtcNow,
-
-                DueDate =
-                    request.DueDate,
-
+                StudentId = request.StudentId,
+                FeeStructureId = request.FeeStructureId,
+                AssignedAmount = request.AssignedAmount,
+                EffectiveFrom = createdAt,
+                DueDate = request.DueDate,
                 ReminderSentAt = null,
-
-                CreatedByUserId =
-                    _currentUserService.UserId,
-
+                CreatedByUserId = _currentUserService.UserId,
                 IsActive = true
             };
 
-        await _repository.AddAsync(
-            assignment);
+            await _repository.AddAsync(assignment);
+            await _repository.SaveChangesAsync();
+            await _ownershipService.CreateAsync(assignment.Id, request.BranchId, createdAt);
 
-        await _repository.SaveChangesAsync();
-
-        await _auditLogService.LogAsync(
-            moduleName: "Fee",
-            actionName: "Assign",
-            entityName: "StudentFeeAssignment",
-            entityId: assignment.Id,
-            description:
-                $"Fee structure {assignment.FeeStructureId} assigned to student {assignment.StudentId}");
+            await _auditLogService.LogAsync(
+                moduleName: "Fee",
+                actionName: "Assign",
+                entityName: "StudentFeeAssignment",
+                entityId: assignment.Id,
+                description:
+                    $"Fee structure {assignment.FeeStructureId} assigned to student {assignment.StudentId}; owning branch {request.BranchId}.");
+        });
     }
 
     private long GetTenantId()

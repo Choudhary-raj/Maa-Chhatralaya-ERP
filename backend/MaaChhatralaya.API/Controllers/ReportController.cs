@@ -2,12 +2,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.Common;
 
 namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "SUPER_ADMIN")]
+[Authorize]
 public class ReportController : ControllerBase
 {
     private readonly IReportService _reportService;
@@ -19,6 +20,7 @@ public class ReportController : ControllerBase
     }
 
     [HttpGet("students")]
+    [Authorize(Roles = "SUPER_ADMIN")]
     public async Task<IActionResult>
         GetStudents()
     {
@@ -30,6 +32,7 @@ public class ReportController : ControllerBase
     }
 
     [HttpGet("occupancy")]
+    [Authorize(Roles = "SUPER_ADMIN")]
 public async Task<IActionResult>
     GetOccupancy()
 {
@@ -41,6 +44,7 @@ public async Task<IActionResult>
 }
 
 [HttpGet("fees")]
+[Authorize(Policy = PermissionCodes.ReadFinancialReports)]
 public async Task<IActionResult>
     GetFees()
 {
@@ -52,6 +56,7 @@ public async Task<IActionResult>
 }
 
 [HttpGet("complaints")]
+[Authorize(Roles = "SUPER_ADMIN")]
 public async Task<IActionResult>
     GetComplaints()
 {
@@ -63,6 +68,7 @@ public async Task<IActionResult>
 }
 
 [HttpGet("attendance")]
+[Authorize(Roles = "SUPER_ADMIN")]
 public async Task<IActionResult>
     GetAttendance()
 {
@@ -74,6 +80,7 @@ public async Task<IActionResult>
 }
 
 [HttpGet("defaulters")]
+[Authorize(Policy = PermissionCodes.ReadFinancialReports)]
 public async Task<IActionResult>
     GetDefaulters()
 {
@@ -82,6 +89,13 @@ public async Task<IActionResult>
             .GetFeeDefaultersReportAsync();
 
     return Ok(result);
+}
+
+[HttpGet("branch-outstanding")]
+[Authorize(Policy = PermissionCodes.ReadFinancialReports)]
+public async Task<IActionResult> GetBranchOutstanding()
+{
+    return Ok(await _reportService.GetBranchOutstandingAsync());
 }
 
 }

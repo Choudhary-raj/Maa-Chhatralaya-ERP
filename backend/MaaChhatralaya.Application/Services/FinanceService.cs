@@ -9,26 +9,16 @@ namespace MaaChhatralaya.Application.Services;
 public class FinanceService
     : IFinanceService
 {
-    private readonly IFinanceRepository
-        _financeRepository;
-
-    private readonly IFeeStructureRepository
-        _feeStructureRepository;
+    private readonly IFeeBalanceService _balanceService;
     private readonly IStudentRepository _studentRepository;
     private readonly ICurrentUserService _currentUserService;
 
     public FinanceService(
-        IFinanceRepository financeRepository,
-        IFeeStructureRepository feeStructureRepository,
+        IFeeBalanceService balanceService,
         IStudentRepository studentRepository,
         ICurrentUserService currentUserService)
     {
-        _financeRepository =
-            financeRepository;
-
-        _feeStructureRepository =
-            feeStructureRepository;
-
+        _balanceService = balanceService;
         _studentRepository = studentRepository;
         _currentUserService = currentUserService;
     }
@@ -49,35 +39,20 @@ public class FinanceService
                 "Student not found.");
         }
 
-        var paidAmount =
-            await _financeRepository
-                .GetPaidAmountAsync(
-                    studentId,
-                    tenantId);
-
-        var feeStructure =
-            await _feeStructureRepository
-                .GetActiveAsync(
-                    tenantId);
-
-        if (feeStructure is null)
-        {
-            throw new NotFoundException(
-                "Active fee structure not found.");
-        }
-
-        var totalFee =
-            feeStructure.HostelFee +
-            feeStructure.MessFee +
-            feeStructure.SecurityFee;
+        var balances = await _balanceService.GetBalancesAsync(tenantId, studentId);
+        var balance = balances.SingleOrDefault() ?? new StudentFeeBalance { StudentId = studentId };
 
         return new StudentLedgerDto
         {
             StudentId = studentId,
-            TotalFee = totalFee,
-            PaidAmount = paidAmount,
-            PendingAmount =
-                totalFee - paidAmount
+            TotalFee = balance.AssignedAmount,
+            PaidAmount = balance.TotalPayments,
+            PendingAmount = balance.OutstandingAmount,
+            AllocatedAmount = balance.AllocatedAmount,
+            UnknownLegacyAmount = balance.UnknownLegacyAmount,
+            UnknownAssignmentCount = balance.UnknownAssignmentCount,
+            UnallocatedCredit = balance.UnallocatedCredit,
+            LegacyPaymentAmount = balance.LegacyPaymentAmount
         };
     }
 

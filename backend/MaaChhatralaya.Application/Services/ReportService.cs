@@ -2,6 +2,7 @@ using MaaChhatralaya.Application.DTOs.Reports;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Domain.Interfaces;
 using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
 
 namespace MaaChhatralaya.Application.Services;
 
@@ -16,11 +17,9 @@ public sealed class ReportService : IReportService
     private readonly IStudentRepository
     _studentRepository;
 
-    private readonly IFeeTransactionRepository
-    _feeTransactionRepository;
-
-    private readonly IStudentFeeAssignmentRepository
-    _studentFeeAssignmentRepository;
+    private readonly IFeeBalanceService _balanceService;
+    private readonly IBalanceTransferRepository _transfers;
+    private readonly IUnitOfWork _unitOfWork;
 
 
     public ReportService(
@@ -30,8 +29,9 @@ public sealed class ReportService : IReportService
     IRoomRepository roomRepository,
     IBedRepository bedRepository,
     IStudentRepository studentRepository,
-    IFeeTransactionRepository feeTransactionRepository,
-    IStudentFeeAssignmentRepository studentFeeAssignmentRepository)
+    IFeeBalanceService balanceService,
+    IBalanceTransferRepository transfers,
+    IUnitOfWork unitOfWork)
 {
     _reportRepository = reportRepository;
     _currentUserService = currentUserService;
@@ -41,9 +41,9 @@ public sealed class ReportService : IReportService
     _bedRepository = bedRepository;
 
     _studentRepository = studentRepository;
-    _feeTransactionRepository = feeTransactionRepository;
-    _studentFeeAssignmentRepository =
-        studentFeeAssignmentRepository;
+    _balanceService = balanceService;
+    _transfers = transfers;
+    _unitOfWork = unitOfWork;
 }
 
     public async Task<List<StudentReportDto>>
@@ -145,36 +145,25 @@ public async Task<OccupancyReportDto>
 public async Task<FeeCollectionReportDto>
     GetFeeCollectionReportAsync()
 {
-    var tenantId =
-        _currentUserService.TenantId;
-
-    var totalCollected =
-        await _reportRepository
-            .GetTotalFeeCollectedAsync(
-                tenantId);
-
-    var transactionCount =
-        await _reportRepository
-            .GetFeeTransactionCountAsync(
-                tenantId);
-
-    decimal averageTransaction = 0;
-
-    if (transactionCount > 0)
+    var tenantId = _currentUserService.TenantId;
+    FeeCollectionReportDto? result = null;
+    await _unitOfWork.ExecuteInTransactionAsync(async () =>
     {
-        averageTransaction =
-            totalCollected / transactionCount;
-    }
-
-    return new FeeCollectionReportDto
-    {
-        TotalCollected = totalCollected,
-        TransactionCount = transactionCount,
-        AverageTransaction =
-            Math.Round(
-                averageTransaction,
-                2)
-    };
+        var balances = await _balanceService.GetBalancesAsync(tenantId);
+        var totalCollected = balances.Sum(item => item.TotalPayments);
+        var transactionCount = await _reportRepository.GetFeeTransactionCountAsync(tenantId);
+        result = new FeeCollectionReportDto
+        {
+            TotalCollected = totalCollected,
+            TransactionCount = transactionCount,
+            AverageTransaction = transactionCount > 0 ? Math.Round(totalCollected / transactionCount, 2) : 0,
+            LegacyPaymentAmount = balances.Sum(item => item.LegacyPaymentAmount),
+            UnallocatedCredit = balances.Sum(item => item.UnallocatedCredit),
+            UnknownLegacyAmount = balances.Sum(item => item.UnknownLegacyAmount),
+            UnknownAssignmentCount = balances.Sum(item => item.UnknownAssignmentCount)
+        };
+    }, System.Data.IsolationLevel.RepeatableRead);
+    return result ?? throw new InvalidOperationException("The fee collection report did not complete.");
 }
 
 public async Task<ComplaintSummaryReportDto>
@@ -252,43 +241,22 @@ public async Task<List<FeeDefaulterReportDto>>
     var tenantId =
         _currentUserService.TenantId;
 
-    var assignments =
-        await _studentFeeAssignmentRepository
-            .GetAllActiveAsync(
-                tenantId);
+    var balances = await _balanceService.GetBalancesAsync(tenantId);
 
     var report =
         new List<FeeDefaulterReportDto>();
 
-    foreach (var assignment in assignments)
+    foreach (var balance in balances.Where(item => item.OutstandingAmount > 0))
     {
         var student =
             await _studentRepository
                 .GetByIdAsync(
-                    assignment.StudentId,
+                    balance.StudentId,
                     tenantId);
 
         if (student == null)
         {
-            continue;
-        }
-
-        var transactions =
-            await _feeTransactionRepository
-                .GetByStudentIdAsync(
-                    student.StudentId,
-                    tenantId);
-
-        var paidAmount =
-            transactions.Sum(x => x.Amount);
-
-        var pendingAmount =
-            assignment.AssignedAmount -
-            paidAmount;
-
-        if (pendingAmount <= 0)
-        {
-            continue;
+            throw new NotFoundException("Student for fee balance not found.");
         }
 
         report.Add(
@@ -301,17 +269,65 @@ public async Task<List<FeeDefaulterReportDto>>
                     student.FullName,
 
                 AssignedAmount =
-                    assignment.AssignedAmount,
+                    balance.AssignedAmount,
 
                 PaidAmount =
-                    paidAmount,
+                    balance.TotalPayments,
 
                 PendingAmount =
-                    pendingAmount
+                    balance.OutstandingAmount,
+                AllocatedAmount = balance.AllocatedAmount,
+                UnknownLegacyAmount = balance.UnknownLegacyAmount,
+                UnknownAssignmentCount = balance.UnknownAssignmentCount,
+                UnallocatedCredit = balance.UnallocatedCredit,
+                LegacyPaymentAmount = balance.LegacyPaymentAmount
             });
     }
 
     return report;
+}
+
+public async Task<BranchOutstandingReportDto> GetBranchOutstandingAsync()
+{
+    var tenantId = _currentUserService.TenantId;
+    BranchOutstandingReportDto? result = null;
+    await _unitOfWork.ExecuteInTransactionAsync(async () =>
+    {
+        var balances = await _balanceService.GetBalancesAsync(tenantId);
+        var owners = await _transfers.GetOriginalOwnersAsync(tenantId);
+        FinancialOwnership.ApplyHistory(owners, await _transfers.GetOwnershipChangesAsync(tenantId));
+        var branchTotals = new Dictionary<long, decimal>();
+        decimal unattributed = 0;
+        foreach (var assignment in balances.SelectMany(balance => balance.PayableAssignments))
+        {
+            if (assignment.OutstandingAmount == 0)
+            {
+                continue;
+            }
+            if (owners.TryGetValue(assignment.AssignmentId, out var branchId))
+            {
+                branchTotals.TryGetValue(branchId, out var existing);
+                branchTotals[branchId] = existing + assignment.OutstandingAmount;
+            }
+            else
+            {
+                unattributed += assignment.OutstandingAmount;
+            }
+        }
+        result = new BranchOutstandingReportDto
+        {
+            TotalOutstandingAmount = balances.Sum(item => item.OutstandingAmount),
+            UnattributedOutstandingAmount = unattributed,
+            UnknownLegacyAmount = balances.Sum(item => item.UnknownLegacyAmount),
+            UnknownAssignmentCount = balances.Sum(item => item.UnknownAssignmentCount),
+            LegacyPaymentAmount = balances.Sum(item => item.LegacyPaymentAmount),
+            UnallocatedCredit = balances.Sum(item => item.UnallocatedCredit),
+            Branches = branchTotals.OrderBy(item => item.Key)
+                .Select(item => new BranchOutstandingAmountDto { BranchId = item.Key, OutstandingAmount = item.Value })
+                .ToList()
+        };
+    }, System.Data.IsolationLevel.RepeatableRead);
+    return result ?? throw new InvalidOperationException("The branch outstanding report did not complete.");
 }
 
 

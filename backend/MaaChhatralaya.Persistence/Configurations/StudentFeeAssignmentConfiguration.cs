@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 using MaaChhatralaya.Domain.Entities;
+using MaaChhatralaya.Domain.Enums;
 
 namespace MaaChhatralaya.Persistence.Configurations;
 
@@ -12,10 +13,13 @@ public sealed class StudentFeeAssignmentConfiguration
         EntityTypeBuilder<StudentFeeAssignment> builder)
     {
         builder.ToTable(
-            "StudentFeeAssignments");
+            "StudentFeeAssignments", table => table.HasCheckConstraint(
+                "CK_StudentFeeAssignments_PayableStatus", "\"PayableStatus\" BETWEEN 0 AND 4"));
 
         builder.HasKey(
             x => x.Id);
+
+        builder.HasAlternateKey(x => new { x.TenantId, x.Id });
 
         builder.Property(
             x => x.AssignedAmount)
@@ -24,5 +28,9 @@ public sealed class StudentFeeAssignmentConfiguration
         builder.Property(
             x => x.IsActive)
             .HasDefaultValue(true);
+
+        builder.Property(x => x.PayableStatus)
+            .HasDefaultValue(FeeAssignmentPayableStatus.Payable)
+            .HasSentinel((FeeAssignmentPayableStatus)(-1));
     }
 }

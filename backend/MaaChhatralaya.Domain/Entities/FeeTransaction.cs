@@ -12,6 +12,8 @@ public class FeeTransaction : BaseEntity
 
     public decimal Amount { get; set; }
 
+    public int? AllocationVersion { get; set; }
+
     public DateTime PaymentDate { get; set; }
 
     public string PaymentMode { get; set; }

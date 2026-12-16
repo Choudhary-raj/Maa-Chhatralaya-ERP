@@ -53,6 +53,12 @@ public sealed class ExceptionMiddleware
 
         switch (exception)
         {
+            case ForbiddenException:
+                context.Response.StatusCode = 403;
+                response.Message = exception.Message;
+                response.ErrorCode = "FORBIDDEN";
+                break;
+
             case NotFoundException:
                 context.Response.StatusCode = 404;
                 response.Message = exception.Message;

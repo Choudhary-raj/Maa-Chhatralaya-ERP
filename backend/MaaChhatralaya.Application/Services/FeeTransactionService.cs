@@ -14,19 +14,28 @@ public class FeeTransactionService
     private readonly IAuditLogService _auditLogService;
     private readonly INotificationService _notificationService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IStudentFeeAssignmentRepository _assignmentRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IFeeBalanceService _balanceService;
 
     public FeeTransactionService(
         IFeeTransactionRepository repository,
         IStudentRepository studentRepository,
         IAuditLogService auditLogService,
         INotificationService notificationService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IStudentFeeAssignmentRepository assignmentRepository,
+        IUnitOfWork unitOfWork,
+        IFeeBalanceService balanceService)
     {
         _repository = repository;
         _studentRepository = studentRepository;
         _auditLogService = auditLogService;
         _notificationService = notificationService;
         _currentUserService = currentUserService;
+        _assignmentRepository = assignmentRepository;
+        _unitOfWork = unitOfWork;
+        _balanceService = balanceService;
     }
 
     public async Task PayFeeAsync(
@@ -36,44 +45,77 @@ public class FeeTransactionService
         string remarks)
     {
         var tenantId = GetTenantId();
-        var student =
-            await _studentRepository.GetByIdAsync(
-                studentId,
-                tenantId);
-
-        if (student is null)
+        if (amount <= 0)
         {
-            throw new NotFoundException(
-                "Student not found.");
+            throw new BusinessRuleException("The payment amount must be positive.");
         }
 
-        var transaction = new FeeTransaction
+        string? studentName = null;
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            TenantId = tenantId,
-            StudentId = studentId,
-            Amount = amount,
-            PaymentDate = DateTime.UtcNow,
-            PaymentMode = paymentMode,
-            Remarks = remarks,
-            CreatedAt = DateTime.UtcNow
-        };
+            var student = await _studentRepository.GetByIdForUpdateAsync(studentId, tenantId)
+                ?? throw new NotFoundException("Student not found.");
+            studentName = student.FullName;
+            var now = DateTime.UtcNow;
+            var transaction = new FeeTransaction
+            {
+                TenantId = tenantId,
+                StudentId = studentId,
+                Amount = amount,
+                AllocationVersion = 1,
+                PaymentDate = now,
+                PaymentMode = paymentMode,
+                Remarks = remarks,
+                CreatedAt = now
+            };
 
-        await _repository.AddAsync(transaction);
-        await _repository.SaveChangesAsync();
+            var assignments = await _assignmentRepository.GetPayableByStudentOrderedAsync(
+                studentId, tenantId);
+            var allocatedAmounts = await _repository.GetAllocatedAmountsByStudentAsync(
+                studentId, tenantId);
+            await _repository.AddAsync(transaction);
+            await _repository.SaveChangesAsync();
 
-        await _auditLogService.LogAsync(
-            "Fee",
-            "Collect",
-            "FeeTransaction",
-            transaction.Id,
-            $"Fee collected: ₹{amount} from student '{student.FullName}'.");
+            var remaining = amount;
+            var allocations = new List<PaymentAllocation>();
+            foreach (var assignment in assignments)
+            {
+                allocatedAmounts.TryGetValue(assignment.Id, out var previouslyAllocated);
+                var outstanding = _balanceService.CalculateOutstanding(
+                    assignment.AssignedAmount, previouslyAllocated);
+                if (outstanding == 0 || remaining == 0)
+                {
+                    continue;
+                }
+
+                var allocated = Math.Min(remaining, outstanding);
+                allocations.Add(new PaymentAllocation
+                {
+                    TenantId = tenantId,
+                    FeeTransactionId = transaction.Id,
+                    StudentFeeAssignmentId = assignment.Id,
+                    AllocatedAmount = allocated,
+                    CreatedAt = now
+                });
+                remaining -= allocated;
+            }
+
+            await _repository.AddAllocationsAsync(allocations);
+            await _repository.SaveChangesAsync();
+            await _auditLogService.LogAsync(
+                "Fee",
+                "Collect",
+                "FeeTransaction",
+                transaction.Id,
+                $"Fee collected: ₹{amount} from student '{student.FullName}'; allocated ₹{amount - remaining}, unallocated ₹{remaining}.");
+        });
 
         await _notificationService.CreateForTenantAdminAsync(
             new Notification
             {
                 Title = "Fee Received",
                 Message =
-                    $"Fee payment of ₹{amount} received from {student.FullName}."
+                    $"Fee payment of ₹{amount} received from {studentName}."
             });
     }
 

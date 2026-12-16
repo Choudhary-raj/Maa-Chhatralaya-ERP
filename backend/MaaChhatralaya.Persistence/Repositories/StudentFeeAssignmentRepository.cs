@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using MaaChhatralaya.Domain.Entities;
+using MaaChhatralaya.Domain.Enums;
 using MaaChhatralaya.Domain.Interfaces;
 using MaaChhatralaya.Persistence.Contexts;
 
@@ -22,6 +23,19 @@ public sealed class StudentFeeAssignmentRepository
     {
         await _context.StudentFeeAssignments
             .AddAsync(assignment);
+    }
+
+    public Task<List<StudentFeeAssignment>> GetPayableByStudentOrderedAsync(
+        long studentId, long tenantId)
+    {
+        return _context.StudentFeeAssignments
+            .AsNoTracking()
+            .Where(item => item.StudentId == studentId &&
+                item.TenantId == tenantId &&
+                item.PayableStatus == FeeAssignmentPayableStatus.Payable)
+            .OrderBy(item => item.EffectiveFrom)
+            .ThenBy(item => item.Id)
+            .ToListAsync();
     }
 
     public async Task<StudentFeeAssignment?>
