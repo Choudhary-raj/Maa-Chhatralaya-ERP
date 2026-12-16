@@ -6,10 +6,31 @@ public interface IBranchRepository
 {
     Task AddAsync(Branch branch);
 
+    Task<bool> MainBranchExistsAsync(
+        long hostelId,
+        long tenantId);
+
     Task<Branch?> GetByIdAsync(
         long branchId,
         long tenantId);
 
+    Task<Branch?> GetByIdForUpdateAsync(
+        long branchId,
+        long tenantId);
+
+    Task<bool> HasOtherActiveBranchAsync(
+        long hostelId,
+        long tenantId,
+        long excludingBranchId);
+
+    Task<bool> DeactivateAsync(
+        long branchId,
+        long tenantId);
+
     Task<List<Branch>> GetAllAsync(
+        long tenantId);
+
+    Task<List<long>> DeactivateActiveByHostelAsync(
+        long hostelId,
         long tenantId);
 }

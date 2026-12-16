@@ -7,6 +7,9 @@ public interface IStudentFeeAssignmentRepository
     Task AddAsync(
         StudentFeeAssignment assignment);
 
+    Task<List<StudentFeeAssignment>> GetPayableByStudentOrderedAsync(
+        long studentId, long tenantId);
+
     Task<StudentFeeAssignment?>
         GetActiveByStudentIdAsync(
             long studentId,

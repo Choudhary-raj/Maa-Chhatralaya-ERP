@@ -38,8 +38,14 @@ public sealed class JwtTokenService : IJwtTokenService
 
         var roleCode = user.Role?.RoleCode;
 
-        if (string.IsNullOrWhiteSpace(roleCode) ||
-            !SupportedRoleCodes.Contains(roleCode))
+        var role = user.Role;
+        var isSystemRole = role is not null && role.TenantId is null && role.IsSystemRole &&
+            roleCode is not null && SupportedRoleCodes.Contains(roleCode);
+        var isTenantRole = role is not null && role.TenantId == user.TenantId && !role.IsSystemRole &&
+            !string.IsNullOrWhiteSpace(roleCode) &&
+            !SupportedRoleCodes.Contains(roleCode.ToUpperInvariant());
+
+        if (role is null || role.RoleId != user.RoleId || (!isSystemRole && !isTenantRole))
         {
             throw new InvalidOperationException(
                 "Cannot generate a JWT for a user with a missing or unsupported role.");
@@ -61,7 +67,7 @@ public sealed class JwtTokenService : IJwtTokenService
 
             new Claim(
                 ClaimTypes.Role,
-                roleCode),
+                roleCode!),
 
             new Claim(
                 "username",

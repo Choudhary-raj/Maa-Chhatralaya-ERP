@@ -32,16 +32,22 @@ public sealed class SubscriptionService : ISubscriptionService
     public async Task ExecuteCreateWithinQuotaAsync(
         long tenantId,
         SubscriptionQuota quota,
-        Func<Task> createOperation)
+        Func<Task> createOperation,
+        long? additionalTenantLockId = null)
     {
         string? rejection = null;
 
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            if (!await _subscriptionRepository.LockTenantAsync(tenantId))
+            var tenantIds = new[] { tenantId, additionalTenantLockId ?? tenantId }
+                .Distinct().OrderBy(id => id);
+            foreach (var id in tenantIds)
             {
-                rejection = "Tenant was not found.";
-                return;
+                if (!await _subscriptionRepository.LockTenantAsync(id))
+                {
+                    rejection = "Tenant was not found.";
+                    return;
+                }
             }
 
             var subscription =

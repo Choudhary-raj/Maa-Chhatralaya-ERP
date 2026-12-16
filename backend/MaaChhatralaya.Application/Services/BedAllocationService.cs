@@ -51,6 +51,11 @@ public class BedAllocationService : IBedAllocationService
                     "Student not found.");
             }
 
+            if (!student.IsActive)
+            {
+                throw new BusinessRuleException("Student is inactive.");
+            }
+
             var bed =
                 await _bedRepository.GetByIdForUpdateAsync(
                     bedId,

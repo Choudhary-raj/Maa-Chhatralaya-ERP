@@ -65,9 +65,11 @@ public sealed class DashboardTenantIsolationTests
             outstandingJson.RootElement
                 .GetProperty("totalCollectedAmount").GetDecimal());
         Assert.Equal(
-            900m,
+            1000m,
             outstandingJson.RootElement
                 .GetProperty("totalOutstandingAmount").GetDecimal());
+        Assert.Equal(100m, outstandingJson.RootElement.GetProperty("legacyPaymentAmount").GetDecimal());
+        Assert.Equal(0m, outstandingJson.RootElement.GetProperty("unallocatedCredit").GetDecimal());
         Assert.Equal(
             1,
             outstandingJson.RootElement

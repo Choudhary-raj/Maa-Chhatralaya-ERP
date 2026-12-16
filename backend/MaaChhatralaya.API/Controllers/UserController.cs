@@ -62,7 +62,7 @@ public class UserController : ControllerBase
     {
         return Ok("SUPER_ADMIN Access Granted");
     }
-    [Authorize(Roles = "SUPER_ADMIN")]
+    [Authorize(Policy = PermissionCodes.ManageRoles)]
 [HttpPut("assign-role")]
 public async Task<IActionResult> AssignRole(
     AssignRoleDto request)
@@ -101,7 +101,7 @@ if (await _userService
         "Username already exists");
 }
 
-    await _userService.CreateAsync(user);
+    await _userService.CreateManagedAsync(user);
 
     return Ok(
         "User Created Successfully");

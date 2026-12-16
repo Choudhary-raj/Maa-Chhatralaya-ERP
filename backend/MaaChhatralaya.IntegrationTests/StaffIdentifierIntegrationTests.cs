@@ -1,12 +1,15 @@
 using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application.Common.Exceptions;
+using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.Services;
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Domain.Enums;
 using MaaChhatralaya.Persistence;
 using MaaChhatralaya.Persistence.Repositories;
+using MaaChhatralaya.Persistence.Contexts;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace MaaChhatralaya.IntegrationTests;
@@ -38,7 +41,8 @@ public sealed class StaffIdentifierIntegrationTests
                 new BusinessIdentifierGenerator(
                     new NumberSeriesRepository(context, tenantContext)),
                 new UnitOfWork(context, tenantContext),
-                new BranchRepository(context));
+                new BranchRepository(context),
+                new AuditLogService(new AuditLogRepository(context), new TestCurrentUserService(tenantAId)));
 
             var staff = new Staff
             {
@@ -126,7 +130,8 @@ public sealed class StaffIdentifierIntegrationTests
             new BusinessIdentifierGenerator(
                 new NumberSeriesRepository(context, tenantContext)),
             new UnitOfWork(context, tenantContext),
-            new BranchRepository(context));
+            new BranchRepository(context),
+            new AuditLogService(new AuditLogRepository(context), new TestCurrentUserService(tenantId)));
         var staff = new Staff
         {
             FullName = "Branch Employee",
@@ -159,7 +164,8 @@ public sealed class StaffIdentifierIntegrationTests
             new BusinessIdentifierGenerator(
                 new NumberSeriesRepository(context, tenantContext)),
             new UnitOfWork(context, tenantContext),
-            new BranchRepository(context));
+            new BranchRepository(context),
+            new AuditLogService(new AuditLogRepository(context), new TestCurrentUserService(tenantId)));
         var staff = new Staff
         {
             FullName = "Invalid Branch Employee",
@@ -201,6 +207,109 @@ public sealed class StaffIdentifierIntegrationTests
         Assert.Equal("FK_staff_branches_TenantId_BranchId", inner.ConstraintName);
     }
 
+    [Fact]
+    public async Task Deactivation_migration_preserves_existing_staff_as_active()
+    {
+        await using var container = new PostgreSqlBuilder("postgres:16-alpine")
+            .WithDatabase("staff_deactivation_migration_test")
+            .WithUsername("postgres")
+            .WithPassword("integration-test-password")
+            .Build();
+        await container.StartAsync();
+        var options = new DbContextOptionsBuilder<HostelDbContext>()
+            .UseNpgsql(container.GetConnectionString())
+            .Options;
+        await using var context = new HostelDbContext(options);
+        await context.Database.ExecuteSqlRawAsync(
+            "CREATE ROLE maa_chhatralaya_app NOLOGIN; CREATE EXTENSION IF NOT EXISTS btree_gist;");
+        await context.Database.MigrateAsync("20261213163608_AddStaffBranchAssignment");
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO tenants ("TenantId", "TenantCode", "OrganizationName", "BusinessMode",
+                                 "FlatModeEnabled", "IsActive", "CreatedAt", "UpdatedAt")
+            VALUES (101, 'A', 'A', 'Hostel', false, true, now(), now());
+            INSERT INTO staff ("TenantId", "EmployeeCode", "FullName", "CreatedAt")
+            VALUES (101, 'MCH-EMP-000001', 'Existing Staff', now());
+            """);
+
+        await context.Database.MigrateAsync();
+        await using var connection = new NpgsqlConnection(container.GetConnectionString());
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            """SELECT "IsActive", "EmployeeCode", "FullName" FROM staff WHERE "TenantId" = 101""",
+            connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.True(reader.GetBoolean(0));
+        Assert.Equal("MCH-EMP-000001", reader.GetString(1));
+        Assert.Equal("Existing Staff", reader.GetString(2));
+        Assert.False(await reader.ReadAsync());
+    }
+
+    [Fact]
+    public async Task Repository_does_not_assign_a_new_branch_after_staff_is_deactivated()
+    {
+        await _fixture.ResetAndSeedAsync();
+        var tenantId = _fixture.Data.TenantA.TenantId;
+        await AddStaffAsync(tenantId, "MCH-EMP-000001", "Employee");
+        await using var context = _fixture.CreateDbContextForTenant(tenantId);
+        var staff = await context.Staff.AsNoTracking().SingleAsync();
+        var repository = new StaffRepository(context);
+        Assert.True(await repository.DeactivateAsync(staff.Id, tenantId));
+
+        var updated = await repository.UpdateAsync(
+            staff.Id, tenantId, "Changed", _fixture.Data.StudentA.BranchId);
+
+        Assert.False(updated);
+        var saved = await context.Staff.AsNoTracking().SingleAsync();
+        Assert.False(saved.IsActive);
+        Assert.Null(saved.BranchId);
+        Assert.Equal("Employee", saved.FullName);
+    }
+
+    [Fact]
+    public async Task Staff_deactivation_rolls_back_if_audit_fails()
+    {
+        await _fixture.ResetAndSeedAsync();
+        var tenantId = _fixture.Data.TenantA.TenantId;
+        await AddStaffAsync(tenantId, "MCH-EMP-000001", "Employee");
+        await using var context = _fixture.CreateDbContextForTenant(tenantId);
+        var tenantContext = new TenantContext(tenantId);
+        var staff = await context.Staff.AsNoTracking().SingleAsync();
+        var service = new StaffService(
+            new StaffRepository(context),
+            new TestCurrentUserService(tenantId),
+            new BusinessIdentifierGenerator(new NumberSeriesRepository(context, tenantContext)),
+            new UnitOfWork(context, tenantContext),
+            new BranchRepository(context),
+            new FailingAuditLogService());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeactivateAsync(staff.Id));
+
+        await using var verify = _fixture.CreateDbContextForTenant(tenantId);
+        Assert.True((await verify.Staff.SingleAsync()).IsActive);
+    }
+
+    [Fact]
+    public async Task Staff_persistence_respects_explicit_inactive_status()
+    {
+        await _fixture.ResetAndSeedAsync();
+        var tenantId = _fixture.Data.TenantA.TenantId;
+        await using var context = _fixture.CreateDbContextForTenant(tenantId);
+        context.Staff.Add(new Staff
+        {
+            TenantId = tenantId,
+            EmployeeCode = "MCH-EMP-000001",
+            FullName = "Inactive Employee",
+            IsActive = false,
+            CreatedAt = DateTime.UtcNow
+        });
+        await context.SaveChangesAsync();
+
+        await using var verify = _fixture.CreateDbContextForTenant(tenantId);
+        Assert.False((await verify.Staff.SingleAsync()).IsActive);
+    }
+
     private async Task CreateEmployeeSeriesAsync(long tenantId, string prefix)
     {
         await using var context = _fixture.CreateDbContextForTenant(tenantId);
@@ -231,6 +340,20 @@ public sealed class StaffIdentifierIntegrationTests
     private sealed class TenantContext(long tenantId) : ITenantExecutionContext
     {
         public long TenantId => tenantId;
+    }
+
+    private sealed class FailingAuditLogService : IAuditLogService
+    {
+        public Task LogAsync(string moduleName, string actionName, string entityName,
+            long entityId, string description) =>
+            throw new InvalidOperationException("Simulated audit failure.");
+
+        public Task LogForUserAsync(long userId, long tenantId, string moduleName,
+            string actionName, string entityName, long entityId, string description) =>
+            throw new NotSupportedException();
+
+        public Task<List<AuditLog>> GetRecentAsync() =>
+            throw new NotSupportedException();
     }
 
     private sealed class TestCurrentUserService(long tenantId) : ICurrentUserService

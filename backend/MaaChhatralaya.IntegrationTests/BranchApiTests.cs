@@ -18,13 +18,16 @@ namespace MaaChhatralaya.IntegrationTests;
 public sealed class BranchApiTests
 {
     [Theory]
-    [InlineData("SUPER_ADMIN", HttpStatusCode.OK, HttpStatusCode.OK)]
-    [InlineData("ADMIN", HttpStatusCode.OK, HttpStatusCode.OK)]
-    [InlineData("WARDEN", HttpStatusCode.Forbidden, HttpStatusCode.OK)]
-    [InlineData("ACCOUNTANT", HttpStatusCode.Forbidden, HttpStatusCode.OK)]
-    [InlineData("STUDENT", HttpStatusCode.Forbidden, HttpStatusCode.Forbidden)]
+    [InlineData("SUPER_ADMIN", HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK)]
+    [InlineData("ADMIN", HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK)]
+    [InlineData("WARDEN", HttpStatusCode.Forbidden, HttpStatusCode.OK, HttpStatusCode.Forbidden)]
+    [InlineData("ACCOUNTANT", HttpStatusCode.Forbidden, HttpStatusCode.OK, HttpStatusCode.Forbidden)]
+    [InlineData("STUDENT", HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden)]
     public async Task Endpoints_enforce_roles_and_delegate_creation(
-        string roleCode, HttpStatusCode createStatus, HttpStatusCode readStatus)
+        string roleCode,
+        HttpStatusCode createStatus,
+        HttpStatusCode readStatus,
+        HttpStatusCode deactivateStatus)
     {
         var service = new StubBranchService();
         using var factory = CreateFactory(service);
@@ -32,20 +35,30 @@ public sealed class BranchApiTests
 
         var create = await client.PostAsJsonAsync("/api/Branch", new
         {
+            HostelId = 7,
             BranchCode = "MAIN",
             BranchName = "Main Branch",
+            IsMainBranch = true,
             TenantId = 999
         });
 
         Assert.Equal(createStatus, create.StatusCode);
         Assert.Equal(readStatus, (await client.GetAsync("/api/Branch")).StatusCode);
         Assert.Equal(readStatus, (await client.GetAsync("/api/Branch/9")).StatusCode);
+        Assert.Equal(
+            deactivateStatus,
+            (await client.PatchAsync("/api/Branch/9/deactivate", null)).StatusCode);
+        Assert.Equal(
+            deactivateStatus == HttpStatusCode.OK ? 9 : null,
+            service.DeactivatedBranchId);
         if (createStatus == HttpStatusCode.OK)
         {
             Assert.NotNull(service.Created);
+            Assert.Equal(7, service.Created.HostelId);
             Assert.Equal("MAIN", service.Created.BranchCode);
             Assert.Equal("Main Branch", service.Created.BranchName);
             Assert.Equal(0, service.Created.TenantId);
+            Assert.False(service.Created.IsMainBranch);
             var result = await create.Content.ReadFromJsonAsync<ApiResponse<bool>>();
             Assert.NotNull(result);
             Assert.True(result.Success);
@@ -74,7 +87,10 @@ public sealed class BranchApiTests
             (await client.GetAsync("/api/Branch")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await client.GetAsync("/api/Branch/9")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.PatchAsync("/api/Branch/9/deactivate", null)).StatusCode);
         Assert.Null(service.Created);
+        Assert.Null(service.DeactivatedBranchId);
     }
 
     [Fact]
@@ -99,6 +115,7 @@ public sealed class BranchApiTests
         Assert.Equal("MAIN", detail.Data.BranchCode);
         Assert.Equal("Main Branch", detail.Data.BranchName);
         Assert.True(detail.Data.IsActive);
+        Assert.True(detail.Data.IsMainBranch);
 
         var missing = await client.GetAsync("/api/Branch/10");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
@@ -121,6 +138,8 @@ public sealed class BranchApiTests
         Assert.True(paths.GetProperty("/api/Branch").TryGetProperty("post", out _));
         Assert.True(paths.GetProperty("/api/Branch").TryGetProperty("get", out _));
         Assert.True(paths.GetProperty("/api/Branch/{id}").TryGetProperty("get", out _));
+        Assert.True(paths.GetProperty("/api/Branch/{id}/deactivate")
+            .TryGetProperty("patch", out _));
     }
 
     private static WebApplicationFactory<Program> CreateFactory(StubBranchService service)
@@ -147,7 +166,7 @@ public sealed class BranchApiTests
                 TenantId = 42,
                 RoleId = 1,
                 Username = "branch-api-test",
-                Role = new SystemRole { RoleCode = roleCode }
+                Role = new SystemRole { RoleId = 1, RoleCode = roleCode, IsSystemRole = true }
             }, 1);
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization =
@@ -158,6 +177,7 @@ public sealed class BranchApiTests
     private sealed class StubBranchService : IBranchService
     {
         public Branch? Created { get; private set; }
+        public long? DeactivatedBranchId { get; private set; }
 
         private readonly Branch _branch = new()
         {
@@ -165,12 +185,19 @@ public sealed class BranchApiTests
             TenantId = 42,
             BranchCode = "MAIN",
             BranchName = "Main Branch",
-            IsActive = true
+            IsActive = true,
+            IsMainBranch = true
         };
 
         public Task CreateAsync(Branch branch)
         {
             Created = branch;
+            return Task.CompletedTask;
+        }
+
+        public Task DeactivateAsync(long branchId)
+        {
+            DeactivatedBranchId = branchId;
             return Task.CompletedTask;
         }
 

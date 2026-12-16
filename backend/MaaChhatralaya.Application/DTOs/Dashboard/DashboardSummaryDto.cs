@@ -13,6 +13,10 @@ public sealed class DashboardSummaryDto
     public decimal OccupancyPercentage { get; set; }
 
     public decimal TotalCollection { get; set; }
+    public decimal LegacyPaymentAmount { get; set; }
+    public decimal UnallocatedCredit { get; set; }
+    public decimal UnknownLegacyAmount { get; set; }
+    public int UnknownAssignmentCount { get; set; }
 
     public int TransactionCount { get; set; }
 

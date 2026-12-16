@@ -20,6 +20,8 @@ public class RoleRepository : IRoleRepository
         GetAllAsync()
     {
         return await _context.SystemRoles
+            .Where(x => _context.CurrentTenantId > 0 &&
+                (x.TenantId == null || x.TenantId == _context.CurrentTenantId))
             .OrderBy(x => x.RoleName)
             .ToListAsync();
     }
@@ -30,6 +32,7 @@ public class RoleRepository : IRoleRepository
     {
         return await _context.SystemRoles
             .FirstOrDefaultAsync(
-                x => x.RoleId == roleId);
+                x => _context.CurrentTenantId > 0 && x.RoleId == roleId &&
+                    (x.TenantId == null || x.TenantId == _context.CurrentTenantId));
     }
 }

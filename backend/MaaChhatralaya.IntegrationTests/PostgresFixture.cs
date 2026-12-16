@@ -151,7 +151,13 @@ public sealed class PostgresFixture : IAsyncLifetime
                 TO maa_chhatralaya_migrator;
             GRANT REFERENCES ("TenantId") ON TABLE public.tenants
                 TO maa_chhatralaya_migrator;
+            GRANT SELECT ON TABLE public.system_roles TO maa_chhatralaya_migrator;
+            GRANT REFERENCES ("RoleId") ON TABLE public.system_roles TO maa_chhatralaya_migrator;
+            ALTER TABLE public.system_roles OWNER TO maa_chhatralaya_migrator;
             ALTER TABLE public."Students" OWNER TO maa_chhatralaya_migrator;
+            ALTER TABLE public."FeeTransactions" OWNER TO maa_chhatralaya_migrator;
+            ALTER TABLE public."StudentFeeAssignments" OWNER TO maa_chhatralaya_migrator;
+            ALTER TABLE public."Hostels" OWNER TO maa_chhatralaya_migrator;
             ALTER TABLE public.branches OWNER TO maa_chhatralaya_migrator;
             ALTER DEFAULT PRIVILEGES FOR ROLE maa_chhatralaya_migrator
                 IN SCHEMA public GRANT USAGE ON TYPES

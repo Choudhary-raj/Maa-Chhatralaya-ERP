@@ -1,4 +1,5 @@
 using MaaChhatralaya.Application.Common;
+using MaaChhatralaya.Application.Common.Exceptions;
 using MaaChhatralaya.Application.Contracts;
 
 using MaaChhatralaya.Domain.Entities;
@@ -9,16 +10,25 @@ namespace MaaChhatralaya.Application.Services;
 public class BranchService : IBranchService
 {
     private readonly IBranchRepository _branchRepository;
+    private readonly IHostelRepository _hostelRepository;
+    private readonly IAuditLogService _auditLogService;
+    private readonly IUnitOfWork _unitOfWork;
 
     private readonly ICurrentUserService _currentUserService;
     private readonly ISubscriptionService _subscriptionService;
 
     public BranchService(
         IBranchRepository branchRepository,
+        IHostelRepository hostelRepository,
+        IAuditLogService auditLogService,
+        IUnitOfWork unitOfWork,
         ICurrentUserService currentUserService,
         ISubscriptionService subscriptionService)
     {
         _branchRepository = branchRepository;
+        _hostelRepository = hostelRepository;
+        _auditLogService = auditLogService;
+        _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
         _subscriptionService = subscriptionService;
     }
@@ -34,10 +44,100 @@ public class BranchService : IBranchService
 
         branch.IsActive = true;
 
+        if (branch.HostelId is not > 0)
+        {
+            throw new BusinessRuleException("A valid hostel is required.");
+        }
+
+        var hostelId = branch.HostelId.Value;
+
         await _subscriptionService.ExecuteCreateWithinQuotaAsync(
             branch.TenantId,
             SubscriptionQuota.Branches,
-            () => _branchRepository.AddAsync(branch));
+            async () =>
+            {
+                // Lock the parent hostel so a concurrent hostel deactivation
+                // cannot leave an active branch under an inactive hostel.
+                // A hostel of another tenant is reported exactly like a missing one.
+                var hostel = await _hostelRepository.GetByIdForUpdateAsync(
+                        hostelId,
+                        branch.TenantId)
+                    ?? throw new NotFoundException("Hostel not found.");
+                if (!hostel.IsActive)
+                {
+                    throw new BusinessRuleException("Hostel is inactive.");
+                }
+
+                await _branchRepository.AddAsync(branch);
+
+                await _auditLogService.LogAsync(
+                    "Branch",
+                    "Create",
+                    "Branch",
+                    branch.BranchId,
+                    $"Branch {branch.BranchCode} created under hostel {hostelId}.");
+            });
+    }
+
+    public async Task DeactivateAsync(long branchId)
+    {
+        var tenantId = _currentUserService.TenantId;
+
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var branch = await _branchRepository.GetByIdAsync(
+                    branchId,
+                    tenantId)
+                ?? throw new NotFoundException("Branch not found.");
+
+            if (branch.HostelId is long hostelId)
+            {
+                var hostel = await _hostelRepository.GetByIdForUpdateAsync(
+                    hostelId,
+                    tenantId);
+                if (hostel is null)
+                {
+                    throw new NotFoundException("Hostel not found.");
+                }
+            }
+
+            branch = await _branchRepository.GetByIdForUpdateAsync(
+                    branchId,
+                    tenantId)
+                ?? throw new NotFoundException("Branch not found.");
+
+            if (!branch.IsActive)
+            {
+                return;
+            }
+
+            if (branch.IsMainBranch)
+            {
+                if (branch.HostelId is not long mainHostelId ||
+                    !await _branchRepository.HasOtherActiveBranchAsync(
+                        mainHostelId,
+                        tenantId,
+                        branch.BranchId))
+                {
+                    throw new BusinessRuleException(
+                        "A Main Branch can be deactivated only when another active branch exists in the same hostel.");
+                }
+            }
+
+            if (!await _branchRepository.DeactivateAsync(
+                    branch.BranchId,
+                    tenantId))
+            {
+                return;
+            }
+
+            await _auditLogService.LogAsync(
+                "Branch",
+                "Deactivate",
+                "Branch",
+                branch.BranchId,
+                $"Branch {branch.BranchCode} manually deactivated.");
+        });
     }
 
     public async Task<Branch?> GetByIdAsync(

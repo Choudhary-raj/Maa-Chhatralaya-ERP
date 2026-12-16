@@ -650,7 +650,7 @@ Deferred at foundation completion:
 - Invoice Integration
 - Receipt Integration
 
-StudentCode and Staff EmployeeCode generation integrations and `POST /api/staff` have since been implemented. A guarded, one-time Development operation provisions missing Employee series for existing tenants from each tenant's Student prefix; tenants without a Student series are reported and skipped. Automatic provisioning for new tenants, Employee settings, and Complaint, Visitor, Invoice, and Receipt integrations remain deferred.
+StudentCode and Staff EmployeeCode generation integrations, `POST /api/staff`, and tenant-scoped `GET /api/staff` have since been implemented and validated. A guarded, one-time Development operation provisions missing Employee series for existing tenants from each tenant's Student prefix; tenants without a Student series are reported and skipped. Verified EmployeeCode generation produced `MCH-EMP-000001`, `MCH-EMP-000002`, and `MCH-EMP-000003`. Automatic provisioning for new tenants, Employee settings, and Complaint, Visitor, Invoice, and Receipt integrations remain deferred.
 
 ## Decision
 
@@ -692,11 +692,18 @@ Decision:
 - Student creation requires the selected Room to belong to the selected Branch and the selected Bed to belong to the selected Room.
 - Mismatched same-tenant references are rejected with a business-rule error; existing tenant-scoped not-found behavior for missing or foreign references is preserved.
 - Bed allocation remains a separate operation after Student creation.
+- Student transfers, including cross-branch transfers, are allowed. StudentCode is permanent; Branch/Room/Bed must move atomically.
 - The Student transfer operation changes BranchId, RoomId, and BedId together with source release, destination allocation, occupancy, and audit logging in one tenant transaction. StudentCode, TenantId, and CreatedAt remain unchanged; existing allocation history is retained. `POST /api/students/{id}/transfer` exposes the service to the approved `SUPER_ADMIN`, `ADMIN`, and `WARDEN` roles and returns old/new placement captured inside the transaction, only after commit. No separate history table is included.
 - `GET /api/students/{id}/allocation-history` exposes existing active and released allocations to `SUPER_ADMIN` and `ADMIN` within the authenticated tenant. Current location references enrich the timeline; missing or foreign references yield nullable details without dropping records. This is allocation history, not a historical placement snapshot or a guaranteed transfer-only ledger.
 
 Impact:
 The admission service prevents inconsistent Branch → Room → Bed references without changing the schema or adding an admission feature. Focused integration regression cases cover both mismatched-parent cases.
+
+Completed and validated on the 13-Dec-2026 workstream: Student Transfer Foundation, Student Transfer API, and Student Allocation History API. Successful transfer preserves StudentCode and allocation history. Existing BedAllocation records are the current placement-history foundation; no StudentTransferHistory table is included.
+
+Validated evidence: Release build passed with 0 warnings/errors; the combined focused package passed 91/91 tests, following overlapping 70/70 and 57/57 Student milestones. The user reported successful Student Transfer Swagger validation and explicitly confirmed Student Allocation History Swagger validation; these checks were not independently rerun during documentation updates.
+
+Future Backlog: richer Student transfer history and additional ownership/operational workflows. Existing allocation history is not a guaranteed transfer-only ledger or a historical location snapshot.
 
 ## Decision
 
@@ -717,7 +724,7 @@ Date: 2026-12-13
 
 Title: Staff and Employee Identifier Design
 
-Status: APPROVED
+Status: APPROVED; Staff Foundation, EmployeeCode Platform/provisioning, Create/Read APIs, and Staff Branch Foundation implemented and validated.
 
 Decision:
 - Staff and User are separate domain concepts; a staff member may exist without a login account.
@@ -726,7 +733,300 @@ Decision:
 - `POST /api/staff` is restricted to the existing `SUPER_ADMIN` and `ADMIN` roles; TenantId comes from the authenticated context.
 - `GET /api/staff` uses the same approved roles and returns only the authenticated tenant's staff, with no cross-tenant SUPER_ADMIN bypass or pagination.
 - Staff has one optional current BranchId; existing records remain valid and unassigned. A composite tenant/branch foreign key prevents foreign-tenant assignment, and Staff creation checks branch existence within its tenant.
-- Branch transfers are deferred; future branch changes must preserve EmployeeCode. No assignment history or automatic assignment is included in this foundation.
+- Staff transfers are allowed as future work; future branch changes must preserve EmployeeCode. No assignment history, transfer API, or automatic assignment is included in this foundation.
 
 Impact:
 The Staff application creation service and `POST /api/staff` generate and store EmployeeCode through the existing Employee NumberSeries and generator, within the tenant transaction. Missing Employee series for existing tenants can be provisioned through a guarded, one-time Development command using each tenant's Student prefix; this does not add automatic provisioning for new tenants or Employee settings. Employee backfill is not included. The earlier 30-character Staff data-design specification is superseded by this approved 44-character limit. The employee backfill source remains unknown and requires separate investigation.
+
+Validated: EmployeeCodes `MCH-EMP-000001`, `MCH-EMP-000002`, and `MCH-EMP-000003`; tenant-scoped Create/Read behavior; and user-reported successful Staff Create/Read Swagger checks. `AddStaffFoundation` was applied and verified only in the isolated Development database.
+
+Deferred: `20261213163608_AddStaffBranchAssignment` rollout; the migration is generated and tested in disposable PostgreSQL, not applied to a persistent database.
+
+Future Backlog: Staff transfer API, Staff transfer history, and additional ownership/operational workflows.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: Staff Branch Assignment Workflow
+
+Decision:
+- ADMIN and SUPER_ADMIN may create Staff with an optional same-tenant BranchId and edit FullName and BranchId through `PUT /api/staff/{id}`. Null or omitted BranchId clears the assignment.
+- Staff responses include BranchId, BranchCode, and BranchName. Branch-filtered Staff reads remain tenant-scoped; foreign or missing branch filters return an empty list.
+- EmployeeCode, TenantId, and CreatedAt remain unchanged. This is a current assignment update, not assignment history or a dedicated transfer endpoint.
+
+Impact: No new migration or schema change. The existing Staff Branch migration was applied to the isolated Development database; other environments require separately approved rollout.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: Staff Deactivation
+
+Decision:
+- Staff has an IsActive status; existing and new Staff default to active. ADMIN and SUPER_ADMIN may deactivate Staff in their tenant using `PATCH /api/staff/{id}/deactivate`. Repeated deactivation succeeds without another audit event.
+- Deactivation preserves EmployeeCode, current BranchId and the Staff record. The current record remains visible in unfiltered and inactive-filtered lists; this does not add a separate assignment history.
+- Inactive Staff may have their name edited or current branch retained or cleared, but cannot receive a new branch assignment. The repository enforces this at the update boundary to cover concurrent deactivation.
+- `GET /api/staff` returns all statuses by default; `isActive=true` or `isActive=false` filters active or inactive records. Branch filtering can be combined with status.
+
+Impact: `AddStaffDeactivation` adds the status column. On 14-Dec-2026 it was applied and verified in the isolated Development database; other environments remain unverified.
+
+## Decision
+
+Title: Checkout Before Student Deactivation
+
+Decision:
+- An active bed allocation prevents Student deactivation; the existing checkout workflow must be completed first.
+- Deactivation does not automatically release allocations or alter bed occupancy. Tenant-scoped locking coordinates deactivation with allocation, and the status change and audit entry commit together.
+
+Impact: No schema change or new migration. Existing allocation history is retained.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: Student Reactivation
+
+Decision:
+- ADMIN and SUPER_ADMIN may reactivate an inactive Student within their authenticated tenant. Reactivating an already active Student succeeds without an additional audit entry.
+- Reactivation changes only IsActive. StudentCode, placement references, allocation history and occupancy remain unchanged; no bed is automatically allocated and no transfer occurs.
+- Use the existing tenant-scoped Student row lock and transaction to commit the status change and audit entry together. Missing and foreign Students return 404.
+
+Impact: No schema change or new migration. A separate allocation remains necessary when a bed is required.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: FIFO Payment Allocation Foundation
+
+Decision:
+- Allocate new payments to Payable assignments by EffectiveFrom, then assignment ID. Payable status, not IsActive, determines eligibility; partial and multi-assignment allocations are supported.
+- Preserve existing assignments and historical payments. Legacy assignments start as Unknown and historical payments remain unallocated; neither is automatically reconciled. New assignments default to Payable, and a version marker distinguishes newly processed payments even when fully unallocated.
+- Accept any payment excess as unallocated. Payment, allocation records and the collection audit commit together under the tenant-scoped Student row lock.
+
+Impact at the time of this decision: An additive migration is generated but has not been applied to a persistent database. Reconciliation, assignment status management, balance transfer, and allocation-aware reports and dashboard were separate work.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: Unified Allocation-Based Balances
+
+Decision:
+- Calculate outstanding for Payable assignments as assigned amount less their allocations; include inactive Payable assignments. Unknown, Waived, WrittenOff and Cancelled assignments do not contribute to outstanding.
+- Share the calculation across ledger, outstanding dashboard, defaulter report and the allocation arithmetic. Count distinct students with positive outstanding as defaulters.
+- Separately expose gross Unknown assignment amounts and counts, version-1 unallocated credit, and legacy payment amounts. Do not infer legacy allocations or label legacy payments as usable credit. Unknown-only students are excluded from defaulter rows.
+- Reject over-allocation and inconsistent allocation links. Preserve historical records and the existing transfer workflow.
+
+Impact: Reported balance values and dashboard recovery percentage change; gross payment totals remain gross. The allocation-based balance is not verified total debt while reconciliation remains outstanding. No new schema or migration is introduced.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: Branch Financial Ownership Foundation
+
+Decision:
+- Require an explicit active same-tenant BranchId for each new fee assignment and create its original ownership record atomically with the assignment and audit. The financial owner is independent of Student placement.
+- Do not infer or backfill ownership for existing assignments. Preserve assignment history and FIFO allocation.
+- At this foundation milestone, defer financial transfer execution, approval and validation. The subsequent decision implements them with permission-based approval.
+
+Impact: Fee-assignment clients must supply BranchId. The additive ownership migration has been tested only in disposable PostgreSQL databases and requires a separately approved persistent rollout.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: Full Balance Transfer Ledger and Delegable Approval
+
+Decision:
+- Transfer the full allocation-based Payable outstanding independently of Student placement. Reject mixed current owners, unattributed Payable outstanding, zero balances and stale previews; never infer historical ownership or change the original assignments or allocations.
+- Record a transfer header and per-assignment lines atomically with the audit. Derive current ownership by replaying lines over original ownership. Use tenant-scoped Student locking and idempotency keys to coordinate current writers and retries.
+- Require the `finance.balance-transfer` permission for preview and execution, rather than a role-name check. Seed existing global ADMIN and SUPER_ADMIN system roles; support tenant-scoped grants for future delegation without adding a permission-management API.
+
+Impact at this milestone: The additive migration is validated only in disposable PostgreSQL databases. Persistent rollout, permission provisioning for roles created after migration, branch financial reports and legacy reconciliation required separate work.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: Financial Reporting Integrity
+
+Decision:
+- Report current Payable outstanding once per assignment under its replayed financial owner; disclose unattributed outstanding separately. Keep Unknown assignment amounts, historical payments and unallocated credit separate and do not infer their branch ownership.
+- Read balances and ownership in one repeatable-read snapshot. Do not treat transfer lines as new balances or collections; defer a separate transfer-history report.
+- Require the delegable `finance.reporting.read` permission for the ledger, financial dashboard, fee collection, defaulters and branch snapshot. Seed existing global ADMIN and SUPER_ADMIN system roles; leave other report endpoints on their existing authorization.
+
+Impact: ACCOUNTANT no longer has default ledger access, and ADMIN gains dashboard summary access, including nonfinancial summary metrics. The data-only grant migration has not been applied to a persistent database. Existing gross collection totals are retained, with legacy and Unknown amounts separately disclosed.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: RBAC Administration Foundation
+
+Decision:
+- Permissions are the authorization unit and roles collect grants. SUPER_ADMIN creates global definitions; an explicit option bootstraps the creating SUPER_ADMIN's tenant grant. Tenant managers can clone immutable shared roles and manage custom roles only within their own current permission authority.
+- Users retain one role. Only an active global system ADMIN counts for the last-administrator safeguard. Administrator-free tenants are temporarily permitted; a system SUPER_ADMIN may bootstrap the first active ADMIN in another tenant, subject to the target role's effective permissions and target quota.
+- Audit role and grant changes transactionally. Use tenant locks for administration, including deterministic two-tenant locking for bootstrap. Restrict runtime writes with tenant-scoped PostgreSQL policies; permit DELETE only on tenant custom-role grants, not shared grants.
+
+Impact: Custom-role JWTs cannot impersonate reserved system roles. Existing role-gated business endpoints remain unchanged and effective-permission views do not describe that legacy access. The additive migration requires a separately approved rollout, and transaction tenant context is not protection against a compromised runtime credential.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: Hostel Name Uniqueness Within a Tenant
+
+Decision:
+- Within a tenant, hostel names are compared after trimming leading and trailing spaces, normalizing consecutive spaces, and ignoring case. For example, "Maa Chhatralaya", "maa chhatralaya" and "MAA CHHATRALAYA" are identical.
+- Active and inactive hostels both participate in uniqueness checks. Inactive hostels reserve their names unless explicitly deleted through a future deletion workflow.
+- Duplicate names are allowed only across different tenants.
+
+Impact at initial approval: enforcement was not yet implemented. Existing Development data contains one conflict, recorded in PROJECT_STATUS.md. The later APPROVED Hostel Name Normalization decision below resolves the whitespace scope. Persistent migration rollout still requires an approved resolution for existing duplicates; no deletion workflow exists.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: Team Role Definitions
+
+Decision:
+- Project Instructions take precedence for team-role definitions.
+- Raj: Product Owner and Final Decision Maker.
+- Guruji: Product Advisor, Architect, and Prioritization Guide.
+- GitHub Copilot: Primary Implementation Agent.
+- Claude: Secondary Architect, Reviewer, Analyst, and Documentation Assistant. Claude is not the final decision maker.
+
+Impact: Role wording follows Project Instructions. Product decisions require the Product Owner's approval.
+
+## Decision
+
+Date: 2026-12-14
+
+Title: Permission-First Authorization Principles
+
+Decision:
+- Permissions are the primary authorization unit; roles are collections of permissions.
+- Authority is granted through permissions, not role names. Role names are templates, not sources of authority.
+- All ERP modules should move toward permission-based authorization, and business actions should be permission-gated whenever practical.
+
+Impact: This consolidates the principles behind the RBAC Administration Foundation decision without changing it. Existing role-gated endpoints, such as the Hostel controller, remain unchanged until separately approved work migrates them.
+
+## APPROVED Decision
+
+Date: 2026-12-14
+
+Title: ERP Organizational Hierarchy
+
+Approved by: Raj, Product Owner
+
+Decision:
+- The approved hierarchy is Tenant → Hostel → Branch → Wing (Future) → Floor (Future) → Room → Bed → Student.
+- Hostel is the parent organizational unit within a Tenant.
+- Branch is a child operational location within a Hostel.
+- Wing and Floor are future hierarchy levels; Room, Bed, and Student follow them in the target hierarchy.
+
+Impact: This records the approved target hierarchy only. Documentation does not change the current database schema, application logic, or implementation status.
+
+## APPROVED Decision
+
+Date: 2026-12-14
+
+Title: Hostel Name Normalization
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Trim leading and trailing whitespace, collapse each run of whitespace to one space, and compare names without regard to case.
+- Enforce uniqueness across all hostels within the same Tenant, including inactive hostels. Names may be reused across different Tenants.
+
+Impact: This clarifies and supersedes the earlier open question about whitespace categories in the Hostel Name Uniqueness decision. The database constraint must use normalization semantics consistent with the application.
+
+## APPROVED Decision
+
+Date: 2026-12-14
+
+Title: Hostel-to-Branch Foundation and Cross-Hostel Workflows
+
+Approved by: Raj, Product Owner
+
+Decision:
+- A Hostel must exist before a Branch can be created; Branch is a child operational location of its Hostel.
+- The approved Development mapping is Maa Chhatralaya Main Hostel → Main Branch.
+- Student transfers between Hostels are allowed while preserving Tenant isolation.
+- Balance transfers between Hostels are allowed only within the same Tenant. The full audit trail must record the source Branch and destination Branch.
+- Deactivating a Hostel automatically deactivates its child Branches. Historical data is preserved, and future reactivation is allowed.
+
+Impact: These decisions define target behavior. Their documentation does not implement the Hostel-to-Branch relationship, transfer behavior, or deactivation propagation, and does not change the database or application.
+
+## APPROVED Decision
+
+Date: 2026-12-14
+
+Title: Hostel Reactivation and Branch Lifecycle Policy
+
+Approved by: Raj, Product Owner
+
+Decision:
+- A Branch is created only with a `HostelId` that belongs to the caller's Tenant and refers to an active Hostel.
+- Deactivating a Hostel deactivates all of its active child Branches. Historical data (students, rooms, beds, allocations, financial records) is preserved.
+- Reactivating a Hostel reactivates only the Hostel. Its Branches remain inactive until each is manually reactivated.
+
+Impact: This resolves the open question of whether Hostel reactivation propagates to Branches. It supplements, and does not replace, the Hostel-to-Branch Foundation and Cross-Hostel Workflows decision. Branch creation validation and the deactivation cascade are implemented (see `PROJECT_STATUS.md`, Hostel → Branch Foundation Phase 2). Hostel reactivation and manual Branch reactivation are not yet implemented.
+
+## APPROVED Decision
+
+Date: 2026-12-15
+
+Title: Main Branch Identity
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Each Hostel has exactly one Main Branch, designated permanently.
+- The Main Branch may be renamed but cannot be moved to another Hostel.
+- A newly created Main Branch uses the name `Main Branch` and code `MAIN`.
+- The designation is independent of the branch name and code.
+- A system-created Main Branch is exempt from Branch quota calculations; user-created additional Branches consume the quota.
+- Manual deactivation of an active Main Branch is allowed only when another active Branch exists in the same Hostel. Hostel cascade deactivation bypasses this manual guard.
+
+Impact: Phases 3A, 3B, and 3D add persistent designation, at-most-one-per-Hostel enforcement, database protection against demotion or reassignment, transactional Main Branch creation for application-created Hostels, and the manual deactivation guard. Main Branches are excluded from Branch quota calculations. Existing Hostel mapping and persistent database rollout remain incomplete.
+
+Date: 2026-12-15
+
+Title: Tenant-Scoped HostelCode Uniqueness
+
+Approved by: Raj, Product Owner
+
+Decision:
+- HostelCode must be unique within a Tenant, including inactive Hostels.
+- Branch 1 with code `MAIN` is a legacy exception.
+- Future auto-created Main Branches use code `HOSTELCODE-MAIN`.
+- Existing records must never be re-pointed.
+
+Implementation:
+- Application create and update validation checks for a duplicate HostelCode within the same Tenant and excludes the current Hostel during update.
+- Database enforcement uses a unique index on `(TenantId, HostelCode)`, including inactive Hostels.
+- The migration must not be applied until existing duplicate HostelCodes have been resolved through an approved process.
+- New auto-created Main Branches use `${HostelCode}-MAIN`; existing branch codes are never rewritten, and Branch 1 with code `MAIN` remains the legacy exception.
+- HostelCode is limited to 45 characters so the generated code fits the existing 50-character BranchCode column. Longer values are rejected on create and update.
+- Migration `20261215175111_LimitHostelCodeForMainBranchCode` changes only the HostelCode column length and preserves its existing nullability. It has not been applied to Development.
+
+## APPROVED Decision
+
+Date: 2026-12-15
+
+Title: Existing Branch Mapping and Main Branch Provisioning
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Link existing Branches to their Hostels and create a Main Branch only where one is missing.
+- Existing records must never be re-pointed.
+- Branch 1 code `MAIN` remains a legacy exception.
+- New Main Branches use `HOSTELCODE-MAIN`.
+- HostelCode is unique within a Tenant.
+
+Impact: This records the approved decisions summarized on 2026-12-15 without changing any earlier decision. For new auto-created Main Branches, the `HOSTELCODE-MAIN` code applies in place of the `MAIN` default named in the Main Branch Identity decision, as already recorded in Tenant-Scoped HostelCode Uniqueness. Implementation status: tenant-scoped, transactional, idempotent provisioning is implemented locally (an inactive Hostel gets an inactive Main Branch). No mapping has run, and no migration has been applied to Development.

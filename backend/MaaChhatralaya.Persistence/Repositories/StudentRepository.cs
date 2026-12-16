@@ -75,14 +75,42 @@ public class StudentRepository : IStudentRepository
     await _context.SaveChangesAsync();
 }
 
-public async Task DeactivateAsync(
+public async Task UpdateProfileAsync(
     Student student)
 {
-    student.IsActive = false;
+    var entry = _context.Entry(student);
+    if (entry.State == EntityState.Detached)
+    {
+        _context.Students.Attach(student);
+    }
 
-    _context.Students.Update(student);
-
+    entry.Property(item => item.FullName).IsModified = true;
+    entry.Property(item => item.MobileNumber).IsModified = true;
+    entry.Property(item => item.Email).IsModified = true;
+    entry.Property(item => item.Address).IsModified = true;
     await _context.SaveChangesAsync();
+}
+
+public async Task<bool> DeactivateAsync(
+    long studentId,
+    long tenantId)
+{
+    var updated = await _context.Students
+        .Where(item => item.StudentId == studentId && item.TenantId == tenantId)
+        .ExecuteUpdateAsync(setters => setters
+            .SetProperty(item => item.IsActive, false));
+    return updated > 0;
+}
+
+public async Task<bool> ReactivateAsync(
+    long studentId,
+    long tenantId)
+{
+    var updated = await _context.Students
+        .Where(item => item.StudentId == studentId && item.TenantId == tenantId && !item.IsActive)
+        .ExecuteUpdateAsync(setters => setters
+            .SetProperty(item => item.IsActive, true));
+    return updated > 0;
 }
 
 

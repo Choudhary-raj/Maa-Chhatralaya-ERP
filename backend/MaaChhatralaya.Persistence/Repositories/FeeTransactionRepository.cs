@@ -25,6 +25,29 @@ public class FeeTransactionRepository
             .AddAsync(transaction);
     }
 
+    public async Task AddAllocationsAsync(IEnumerable<PaymentAllocation> allocations)
+    {
+        await _context.PaymentAllocations.AddRangeAsync(allocations);
+    }
+
+    public Task<Dictionary<long, decimal>> GetAllocatedAmountsByStudentAsync(
+        long studentId, long tenantId)
+    {
+        return (from allocation in _context.PaymentAllocations
+                join assignment in _context.StudentFeeAssignments
+                    on allocation.StudentFeeAssignmentId equals assignment.Id
+                where allocation.TenantId == tenantId &&
+                    assignment.TenantId == tenantId &&
+                    assignment.StudentId == studentId
+                group allocation by allocation.StudentFeeAssignmentId into grouped
+                select new
+                {
+                    AssignmentId = grouped.Key,
+                    Amount = grouped.Sum(item => item.AllocatedAmount)
+                })
+            .ToDictionaryAsync(item => item.AssignmentId, item => item.Amount);
+    }
+
     public async Task<List<FeeTransaction>>
         GetByStudentIdAsync(
             long studentId,

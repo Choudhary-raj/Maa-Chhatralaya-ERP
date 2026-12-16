@@ -3,13 +3,14 @@ using Microsoft.AspNetCore.Mvc;
 
 using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Contracts;
+using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application.DTOs.Dashboard;
 
 namespace MaaChhatralaya.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "SUPER_ADMIN")]
+[Authorize(Policy = PermissionCodes.ReadFinancialReports)]
 public class DashboardController : ControllerBase
 {
     private readonly IDashboardService _service;

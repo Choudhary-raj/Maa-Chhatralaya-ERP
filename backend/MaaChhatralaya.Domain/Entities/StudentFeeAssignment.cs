@@ -1,3 +1,5 @@
+using MaaChhatralaya.Domain.Enums;
+
 namespace MaaChhatralaya.Domain.Entities;
 
 public class StudentFeeAssignment
@@ -15,6 +17,9 @@ public class StudentFeeAssignment
     public DateTime EffectiveFrom { get; set; }
 
     public bool IsActive { get; set; }
+
+    public FeeAssignmentPayableStatus PayableStatus { get; set; } =
+        FeeAssignmentPayableStatus.Payable;
 
     public DateTime DueDate { get; set; }
 

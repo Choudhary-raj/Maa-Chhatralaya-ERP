@@ -19,11 +19,12 @@ public sealed class UnitOfWork : IUnitOfWork
         _tenantExecutionContext = tenantExecutionContext;
     }
 
-    public async Task ExecuteInTransactionAsync(Func<Task> operation)
+    public async Task ExecuteInTransactionAsync(Func<Task> operation,
+        System.Data.IsolationLevel isolationLevel = System.Data.IsolationLevel.ReadCommitted)
     {
         await using var transaction =
             await _context.Database.BeginTransactionAsync(
-                System.Data.IsolationLevel.ReadCommitted);
+                isolationLevel);
 
         try
         {

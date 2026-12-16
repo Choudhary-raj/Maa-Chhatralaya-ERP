@@ -77,10 +77,10 @@ public sealed class DatabaseBaselineTests
                     WHERE schema.nspname = 'public'
                       AND relation.relkind IN ('r', 'p', 'v', 'm', 'f')
                       AND (
-                          has_table_privilege(
+                          (relation.relname <> 'RolePermissionGrants' AND has_table_privilege(
                               current_user,
                               relation.oid,
-                              'DELETE')
+                              'DELETE'))
                           OR has_table_privilege(
                               current_user,
                               relation.oid,

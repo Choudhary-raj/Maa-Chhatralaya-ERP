@@ -16,6 +16,9 @@ public sealed class StaffConfiguration : IEntityTypeConfiguration<Staff>
         builder.Property(staff => staff.FullName)
             .HasMaxLength(200)
             .IsRequired();
+        builder.Property(staff => staff.IsActive)
+            .HasDefaultValue(true)
+            .HasSentinel(true);
         builder.Property(staff => staff.CreatedAt)
             .IsRequired();
         builder.HasOne<Tenant>()

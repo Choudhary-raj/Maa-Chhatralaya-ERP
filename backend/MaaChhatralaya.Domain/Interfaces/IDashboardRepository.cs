@@ -35,17 +35,4 @@ public interface IDashboardRepository
     Task<int> GetTotalStudentsForAttendanceAsync(
         long tenantId);
 
-Task<decimal>
-    GetTotalAssignedAmountAsync(
-        long tenantId);
-
-Task<decimal>
-    GetTotalCollectedAmountAsync(
-        long tenantId);
-
-Task<int>
-    GetTotalDefaultersAsync(
-        long tenantId);
-
-
 }

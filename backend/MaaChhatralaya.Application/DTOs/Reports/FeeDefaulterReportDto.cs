@@ -12,4 +12,10 @@ public sealed class FeeDefaulterReportDto
     public decimal PaidAmount { get; set; }
 
     public decimal PendingAmount { get; set; }
+
+    public decimal AllocatedAmount { get; set; }
+    public decimal UnknownLegacyAmount { get; set; }
+    public int UnknownAssignmentCount { get; set; }
+    public decimal UnallocatedCredit { get; set; }
+    public decimal LegacyPaymentAmount { get; set; }
 }

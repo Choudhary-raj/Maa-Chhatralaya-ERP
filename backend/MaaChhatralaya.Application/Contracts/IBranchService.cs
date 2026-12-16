@@ -7,6 +7,8 @@ public interface IBranchService
     Task CreateAsync(
         Branch branch);
 
+    Task DeactivateAsync(long branchId);
+
     Task<Branch?> GetByIdAsync(
         long branchId);
 

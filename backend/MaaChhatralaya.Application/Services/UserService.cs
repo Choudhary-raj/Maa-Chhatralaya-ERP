@@ -7,6 +7,7 @@ using MaaChhatralaya.Application.Validators;
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
+using System.Text.Json;
 
 namespace MaaChhatralaya.Application.Services;
 
@@ -20,17 +21,23 @@ public class UserService : IUserService
     private readonly ICurrentUserService _currentUserService;
     private readonly ISubscriptionService _subscriptionService;
     private readonly ILogger<UserService> _logger;
+    private readonly IRbacAdministrationService _rbac;
+    private readonly IAuditLogService _audit;
 
     public UserService(
         IUserRepository userRepository,
         ICurrentUserService currentUserService,
         ISubscriptionService subscriptionService,
-        ILogger<UserService> logger)
+        ILogger<UserService> logger,
+        IRbacAdministrationService rbac,
+        IAuditLogService audit)
     {
         _userRepository = userRepository;
         _currentUserService = currentUserService;
         _subscriptionService = subscriptionService;
         _logger = logger;
+        _rbac = rbac;
+        _audit = audit;
     }
 
     public async Task<User?> GetByIdAsync(long userId)
@@ -51,6 +58,20 @@ public class UserService : IUserService
 
     public async Task CreateAsync(User user)
     {
+        await CreateCoreAsync(user, false);
+    }
+
+    public async Task CreateManagedAsync(User user)
+    {
+        if (user.TenantId <= 0)
+        {
+            throw new NotFoundException("Tenant not found.");
+        }
+        await CreateCoreAsync(user, true);
+    }
+
+    private async Task CreateCoreAsync(User user, bool managed)
+    {
         if (!PasswordPolicyValidator.IsValid(user.PasswordHash))
         {
             throw new BusinessRuleException(
@@ -65,7 +86,22 @@ public class UserService : IUserService
         await _subscriptionService.ExecuteCreateWithinQuotaAsync(
             user.TenantId,
             SubscriptionQuota.ActiveUsers,
-            () => _userRepository.AddAsync(user));
+            async () =>
+            {
+                if (managed)
+                {
+                    await _rbac.ValidateUserCreationAsync(user);
+                }
+                await _userRepository.AddAsync(user);
+                if (managed)
+                {
+                    await _audit.LogForUserAsync(_currentUserService.UserId, user.TenantId,
+                        "RBAC", "CreateUserRole", "User", user.UserId,
+                        JsonSerializer.Serialize(new { user.RoleId }));
+                }
+            },
+            managed && user.TenantId != _currentUserService.TenantId
+                ? _currentUserService.TenantId : null);
     }
 
 public async Task<User?> LoginAsync(
@@ -149,14 +185,12 @@ public async Task<User?> LoginAsync(
         long userId,
         long roleId)
     {
-        await _userRepository.AssignRoleAsync(
-            userId,
-            roleId);
+        await _rbac.AssignRoleAsync(userId, roleId);
     }
 
     public async Task<List<User>> GetAllAsync()
     {
-        return await _userRepository.GetAllAsync();
+        return await _userRepository.GetAllAsync(_currentUserService.TenantId);
     }
 
     public async Task<bool> UsernameExistsAsync(
@@ -175,7 +209,7 @@ public async Task<User?> LoginAsync(
 
     public async Task DeactivateAsync(User user)
     {
-        await _userRepository.DeactivateAsync(user);
+        await _rbac.DeactivateUserAsync(user.UserId);
     }
 
     public async Task<bool> ChangePasswordAsync(

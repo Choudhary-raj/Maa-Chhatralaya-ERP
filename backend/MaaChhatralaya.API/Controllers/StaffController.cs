@@ -25,18 +25,11 @@ public sealed class StaffController : ControllerBase
     {
         var staff = new Staff
         {
-            FullName = request.FullName
+            FullName = request.FullName,
+            BranchId = request.BranchId
         };
 
-        await _staffService.CreateAsync(staff);
-
-        var response = new CreateStaffResponse
-        {
-            StaffId = staff.Id,
-            EmployeeCode = staff.EmployeeCode,
-            FullName = staff.FullName,
-            TenantId = staff.TenantId
-        };
+        var response = await _staffService.CreateAsync(staff);
 
         return Ok(ApiResponse<CreateStaffResponse>.SuccessResponse(
             response,
@@ -45,19 +38,30 @@ public sealed class StaffController : ControllerBase
 
     [HttpGet]
     [Authorize(Roles = "SUPER_ADMIN,ADMIN")]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] long? branchId, [FromQuery] bool? isActive)
     {
-        var staff = await _staffService.GetAllAsync();
-        var response = staff.Select(record => new CreateStaffResponse
-        {
-            StaffId = record.Id,
-            EmployeeCode = record.EmployeeCode,
-            FullName = record.FullName,
-            TenantId = record.TenantId
-        });
+        var response = await _staffService.GetAllAsync(branchId, isActive);
 
         return Ok(ApiResponse<IEnumerable<CreateStaffResponse>>.SuccessResponse(
             response,
             "Staff retrieved successfully."));
+    }
+
+    [HttpPut("{id:long}")]
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN")]
+    public async Task<IActionResult> Update(long id, UpdateStaffRequest request)
+    {
+        var response = await _staffService.UpdateAsync(id, request);
+        return Ok(ApiResponse<CreateStaffResponse>.SuccessResponse(
+            response,
+            "Staff updated successfully."));
+    }
+
+    [HttpPatch("{id:long}/deactivate")]
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN")]
+    public async Task<IActionResult> Deactivate(long id)
+    {
+        await _staffService.DeactivateAsync(id);
+        return Ok(ApiResponse<bool>.SuccessResponse(true, "Staff deactivated successfully."));
     }
 }

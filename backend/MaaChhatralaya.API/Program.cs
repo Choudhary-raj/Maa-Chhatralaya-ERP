@@ -295,7 +295,23 @@ builder.Services
             };
     });
 
-    builder.Services.AddAuthorization();
+    builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler,
+        MaaChhatralaya.API.Authorization.PermissionAuthorizationHandler>();
+    builder.Services.AddAuthorization(options =>
+    {
+        options.AddPolicy(
+            PermissionCodes.TransferBalance,
+            policy => policy.RequireAuthenticatedUser().AddRequirements(
+                new MaaChhatralaya.API.Authorization.PermissionRequirement(PermissionCodes.TransferBalance)));
+        options.AddPolicy(
+            PermissionCodes.ReadFinancialReports,
+            policy => policy.RequireAuthenticatedUser().AddRequirements(
+                new MaaChhatralaya.API.Authorization.PermissionRequirement(PermissionCodes.ReadFinancialReports)));
+        options.AddPolicy(
+            PermissionCodes.ManageRoles,
+            policy => policy.RequireAuthenticatedUser().AddRequirements(
+                new MaaChhatralaya.API.Authorization.PermissionRequirement(PermissionCodes.ManageRoles)));
+    });
 
     var backgroundWorkersEnabled =
         builder.Configuration.GetValue<bool?>("BackgroundWorkers:Enabled") ?? true;

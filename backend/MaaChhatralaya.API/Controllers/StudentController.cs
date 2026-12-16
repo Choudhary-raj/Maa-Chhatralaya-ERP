@@ -216,4 +216,16 @@ public async Task<IActionResult> Deactivate(
                 "Student deactivated successfully."));
 }
 
+[Authorize(Roles = "SUPER_ADMIN,ADMIN")]
+[HttpPatch("{id:long}/reactivate")]
+public async Task<IActionResult> Reactivate(long id)
+{
+    await _studentService.ReactivateAsync(id);
+
+    return Ok(
+        ApiResponse<bool>.SuccessResponse(
+            true,
+            "Student reactivated successfully."));
+}
+
 }

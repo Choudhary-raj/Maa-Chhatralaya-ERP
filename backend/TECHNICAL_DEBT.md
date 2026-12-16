@@ -549,7 +549,7 @@ The following items remain open:
 
 - **Outbox Pattern:** Delivery guarantees and reliable outbound-event processing are not implemented.
 - **Idempotency Foundation:** Request idempotency keys and replay protection are not established across relevant workflows.
-- **Permission Framework:** Fine-grained authorization beyond the current RBAC and tenant-boundary implementation remains pending.
+- **Permission Framework:** Balance-transfer operations and financial reporting use database-backed permission grants; permission administration, broader fine-grained authorization and audited delegation remain pending.
 - **Production backup automation evidence:** A restore drill is complete, but recurring production backup automation evidence remains open.
 - **Test-host architecture follow-up:** Disposable test-host setup and host startup behavior require further architectural follow-up.
 
@@ -662,21 +662,48 @@ Scope limits:
 
 ## Staff Foundation Design Decisions - 2026-12-13
 
-Status: Staff core entity and migration generated; application-level EmployeeCode generation and `POST /api/staff` implemented and tested. Remaining Staff MVP design and backfill source remain open.
+Completed: Staff Foundation, EmployeeCode Platform, Employee NumberSeries Provisioning, Staff Create/Read APIs, and Staff Branch Foundation implementation.
 
 Staff and User are separate concepts. The approved EmployeeCode format is `{TenantPrefix}-EMP-{Sequence}` with a maximum length of 44 characters; this supersedes the older 30-character data-design specification.
 
-Remaining Staff MVP decisions:
-- Initial scope, lifecycle transitions, rehire rules, exit and branch-transfer behavior.
+Validated: EmployeeCode generation produced `MCH-EMP-000001`, `MCH-EMP-000002`, and `MCH-EMP-000003`; Staff Create/Read Swagger validation was reported successful by the user. Release build passed with 0 warnings/errors and the combined focused Staff/Student package passed 91/91 tests.
+
+Resolved business decisions: One Staff has at most one current Branch, with existing records remaining valid and unassigned. Future Staff transfers may change BranchId but never EmployeeCode.
+
+Deferred:
+- Rollout of `20261213163608_AddStaffBranchAssignment`: generated and tested in disposable PostgreSQL, not applied to Development or another persistent database. (Update: applied to Development on 14-Dec-2026; see 'Staff Branch Follow-up - 2026-12-14'.)
+- Automatic Employee series provisioning for new tenants and employee backfill.
+- Full-suite/CI validation of this package.
+
+Future Backlog:
+- Staff transfer API and Staff transfer history.
+- Lifecycle transitions, rehire rules, and exit behavior.
 - Remaining update/delete role access, API versioning, pagination and filters. Staff creation and list reads are restricted to `SUPER_ADMIN` and `ADMIN`; list results are tenant-scoped.
 - Existing employee data source, import mapping, preservation of existing codes and duplicate handling.
 - Automatic Employee series provisioning for new tenants, default prefix/settings ownership, and case-insensitive uniqueness requirements.
 - Optional login creation or linking, session revocation, credential delivery, auto-lock and unlock policy.
 - Leave and handover behavior, field validation, retention and audit requirements.
 
-The Staff entity and additive migration are generated but have not been applied to a database. A guarded, one-time Development command provisions missing Employee series for existing tenants from their Student prefixes; this does not provision new tenants or add Employee settings. Update/delete APIs and employee backfill are not included. The existing employee-data source remains unknown.
+`AddStaffFoundation` was applied and verified in the isolated Development database; only the Staff Branch migration rollout remains open for this workstream. A guarded, one-time Development command provisions missing Employee series for existing tenants from their Student prefixes; this does not provision new tenants or add Employee settings. Update/delete APIs and employee backfill are not included. The existing employee-data source remains unknown.
 
 ## Student Identifier Operational Follow-up - 2026-12-13
 
-- Confirm and separately approve deployment of the configuration-version migration; at the last verified checkpoint it had not been applied to a persistent database.
+- Completed: Student Transfer Foundation, Student Transfer API, and Student Allocation History API.
+- Validated: successful transfer with unchanged StudentCode and correct allocation history; Release build passed with 0 warnings/errors. Earlier Student milestones passed 57/57 and 70/70 tests; the final combined focused package passed 91/91. These overlapping counts are not additive or a new full-suite result.
+- Swagger validation: Student Transfer was reported successful by the user; Student Allocation History was explicitly confirmed successful during documentation reconciliation. Its Swagger check is complete on that confirmation, not inferred from automated tests.
+- Resolved decisions: Student transfers are allowed; Branch/Room/Bed move atomically, StudentCode never changes, and existing BedAllocation records provide the current placement-history foundation. No StudentTransferHistory table is included.
+- Development configuration-version migration was applied and verified during admission validation. Verify other environments separately before any approved rollout.
 - Review case-only StudentCode duplicates and case-insensitive lookup performance before deciding whether a separately approved data or index change is needed.
+- Future Backlog: Student transfer history beyond the existing allocation timeline and additional ownership/operational workflows. Current location references are not historical snapshots, and allocation records do not prove a transfer-only event ledger.
+
+## Staff Branch Follow-up - 2026-12-14
+
+- Resolved for isolated Development: `20261213163608_AddStaffBranchAssignment` was applied and verified. Other environment migration status remains unverified and requires separately approved rollout.
+- Resolved: tenant-scoped Staff Create and Edit branch assignment and Staff filtering by branch. Staff assignment history and a dedicated transfer endpoint remain future work.
+- Full local suite passed 360/360 after the workflow change; CI for the new change has not been verified. Earlier local full-suite and Development migration deferrals above are historical.
+- Automatic Employee series provisioning for new tenants, employee backfill, and other previously documented Staff lifecycle work remain open.
+## RBAC Administration Follow-up
+
+- Migrate legacy role-gated business endpoints to explicit permission policies and design multi-role users separately; effective-permission views currently omit legacy role-based access.
+- Replace the temporary zero-admin onboarding exception with a fully specified lifecycle. Bootstrap and administration invariants rely on coordinated application writers and tenant locks; privileged SQL, old application versions, and compromised runtime credentials can bypass them.
+- Plan permission catalog provisioning for roles created after the foundation migration and separately approve any persistent migration or rollback procedure.

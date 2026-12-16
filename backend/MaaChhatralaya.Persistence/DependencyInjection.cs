@@ -54,6 +54,11 @@ public static class DependencyInjection
             TenantRepository>();
 
         services.AddScoped<INumberSeriesRepository, NumberSeriesRepository>();
+        services.AddScoped<IFeeBalanceRepository, FeeBalanceRepository>();
+        services.AddScoped<IAssignmentOwnershipRepository, AssignmentOwnershipRepository>();
+        services.AddScoped<IRolePermissionRepository, RolePermissionRepository>();
+        services.AddScoped<IRbacAdministrationRepository, RbacAdministrationRepository>();
+        services.AddScoped<IBalanceTransferRepository, BalanceTransferRepository>();
         services.AddScoped<IStaffRepository, StaffRepository>();
 
         services.AddScoped<

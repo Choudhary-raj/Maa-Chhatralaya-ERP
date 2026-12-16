@@ -22,8 +22,12 @@ public interface IStudentRepository
         long tenantId);
 
     Task UpdateAsync(Student student);
+
+    Task UpdateProfileAsync(Student student);
     
-    Task DeactivateAsync(Student student);
+    Task<bool> DeactivateAsync(long studentId, long tenantId);
+
+    Task<bool> ReactivateAsync(long studentId, long tenantId);
     
         
 }
