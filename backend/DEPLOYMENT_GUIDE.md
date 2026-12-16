@@ -723,7 +723,7 @@ Verified integration baseline:
 
 Operational readiness remaining:
 
-- Staff Branch migration rollout (generated, not applied); other environments require separate database alignment verification
+- Staff Branch migration rollout (applied to Development on 14-Dec-2026; see 'Staff Branch Assignment Update - 2026-12-14'); other environments require separate database alignment verification
 - Grafana Cloud deployment
 - Monitoring dashboard deployment
 - Staging environment deployment

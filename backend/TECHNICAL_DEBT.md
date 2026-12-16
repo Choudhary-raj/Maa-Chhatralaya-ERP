@@ -671,7 +671,7 @@ Validated: EmployeeCode generation produced `MCH-EMP-000001`, `MCH-EMP-000002`, 
 Resolved business decisions: One Staff has at most one current Branch, with existing records remaining valid and unassigned. Future Staff transfers may change BranchId but never EmployeeCode.
 
 Deferred:
-- Rollout of `20261213163608_AddStaffBranchAssignment`: generated and tested in disposable PostgreSQL, not applied to Development or another persistent database.
+- Rollout of `20261213163608_AddStaffBranchAssignment`: generated and tested in disposable PostgreSQL, not applied to Development or another persistent database. (Update: applied to Development on 14-Dec-2026; see 'Staff Branch Follow-up - 2026-12-14'.)
 - Automatic Employee series provisioning for new tenants and employee backfill.
 - Full-suite/CI validation of this package.
 

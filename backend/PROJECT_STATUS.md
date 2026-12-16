@@ -592,7 +592,7 @@ Validated: Staff Read Swagger validation was reported successful by the user. Re
 - Added nullable Staff BranchId; unassigned records and existing Staff API payloads remain valid.
 - Staff creation validates any supplied BranchId through the tenant-scoped Branch repository before generating EmployeeCode.
 - Added a composite `(TenantId, BranchId)` foreign key, Branch alternate key, and Staff lookup index with restrictive deletion.
-- Generated `20261213163608_AddStaffBranchAssignment`; it has not been applied to Development or another persistent database. No transfer API, history, or automatic assignment was added.
+- Generated `20261213163608_AddStaffBranchAssignment`; it has not been applied to Development or another persistent database. No transfer API, history, or automatic assignment was added. (Update: applied to Development on 14-Dec-2026; see 'Staff Branch Assignment Workflow - 2026-12-14'.)
 
 Validation: Release build passed with 0 warnings/errors. Staff API, identifier/branch relationship, and database baseline tests passed 19/19 in disposable PostgreSQL, including 4 new branch cases.
 
@@ -633,7 +633,7 @@ Validated: allocation history correctly includes active and released placements.
 
 Validation evidence for the 13-Dec-2026 work: Release build passed with 0 warnings and 0 errors; the final combined focused package passed 91/91 tests. Earlier incremental Student milestones passed 70/70 and 57/57; these overlapping runs must not be added together or described as a new full-suite result. Swagger validation of Staff Create, Staff Read, Student Transfer, and Student Allocation History is user-reported and was not independently rerun during this documentation update.
 
-Deferred: Staff Branch migration rollout (`AddStaffBranchAssignment`, generated but not applied to a persistent database), automatic Employee series provisioning for new tenants, and full-suite/CI validation of this package. Allocation History Swagger validation is complete on the user's confirmation, not inferred from integration tests.
+Deferred: Staff Branch migration rollout (`AddStaffBranchAssignment`, generated but not applied to a persistent database), automatic Employee series provisioning for new tenants, and full-suite/CI validation of this package. Allocation History Swagger validation is complete on the user's confirmation, not inferred from integration tests. (Update: the Staff Branch migration was applied to Development on 14-Dec-2026; see 'Staff Branch Assignment Workflow - 2026-12-14'.)
 
 Future Backlog: Staff transfer history, Student transfer history beyond the existing allocation timeline, Staff transfer API, and additional ownership/operational workflows. No new history tables are approved for this stage.
 
