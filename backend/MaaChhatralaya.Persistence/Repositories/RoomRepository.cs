@@ -117,8 +117,11 @@ public class RoomRepository : IRoomRepository
     }
 
     public Task<List<RoomStructureView>> GetAllWithStructureAsync(long tenantId) =>
-        WithStructure(_context.Rooms.Where(room => room.TenantId == tenantId))
-            .OrderBy(room => room.Room.RoomId)
+        // Ordered before the projection: EF cannot translate an ordering on a
+        // member of the constructor-built RoomStructureView.
+        WithStructure(_context.Rooms
+                .Where(room => room.TenantId == tenantId)
+                .OrderBy(room => room.RoomId))
             .ToListAsync();
 
     public async Task<bool> AssignFloorAsync(
