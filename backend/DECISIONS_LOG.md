@@ -961,6 +961,8 @@ Decision:
 
 Impact: These decisions define target behavior. Their documentation does not implement the Hostel-to-Branch relationship, transfer behavior, or deactivation propagation, and does not change the database or application.
 
+Update 2026-12-16: Hostel deactivation, and therefore its automatic deactivation of child Branches, is now blocked while any Branch of the Hostel has active Wings or Floors; see 'Branch and Hostel Lifecycle Protection for Active Wings/Floors' (2026-12-16). The text above is preserved as history.
+
 ## APPROVED Decision
 
 Date: 2026-12-14
@@ -975,6 +977,8 @@ Decision:
 - Reactivating a Hostel reactivates only the Hostel. Its Branches remain inactive until each is manually reactivated.
 
 Impact: This resolves the open question of whether Hostel reactivation propagates to Branches. It supplements, and does not replace, the Hostel-to-Branch Foundation and Cross-Hostel Workflows decision. Branch creation validation and the deactivation cascade are implemented (see `PROJECT_STATUS.md`, Hostel → Branch Foundation Phase 2). Hostel reactivation and manual Branch reactivation are not yet implemented.
+
+Update 2026-12-16: "Deactivating a Hostel deactivates all of its active child Branches" now applies only when no Branch of the Hostel has active Wings or Floors; otherwise Hostel deactivation is blocked with HTTP 409. See 'Branch and Hostel Lifecycle Protection for Active Wings/Floors' (2026-12-16). The text above is preserved as history.
 
 ## APPROVED Decision
 
@@ -993,6 +997,8 @@ Decision:
 - Manual deactivation of an active Main Branch is allowed only when another active Branch exists in the same Hostel. Hostel cascade deactivation bypasses this manual guard.
 
 Impact: Phases 3A, 3B, and 3D add persistent designation, at-most-one-per-Hostel enforcement, database protection against demotion or reassignment, transactional Main Branch creation for application-created Hostels, and the manual deactivation guard. Main Branches are excluded from Branch quota calculations. Existing Hostel mapping and persistent database rollout remain incomplete.
+
+Update 2026-12-16: Hostel cascade deactivation still bypasses the manual Main Branch guard, but it no longer bypasses the active Wing/Floor check: Hostel deactivation is blocked while any of its Branches has active Wings or Floors. See 'Branch and Hostel Lifecycle Protection for Active Wings/Floors' (2026-12-16). The text above is preserved as history.
 
 Date: 2026-12-15
 
@@ -1030,3 +1036,150 @@ Decision:
 - HostelCode is unique within a Tenant.
 
 Impact: This records the approved decisions summarized on 2026-12-15 without changing any earlier decision. For new auto-created Main Branches, the `HOSTELCODE-MAIN` code applies in place of the `MAIN` default named in the Main Branch Identity decision, as already recorded in Tenant-Scoped HostelCode Uniqueness. Implementation status: tenant-scoped, transactional, idempotent provisioning is implemented locally (an inactive Hostel gets an inactive Main Branch). No mapping has run, and no migration has been applied to Development.
+
+## APPROVED Decision
+
+Date: 2026-12-16
+
+Title: Development Dummy Data and Deletion of Duplicate HostelId 1
+
+Approved by: Raj, Product Owner
+
+Decision:
+- The current Development database (`maa_chhatralaya_ef_development`) contains dummy/test data only and is not production business data.
+- HostelId 1 (inactive, HostelCode `string`) may be deleted. The earlier rename strategy is no longer required.
+- Goal: remove the duplicate HostelCode blocker for the HostelCode uniqueness rollout.
+
+Implementation (verified): HostelId 1 was deleted from `maa_chhatralaya_ef_development` in one guarded transaction after read-only checks found no dependent rows. Backups were created first and stored outside the repository. Hostels now holds HostelId 2 and HostelId 3, and duplicate HostelCode checks return zero rows.
+
+Impact: This supersedes the 2026-12-14 rename of HostelId 1 recorded in `PROJECT_STATUS.md`; that history is preserved. It does not change the Tenant-Scoped HostelCode Uniqueness decision, and `20261215170026_AddHostelCodeUniqueness` is still not applied; applying it needs separate approval. The dummy-data statement applies only to `maa_chhatralaya_ef_development`; other databases were not checked. No code, migration or schema changed.
+
+## APPROVED Decision
+
+Date: 2026-12-16
+
+Title: Hostel → Branch Development Rollout (Migrations and Main Branch Mapping)
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Delete dummy HostelId 2 (active, HostelCode `string`) from Development before rollout, as it has no dependent rows. The Main Branch for Hostel 2 proposed in the first mapping draft is no longer required.
+- Apply the four Hostel → Branch and HostelCode migrations to Development (`maa_chhatralaya_ef_development`) in order: `20261214181747_AddHostelBranchFoundation`, `20261215141408_AddMainBranchIdentity`, `20261215170026_AddHostelCodeUniqueness`, `20261215175111_LimitHostelCodeForMainBranchCode`.
+- Map Branch 1 to Hostel 3 (`MCMH001`) as its Main Branch (`IsMainBranch = true`). Branch 1 keeps code `MAIN` as the approved legacy exception.
+
+Implementation (verified): HostelId 2 was deleted in one guarded single-row delete after backups, and that backup set passed a restore test in scratch databases. The migrations were applied one at a time without error, taking `__EFMigrationsHistory` from 35 to 39 rows. The mapping ran as one guarded UPDATE in one transaction after a rolled-back dry run; all post-checks passed and no Branch is unmapped. The row counts of all 33 tables were unchanged by the migrations and the mapping.
+
+Impact: Development only; it holds dummy/test data. Staging and Production are not deployed, and other databases are unchanged. No history was re-pointed. The Main Branch trigger makes Branch 1's Main Branch identity permanent: undoing it needs the trigger temporarily disabled or a backup restore. This completes the Development part of the Existing Branch Mapping and Main Branch Provisioning decision. The "not applied" status statements in earlier entries are kept as history and are superseded for Development by this entry. No code changed.
+
+## APPROVED Decision
+
+Date: 2026-12-16
+
+Title: Hostel and Branch Reactivation Implementation
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Role gate: Hostel and Branch reactivation are restricted to SUPER_ADMIN and ADMIN, the same gate as deactivation. Migrating these endpoints to permission codes is a separate future stream.
+- A non-main Branch may be reactivated even if the Main Branch of its Hostel is inactive.
+- A legacy Branch with `HostelId` NULL may be reactivated; no parent Hostel check applies to it.
+- `BranchResponse` includes a nullable `HostelId`.
+
+Implementation:
+- `PATCH /api/Hostel/{id}/reactivate`: one transaction with the Hostel row locked, tenant-scoped and idempotent (an already active Hostel returns 200 without an audit entry). A Hostel `Reactivate` audit entry is written only when the state changes; its message records how many child Branches remain inactive. Child Branches, including the Main Branch, are not reactivated. An unknown or other-tenant Hostel returns 404.
+- `PATCH /api/Branch/{id}/reactivate`: one transaction with lock order Hostel → Branch (the same as deactivation), tenant-scoped and idempotent, with a Branch `Reactivate` audit entry only when the state changes. It is rejected with 409 "Hostel is inactive." only when the Branch has a `HostelId` and that Hostel is inactive. There is no "another active Branch" condition (that guard remains for deactivation only) and no quota check. A Main Branch or a non-main Branch can be reactivated whether or not the Main Branch is active.
+- `BranchResponse.HostelId` is returned by `GET /api/Branch` and `GET /api/Branch/{id}` (null for legacy Branches).
+- `BusinessRuleException` maps to HTTP 409 and `NotFoundException` to HTTP 404.
+- Only `IsActive` changes; Main Branch identity (`IsMainBranch`, `HostelId`, the database trigger and constraints) is untouched. No migration, schema or model-snapshot change. Existing deactivation behaviour is unchanged.
+- Validation: Release build 0 warnings/0 errors; full integration suite 533/533 (499 baseline + 34 new test cases) covering tenant isolation, authorization, idempotency, Main Branch and legacy-Branch scenarios, the quota-limit case, the read model and concurrency (no deadlock, timeout or 500; no active Branch under an inactive Hostel; a double reactivate writes exactly one audit row). Tests ran on disposable databases only; Development was not touched.
+- Committed locally as `b1807fc` on `feature/hostel-branch-reactivation`; not pushed, merged or deployed.
+
+Impact: This implements, and does not replace, the 2026-12-14 Hostel Reactivation and Branch Lifecycle Policy (reactivating a Hostel reactivates only the Hostel; Branches are reactivated manually). The "not yet implemented" statement in that entry is kept as history and is superseded by this entry. As a consequence of the policy, an active Hostel can have an inactive Main Branch until an admin reactivates it; this is an expected state.
+
+## APPROVED Decision
+
+Date: 2026-12-16
+
+Title: Wing and Floor Optional Hierarchy Levels
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Wing and Floor are OPTIONAL levels between Branch and Room. Supported structures: (1) Branch → Room; (2) Branch → Floor → Room; (3) Branch → Wing → Floor → Room. This supersedes the earlier hierarchy wording that listed Wing and Floor as future required levels (Tenant → Hostel → Branch → Wing (Future) → Floor (Future) → Room → Bed → Student); the rest of the hierarchy is unchanged.
+- D1: a Branch may mix Rooms directly under it with Rooms on Floors; reports show an explicit 'No floor' bucket.
+- D2: deactivating a Wing or Floor is blocked while active children (floors or rooms) exist; there is no cascade into rooms.
+- D3: database foreign-key hardening for Room → Branch and Bed → Room is a separate stream, not part of Wing/Floor.
+- D4: Wing names are unique per Branch using the hostel-style normalization (trim, collapse consecutive spaces, case-insensitive); inactive Wings reserve their names.
+- D5: permission-first model: Wing/Floor endpoints use permission codes (names and default grants to be defined), not role lists.
+- D6: no subscription quota applies to Wings or Floors.
+- D7: Room numbers remain unique per Branch.
+- D8: an empty Wing (no floors) is allowed.
+
+Design basis (proposal, not yet implemented): Wing(TenantId, BranchId, name, optional code, IsActive); Floor(TenantId, BranchId, optional WingId, number, label, IsActive); Room gains nullable FloorId (no Room.WingId; the wing is derived through the floor); composite tenant/branch-scoped foreign keys as in Hostel → Branch; existing Rooms stay Branch → Room with no backfill and no inference of floors from room numbers; additive migration only. The design document is the project design file `DESIGN_wing-floor-domain`.
+
+Status: design approved; NOT implemented. No code, migration or database change has been made.
+
+Impact: Does not change existing Room, Bed, Student or reporting behaviour. Implementation needs a separate approval after the remaining open questions are answered (permission code names and default grants, floor numbering conventions, moving rooms with occupied beds, wing code rules).
+
+Update 2026-12-16: Implemented locally; see 'Wing and Floor Foundation Implementation Complete' (2026-12-16). The permission codes were approved as listed in that entry and supersede the proposed codes (for example `structure.wing.manage`, `structure.floor.manage`, `structure.room.assign`, `structure.read`) in `Docs/DESIGN_wing-floor-domain.md` and `Docs/PLAN_wing-floor-implementation.md`; both documents are now historical. The "NOT implemented" status above is preserved as history.
+
+## APPROVED Decision
+
+Date: 2026-12-16
+
+Title: Wing and Floor Foundation Implementation Complete
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Implement the Wing and Floor Optional Hierarchy Levels decision (D1-D8) in seven scoped commits plus one repository fix on `feature/wing-floor-structure`. Raj approved the scope and the commit of each step.
+- Permission codes, approved as implemented, with one authorization policy per code: `structure.view`, `structure.wing.create`, `structure.wing.update`, `structure.wing.deactivate`, `structure.wing.reactivate`, `structure.floor.create`, `structure.floor.update`, `structure.floor.deactivate`, `structure.floor.reactivate`, `structure.room.assign-floor`.
+- Default grants: the global SUPER_ADMIN and ADMIN roles only. WARDEN, ACCOUNTANT and other roles receive no structure permission by default.
+- Lifecycle rules: create and reactivate require an active parent; deactivation is blocked while active children exist; operations are idempotent; an audit entry is written only when the state changes. Lock order Branch → Wing → Floor (→ Room).
+
+Implementation (local commits, in order):
+- `0b86356` docs: design, implementation plan and the 'Wing and Floor Optional Hierarchy Levels' entry (`Docs/DESIGN_wing-floor-domain.md`, `Docs/PLAN_wing-floor-implementation.md`); this commit is also on the local `feature/hostel-branch-reactivation`, from which the branch was created.
+- `3e5f142` Commit 1, schema: `Wings` and `Floors` tables and nullable `Rooms.FloorId` (migration `20261216094311_AddWingFloorStructure`). Tenant/branch-scoped composite foreign keys with ON DELETE RESTRICT; generated `NormalizedWingName` unique per Branch; floor number unique per Wing, or per Branch for Floors without a Wing (two partial unique indexes); optional `WingCode` unique per Branch; SELECT, INSERT and UPDATE grants on the new tables for the runtime application role; tenant query filters.
+- `2fa21cb` Commit 2, permissions: the 10 codes and one policy per code. Migration `20261216103129_AddStructurePermissions` adds 10 catalog rows and 20 grants (SUPER_ADMIN and ADMIN). Its Down throws `NotSupportedException`, following the existing permission-migration precedent.
+- `28a67a5` Commit 3: shared `NameNormalizer` (the hostel normalization SQL is byte-identical; `HostelNameNormalizer` is a thin wrapper), Wing and Floor repositories, `StructureDuplicates` checks and unique-violation translation.
+- `452768d` Commit 4: `WingService` and `FloorService` (tenant-scoped, the lifecycle rules above).
+- `ba4788e` Commit 5: Wing and Floor DTOs, FluentValidation validators, `WingController` and `FloorController` (routes `api/Wing` and `api/Floor`; lists under `/branch/{branchId}`; PATCH `deactivate` and `reactivate`), one permission policy per action and no role gates.
+- `ceefb2f` fix: `AsNoTracking` on Wing and Floor `GetByIdAsync`, so reads after bulk updates do not return stale `IsActive` values.
+- `92948ee` Commit 6: `PATCH api/Room/{id}/floor` under `structure.room.assign-floor`; `RoomResponse` gains `FloorId`, `FloorName`, `WingId` and `WingName`; the branch room list accepts optional `floorId` and `wingId` filters; `ReportService` fills `WingName` and `FloorName` in the student report (previously always empty).
+- `349c14b` Commit 7: concurrency and tenant-isolation hardening, and the Branch and Hostel lifecycle protection recorded in 'Branch and Hostel Lifecycle Protection for Active Wings/Floors' below.
+
+Validation:
+- Release build 0 warnings/0 errors.
+- Full integration suite 669/669 on disposable Testcontainers databases; the Development database was not touched. Progression: 543 (Commit 2), 591 (Commit 3), 610 (Commit 4), 632 (Commit 5), 669 after Commit 7 (Commit 7 added 26 hardening tests and 8 tests for the Hostel block).
+- The 669/669 run was on the working tree, which included an uncommitted small fix in `RoomRepository.cs` (the ordering moved before the `RoomStructureView` projection). Commit 6 (`92948ee`) introduced HTTP 500 on `GET /api/Room`, which failed 4 role-matrix tests in `RbacIntegrationTests` (631/635 at `92948ee`). Commit `349c14b` alone is therefore expected to fail those 4 tests until the fix is committed. This is an open item.
+
+Migrations: `20261216094311_AddWingFloorStructure` and `20261216103129_AddStructurePermissions` exist in code and are not applied to any persistent database. Development remains at 39 applied migrations (latest `20261215175111_LimitHostelCodeForMainBranchCode`); Staging and Production do not exist. Applying them to Development needs separate approval and a `pg_dump` backup first. There is no data backfill: existing Rooms keep `FloorId` NULL, as Wing and Floor are optional (D1).
+
+Source control: 9 local commits ahead of `origin/feature/hostel-branch-reactivation` (`7d9adca`), plus the uncommitted `RoomRepository.cs` fix. Not pushed, no PR, not merged, not deployed.
+
+Impact: This implements, and does not replace, the 'Wing and Floor Optional Hierarchy Levels' decision. Its "design approved; NOT implemented" status and its open questions on permission code names and default grants are kept as history and are superseded by this entry. Floor numbers and Wing codes follow the implemented rules (an integer floor number unique per Wing or per Branch without a Wing; an optional Wing code unique per Branch). Still open: moving Rooms with occupied beds between Floors, and whether a Floor whose Rooms are all inactive may be deactivated (currently only active Rooms block). Existing Room, Bed and Student behaviour is unchanged apart from the added structure fields and filters.
+
+## APPROVED Decision
+
+Date: 2026-12-16
+
+Title: Branch and Hostel Lifecycle Protection for Active Wings/Floors
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Branch deactivation is BLOCKED while the Branch has active Wings or Floors: HTTP 409 (`BusinessRuleException`) "Branch cannot be deactivated while it has active wings (N) or floors (M)." Inactive Wings and Floors do not block. Deactivating an already inactive Branch remains a no-op. The Main Branch guard (another active Branch in the Hostel is required) is still evaluated first.
+- Hostel deactivation (option A, chosen by Raj): BLOCKED while any of its Branches has active Wings or Floors: HTTP 409 "Hostel cannot be deactivated while its branches have active wings (N) or floors (M)." When none exists, the cascade that deactivates the child Branches, including the Main Branch, runs unchanged.
+
+Overrides (for this precondition only):
+- 2026-12-14 'Hostel Reactivation and Branch Lifecycle Policy': "Deactivating a Hostel deactivates all of its active child Branches." The cascade still applies, but only when no Branch of the Hostel has active Wings or Floors. The same applies to the cascade wording in the 2026-12-14 'Hostel-to-Branch Foundation and Cross-Hostel Workflows' entry.
+- 2026-12-15 'Main Branch Identity': "Hostel cascade deactivation bypasses this manual guard." The cascade still bypasses the Main Branch guard, but not the active Wing/Floor check, which blocks the whole Hostel deactivation.
+- Those entries are preserved unchanged as history; each carries a dated pointer to this entry.
+
+Implementation (`349c14b`):
+- Lock order Hostel → Branch (ascending BranchId via `LockByHostelAsync`) → Wing → Floor → Room.
+- Room floor assignment runs in one transaction and locks the target Floor row, so a Room cannot be placed on a Floor that is being deactivated.
+- Tenant isolation for Wings, Floors and room-floor assignment is covered by tests, including the composite foreign keys rejecting direct cross-tenant SQL writes with PostgreSQL error 23503.
+- Validation is part of the 669/669 run recorded in 'Wing and Floor Foundation Implementation Complete'. Tests cover the Hostel block (Floors without a Wing, structure in the Main Branch, other Hostels and Tenants ignored, API 409 then 200 after the structure is deactivated), the unchanged cascade when no active structure exists, and Hostel or Branch deactivation racing Wing and Floor creation without deadlock; an earlier Branch-versus-Wing concurrency test was updated to the new rule.
+
+Impact: No schema change or migration. Reactivation rules are unchanged. Hostel and Branch endpoints keep their SUPER_ADMIN/ADMIN role gates. Callers of Hostel and Branch deactivation must handle the new 409 response.

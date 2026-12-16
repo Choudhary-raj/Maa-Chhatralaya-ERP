@@ -25,4 +25,6 @@ public interface IHostelRepository
     Task<bool> UpdateAsync(Hostel hostel, long tenantId);
 
     Task<bool> DeactivateAsync(long hostelId, long tenantId);
+
+    Task<bool> ReactivateAsync(long hostelId, long tenantId);
 }

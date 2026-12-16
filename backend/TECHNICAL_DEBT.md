@@ -707,3 +707,33 @@ Future Backlog:
 - Migrate legacy role-gated business endpoints to explicit permission policies and design multi-role users separately; effective-permission views currently omit legacy role-based access.
 - Replace the temporary zero-admin onboarding exception with a fully specified lifecycle. Bootstrap and administration invariants rely on coordinated application writers and tenant locks; privileged SQL, old application versions, and compromised runtime credentials can bypass them.
 - Plan permission catalog provisioning for roles created after the foundation migration and separately approve any persistent migration or rollback procedure.
+
+## Development Dummy Data and HostelCode Follow-up - 2026-12-16
+
+- Resolved: the Development duplicate HostelCode (Hostels 1 and 2, `string`) no longer blocks the HostelCode unique-index migration. Dummy HostelId 1 was deleted after Raj's approval; see `PROJECT_STATUS.md`.
+- Current Development database (`maa_chhatralaya_ef_development`) contains dummy/test data only and is not production business data. This does not apply to other databases.
+- Open: backups taken before the deletion have not been restore-tested. (Update 2026-12-16: this set is still untested; the later set taken before the HostelId 2 delete passed a restore test. See 'Hostel → Branch Development Rollout Follow-up - 2026-12-16'.)
+- Open: other target databases (legacy `maa_chhatralaya`, Windows PostgreSQL on port 5432, future environments) have not been scanned for duplicate HostelCodes before rollout.
+- Open: the four Hostel → Branch migrations remain unapplied to Development and need separate approval. (Resolved 2026-12-16: applied to Development after approval; see 'Hostel → Branch Development Rollout Follow-up - 2026-12-16'.)
+
+## Hostel → Branch Development Rollout Follow-up - 2026-12-16
+
+Resolved for Development (`maa_chhatralaya_ef_development`, dummy/test data only):
+
+- Duplicate HostelCode `string`: dummy HostelIds 1 and 2 were deleted; Hostel 3 (`MCMH001`) is the only hostel.
+- Unapplied migrations: all four Hostel → Branch and HostelCode migrations are applied; migration history has 39 rows.
+- No restore-tested backup: the backup set taken before the HostelId 2 delete passed a restore test into scratch databases.
+- Unmapped Branch 1: mapped to Hostel 3 as its Main Branch.
+
+Open:
+
+1. Wing and Floor, the approved future hierarchy levels, are not implemented; neither Hostel creation nor the rollout covers them.
+2. No API endpoint or runner calls Main Branch provisioning (`ProvisionMissingMainBranchAsync`); only integration tests call it.
+3. Other databases (legacy `maa_chhatralaya`, Windows PostgreSQL on port 5432, future Staging and Production) have not been scanned for duplicate HostelCodes and do not have these migrations or the mapping.
+4. The restore test used `--no-owner --no-privileges`; a disaster-recovery restore must re-apply ownership and grants, which has not been tested. The older before-HostelId-1 backup set and the before-mapping dump (checked only with `pg_restore -l`) were not restore-tested.
+5. The rollout ran as the `postgres` owner role. Behaviour of the new columns, indexes and trigger under the runtime role `maa_chhatralaya_app`, including row-level security, was not exercised in Development.
+6. Branch 1 keeps code `MAIN`, an approved legacy exception to `HOSTELCODE-MAIN`; code that assumes the generated format must allow it.
+7. Only the final state of the stacked commits (`0ade724`) was build- and test-validated; the earlier commits were not built or tested one by one and may not build alone.
+8. The `Docs/REFERENCE` → `Docs/WORKING` move is still uncommitted.
+9. The merge of `feature/hostel-branch-foundation` into `main` is reported by Raj; the PR or merge commit is not yet recorded.
+10. `branches.HostelId` stays nullable until every environment is mapped, and Hostel/Branch reactivation remains unimplemented.

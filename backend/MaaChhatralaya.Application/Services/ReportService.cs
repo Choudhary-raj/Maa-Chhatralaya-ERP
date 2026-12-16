@@ -66,8 +66,8 @@ public sealed class ReportService : IReportService
                 student.BranchId,
                 tenantId);
 
-        var room =
-            await _roomRepository.GetByIdAsync(
+        var roomStructure =
+            await _roomRepository.GetStructureByIdAsync(
                 student.RoomId,
                 tenantId);
 
@@ -87,12 +87,12 @@ public sealed class ReportService : IReportService
 
                 HostelName = string.Empty,
 
-                WingName = string.Empty,
+                WingName = roomStructure?.WingName ?? string.Empty,
 
-                FloorName = string.Empty,
+                FloorName = roomStructure?.FloorName ?? string.Empty,
 
                 RoomNumber =
-                    room?.RoomNumber ?? string.Empty,
+                    roomStructure?.Room.RoomNumber ?? string.Empty,
 
                 BedNumber =
                     bed?.BedNumber ?? string.Empty

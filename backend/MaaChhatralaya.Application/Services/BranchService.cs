@@ -16,6 +16,8 @@ public class BranchService : IBranchService
 
     private readonly ICurrentUserService _currentUserService;
     private readonly ISubscriptionService _subscriptionService;
+    private readonly IWingRepository _wingRepository;
+    private readonly IFloorRepository _floorRepository;
 
     public BranchService(
         IBranchRepository branchRepository,
@@ -23,7 +25,9 @@ public class BranchService : IBranchService
         IAuditLogService auditLogService,
         IUnitOfWork unitOfWork,
         ICurrentUserService currentUserService,
-        ISubscriptionService subscriptionService)
+        ISubscriptionService subscriptionService,
+        IWingRepository wingRepository,
+        IFloorRepository floorRepository)
     {
         _branchRepository = branchRepository;
         _hostelRepository = hostelRepository;
@@ -31,6 +35,8 @@ public class BranchService : IBranchService
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
         _subscriptionService = subscriptionService;
+        _wingRepository = wingRepository;
+        _floorRepository = floorRepository;
     }
 
     public async Task CreateAsync(
@@ -124,6 +130,21 @@ public class BranchService : IBranchService
                 }
             }
 
+            // Active Wings or Floors block deactivation; inactive ones do not.
+            // Wing/Floor create and reactivate lock this branch row first
+            // (Branch -> Wing -> Floor), so the counts cannot change before commit.
+            var activeWings = await _wingRepository.CountActiveByBranchAsync(
+                branch.BranchId,
+                tenantId);
+            var activeFloors = await _floorRepository.CountActiveByBranchAsync(
+                branch.BranchId,
+                tenantId);
+            if (activeWings > 0 || activeFloors > 0)
+            {
+                throw new BusinessRuleException(
+                    $"Branch cannot be deactivated while it has active wings ({activeWings}) or floors ({activeFloors}).");
+            }
+
             if (!await _branchRepository.DeactivateAsync(
                     branch.BranchId,
                     tenantId))
@@ -137,6 +158,62 @@ public class BranchService : IBranchService
                 "Branch",
                 branch.BranchId,
                 $"Branch {branch.BranchCode} manually deactivated.");
+        });
+    }
+
+    public async Task ReactivateAsync(long branchId)
+    {
+        var tenantId = _currentUserService.TenantId;
+
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var branch = await _branchRepository.GetByIdAsync(
+                    branchId,
+                    tenantId)
+                ?? throw new NotFoundException("Branch not found.");
+
+            // Lock order Hostel -> Branch, exactly as in deactivation, so a
+            // concurrent hostel deactivation cannot interleave with this check.
+            Hostel? hostel = null;
+            if (branch.HostelId is long hostelId)
+            {
+                hostel = await _hostelRepository.GetByIdForUpdateAsync(
+                        hostelId,
+                        tenantId)
+                    ?? throw new NotFoundException("Hostel not found.");
+            }
+
+            branch = await _branchRepository.GetByIdForUpdateAsync(
+                    branchId,
+                    tenantId)
+                ?? throw new NotFoundException("Branch not found.");
+
+            if (branch.IsActive)
+            {
+                return;
+            }
+
+            // A legacy branch without a hostel has no parent to check.
+            if (hostel is not null && !hostel.IsActive)
+            {
+                throw new BusinessRuleException("Hostel is inactive.");
+            }
+
+            if (!await _branchRepository.ReactivateAsync(
+                    branch.BranchId,
+                    tenantId))
+            {
+                return;
+            }
+
+            await _auditLogService.LogAsync(
+                "Branch",
+                "Reactivate",
+                "Branch",
+                branch.BranchId,
+                branch.HostelId is long parentHostelId
+                    ? $"Branch {branch.BranchCode} manually reactivated under hostel {parentHostelId}."
+                    : $"Branch {branch.BranchCode} manually reactivated.");
         });
     }
 

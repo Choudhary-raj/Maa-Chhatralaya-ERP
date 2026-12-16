@@ -6,6 +6,8 @@ public sealed class BranchResponse
 
     public long TenantId { get; set; }
 
+    public long? HostelId { get; set; }
+
     public string BranchCode { get; set; } = string.Empty;
 
     public string BranchName { get; set; } = string.Empty;

@@ -48,7 +48,7 @@ public class RoomController : ControllerBase
     {
         var room =
             await _roomService
-                .GetByIdAsync(id);
+                .GetStructureByIdAsync(id);
 
         if (room is null)
         {
@@ -58,15 +58,7 @@ public class RoomController : ControllerBase
                         "Room not found."));
         }
 
-        var response = new RoomResponse
-        {
-            RoomId = room.RoomId,
-            TenantId = room.TenantId,
-            BranchId = room.BranchId,
-            RoomNumber = room.RoomNumber,
-            Capacity = room.Capacity,
-            IsActive = room.IsActive
-        };
+        var response = RoomResponse.From(room);
 
         return Ok(
             ApiResponse<RoomResponse>
@@ -77,23 +69,16 @@ public class RoomController : ControllerBase
 
     [HttpGet("branch/{branchId:long}")]
     public async Task<IActionResult> GetByBranch(
-        long branchId)
+        long branchId,
+        [FromQuery] long? floorId = null,
+        [FromQuery] long? wingId = null)
     {
         var rooms =
             await _roomService
-                .GetByBranchAsync(branchId);
+                .GetStructureByBranchAsync(branchId, floorId, wingId);
 
         var response =
-            rooms.Select(x =>
-                new RoomResponse
-                {
-                    RoomId = x.RoomId,
-                    TenantId = x.TenantId,
-                    BranchId = x.BranchId,
-                    RoomNumber = x.RoomNumber,
-                    Capacity = x.Capacity,
-                    IsActive = x.IsActive
-                });
+            rooms.Select(RoomResponse.From);
 
         return Ok(
             ApiResponse<IEnumerable<RoomResponse>>
@@ -107,19 +92,10 @@ public async Task<IActionResult> GetAll()
 {
     var rooms =
         await _roomService
-            .GetAllAsync();
+            .GetAllWithStructureAsync();
 
     var response =
-        rooms.Select(x =>
-            new RoomResponse
-            {
-                RoomId = x.RoomId,
-                TenantId = x.TenantId,
-                BranchId = x.BranchId,
-                RoomNumber = x.RoomNumber,
-                Capacity = x.Capacity,
-                IsActive = x.IsActive
-            });
+        rooms.Select(RoomResponse.From);
 
     return Ok(
         ApiResponse<IEnumerable<RoomResponse>>

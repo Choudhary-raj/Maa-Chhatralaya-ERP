@@ -87,6 +87,14 @@ public class HostelDbContext : DbContext
             .HasQueryFilter(entity =>
                 CurrentTenantId > 0 &&
                 entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Wing>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Floor>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<StudentFeeAssignment>()
             .HasQueryFilter(entity =>
                 CurrentTenantId > 0 &&
@@ -147,6 +155,10 @@ public DbSet<SystemRole> SystemRoles => Set<SystemRole>();
 public DbSet<User> Users => Set<User>();
 
 public DbSet<Branch> Branches => Set<Branch>();
+
+public DbSet<Wing> Wings => Set<Wing>();
+
+public DbSet<Floor> Floors => Set<Floor>();
 
 public DbSet<Room> Rooms { get; set; }
 

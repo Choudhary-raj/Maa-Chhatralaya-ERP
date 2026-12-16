@@ -141,6 +141,20 @@ public class HostelRepository : IHostelRepository
         return updated > 0;
     }
 
+    public async Task<bool> ReactivateAsync(
+        long hostelId,
+        long tenantId)
+    {
+        var updated = await _context.Hostels
+            .Where(x => x.HostelId == hostelId &&
+                        x.TenantId == tenantId &&
+                        !x.IsActive)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.IsActive, true));
+
+        return updated > 0;
+    }
+
     private static bool IsHostelNameConflict(Exception exception)
     {
         for (Exception? current = exception;

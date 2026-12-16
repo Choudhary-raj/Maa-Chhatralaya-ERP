@@ -43,6 +43,14 @@ public static class DependencyInjection
             HostelService>();
 
         services.AddScoped<
+            IWingService,
+            WingService>();
+
+        services.AddScoped<
+            IFloorService,
+            FloorService>();
+
+        services.AddScoped<
             IJwtTokenService,
             JwtTokenService>();
 

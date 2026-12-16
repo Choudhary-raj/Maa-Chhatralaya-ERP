@@ -9,6 +9,8 @@ public interface IBranchService
 
     Task DeactivateAsync(long branchId);
 
+    Task ReactivateAsync(long branchId);
+
     Task<Branch?> GetByIdAsync(
         long branchId);
 

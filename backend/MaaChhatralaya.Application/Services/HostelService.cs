@@ -14,6 +14,8 @@ public class HostelService : IHostelService
     private readonly IUnitOfWork _unitOfWork;
     private readonly ISubscriptionService _subscriptionService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IWingRepository _wingRepository;
+    private readonly IFloorRepository _floorRepository;
 
     public HostelService(
         IHostelRepository hostelRepository,
@@ -21,7 +23,9 @@ public class HostelService : IHostelService
         IAuditLogService auditLogService,
         IUnitOfWork unitOfWork,
         ISubscriptionService subscriptionService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IWingRepository wingRepository,
+        IFloorRepository floorRepository)
     {
         _hostelRepository = hostelRepository;
         _branchRepository = branchRepository;
@@ -29,6 +33,8 @@ public class HostelService : IHostelService
         _unitOfWork = unitOfWork;
         _subscriptionService = subscriptionService;
         _currentUserService = currentUserService;
+        _wingRepository = wingRepository;
+        _floorRepository = floorRepository;
     }
 
     public async Task CreateAsync(
@@ -190,6 +196,12 @@ public class HostelService : IHostelService
                 ?? throw new NotFoundException("Hostel not found.");
 
             var wasActive = current.IsActive;
+            if (wasActive)
+            {
+                // An already-inactive hostel keeps the idempotent path unchanged.
+                await EnsureNoActiveStructureAsync(current.HostelId, tenantId);
+            }
+
             if (wasActive &&
                 !await _hostelRepository.DeactivateAsync(current.HostelId, tenantId))
             {
@@ -224,6 +236,77 @@ public class HostelService : IHostelService
                         : $"Hostel deactivated; child branches deactivated: {string.Join(", ", branchIds)}.");
             }
         });
+    }
+
+    public async Task ReactivateAsync(
+        long hostelId)
+    {
+        var tenantId = GetTenantId();
+
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            // Same row lock as deactivation, branch creation and branch
+            // reactivation, so all of them are serialized per hostel.
+            var current = await _hostelRepository.GetByIdForUpdateAsync(
+                    hostelId,
+                    tenantId)
+                ?? throw new NotFoundException("Hostel not found.");
+
+            if (current.IsActive)
+            {
+                return;
+            }
+
+            if (!await _hostelRepository.ReactivateAsync(current.HostelId, tenantId))
+            {
+                throw new NotFoundException("Hostel not found.");
+            }
+
+            // Child branches are never reactivated automatically; each one
+            // must be reactivated manually.
+            var inactiveBranchCount = await _branchRepository.CountInactiveByHostelAsync(
+                current.HostelId,
+                tenantId);
+
+            await _auditLogService.LogAsync(
+                "Hostel",
+                "Reactivate",
+                "Hostel",
+                current.HostelId,
+                $"Hostel reactivated; child branches remain inactive until reactivated manually (inactive child branches: {inactiveBranchCount}).");
+        });
+    }
+
+    // Active Wings or Floors under any branch of the hostel block deactivation
+    // (approved 2026-12-16; overrides the unconditional cascade only for this
+    // precondition). The hostel's branches are locked in ascending BranchId order
+    // after the hostel row (Hostel -> Branch). Wing/Floor create and reactivate
+    // lock their branch row first, so the counts cannot change before commit.
+    private async Task EnsureNoActiveStructureAsync(
+        long hostelId,
+        long tenantId)
+    {
+        var branchIds = await _branchRepository.LockByHostelAsync(
+            hostelId,
+            tenantId);
+
+        var activeWings = 0;
+        var activeFloors = 0;
+        foreach (var branchId in branchIds)
+        {
+            activeWings += await _wingRepository.CountActiveByBranchAsync(
+                branchId,
+                tenantId);
+            activeFloors += await _floorRepository.CountActiveByBranchAsync(
+                branchId,
+                tenantId);
+        }
+
+        if (activeWings > 0 || activeFloors > 0)
+        {
+            throw new BusinessRuleException(
+                $"Hostel cannot be deactivated while its branches have active wings ({activeWings}) or floors ({activeFloors}).");
+        }
     }
 
     private long GetTenantId()

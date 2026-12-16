@@ -15,4 +15,6 @@ public interface IHostelService
     Task UpdateAsync(Hostel hostel);
 
     Task DeactivateAsync(Hostel hostel);
+
+    Task ReactivateAsync(long hostelId);
 }
