@@ -707,3 +707,11 @@ Future Backlog:
 - Migrate legacy role-gated business endpoints to explicit permission policies and design multi-role users separately; effective-permission views currently omit legacy role-based access.
 - Replace the temporary zero-admin onboarding exception with a fully specified lifecycle. Bootstrap and administration invariants rely on coordinated application writers and tenant locks; privileged SQL, old application versions, and compromised runtime credentials can bypass them.
 - Plan permission catalog provisioning for roles created after the foundation migration and separately approve any persistent migration or rollback procedure.
+
+## Development Dummy Data and HostelCode Follow-up - 2026-12-16
+
+- Resolved: the Development duplicate HostelCode (Hostels 1 and 2, `string`) no longer blocks the HostelCode unique-index migration. Dummy HostelId 1 was deleted after Raj's approval; see `PROJECT_STATUS.md`.
+- Current Development database (`maa_chhatralaya_ef_development`) contains dummy/test data only and is not production business data. This does not apply to other databases.
+- Open: backups taken before the deletion have not been restore-tested.
+- Open: other target databases (legacy `maa_chhatralaya`, Windows PostgreSQL on port 5432, future environments) have not been scanned for duplicate HostelCodes before rollout.
+- Open: the four Hostel → Branch migrations remain unapplied to Development and need separate approval.

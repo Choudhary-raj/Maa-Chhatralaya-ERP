@@ -36,8 +36,18 @@ Project Instructions take precedence for team-role definitions.
   (0 warnings/errors). Development remains at the previously verified 35
   migrations (latest `20261214161110_AddHostelNameUniqueness`); the Hostel →
   Branch and HostelCode migrations are not applied there. No rollout, mapping
-  or migration was run, and no Development data or schema was changed. Nothing
-  is committed or pushed.
+  or migration was run, and no Development schema was changed; the one
+  Development data change (dummy HostelId 1 deleted on 2026-12-16) is recorded
+  below. Nothing is committed or pushed.
+- **Development data (2026-12-16):** The current Development database
+  (`maa_chhatralaya_ef_development`) contains dummy/test data only and is not
+  production business data. After Raj's business approval, dummy HostelId 1
+  (inactive, HostelCode `string`) was deleted instead of renamed; backups were
+  created first. The duplicate HostelCode blocker is resolved: Hostels are now
+  2 (`string`) and 3 (`MCMH001`) with no duplicate codes. The HostelCode and
+  Hostel/Branch migrations are still not applied. Other databases were not
+  checked and are not covered by this statement. See `PROJECT_STATUS.md`.
+
 
 ## Completed Streams
 
@@ -68,8 +78,9 @@ Completed milestones, not claims of production deployment:
   `MAIN` remains the legacy exception. HostelCode is limited to 45 characters
   so the generated code fits BranchCode's 50-character column. HostelCode
   uniqueness and length migrations, plus the Hostel/Branch identity
-  migrations, are not applied to Development. Existing duplicate or overlength
-  HostelCodes must be resolved before rollout. Existing Hostel mapping and
+  migrations, are not applied to Development. The Development duplicate
+  HostelCode (Hostels 1 and 2, `string`) was resolved on 2026-12-16 by deleting
+  dummy HostelId 1; other target databases still need a scan before rollout. Existing Hostel mapping and
   Hostel/Branch reactivation remain open.
 
 ## Approved Architecture Principles
@@ -161,10 +172,12 @@ Completed milestones, not claims of production deployment:
 - Current branch is `main`; no dedicated hostel feature branch exists.
 - 177 worktree entries, including 80 untracked files; commit scope isolation
   is pending.
-- Development Hostels 1 and 2 share HostelCode `string`, so the HostelCode
-  unique-index migration will fail there until corrected through an approved
-  process.
-- No proven backup of the current Development database. Push and CI are not
+- Resolved 2026-12-16: the Development duplicate HostelCode (Hostels 1 and 2,
+  `string`) was removed by deleting dummy HostelId 1 after Raj's approval, so
+  Development data no longer blocks the HostelCode unique-index migration
+  (still not applied).
+- Development backups were created on 2026-12-16 before that deletion (stored
+  outside the repository; restore not yet test-verified). Push and CI are not
   approved.
 
 ## Next Recommended Task

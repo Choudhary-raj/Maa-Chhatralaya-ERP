@@ -1030,3 +1030,20 @@ Decision:
 - HostelCode is unique within a Tenant.
 
 Impact: This records the approved decisions summarized on 2026-12-15 without changing any earlier decision. For new auto-created Main Branches, the `HOSTELCODE-MAIN` code applies in place of the `MAIN` default named in the Main Branch Identity decision, as already recorded in Tenant-Scoped HostelCode Uniqueness. Implementation status: tenant-scoped, transactional, idempotent provisioning is implemented locally (an inactive Hostel gets an inactive Main Branch). No mapping has run, and no migration has been applied to Development.
+
+## APPROVED Decision
+
+Date: 2026-12-16
+
+Title: Development Dummy Data and Deletion of Duplicate HostelId 1
+
+Approved by: Raj, Product Owner
+
+Decision:
+- The current Development database (`maa_chhatralaya_ef_development`) contains dummy/test data only and is not production business data.
+- HostelId 1 (inactive, HostelCode `string`) may be deleted. The earlier rename strategy is no longer required.
+- Goal: remove the duplicate HostelCode blocker for the HostelCode uniqueness rollout.
+
+Implementation (verified): HostelId 1 was deleted from `maa_chhatralaya_ef_development` in one guarded transaction after read-only checks found no dependent rows. Backups were created first and stored outside the repository. Hostels now holds HostelId 2 and HostelId 3, and duplicate HostelCode checks return zero rows.
+
+Impact: This supersedes the 2026-12-14 rename of HostelId 1 recorded in `PROJECT_STATUS.md`; that history is preserved. It does not change the Tenant-Scoped HostelCode Uniqueness decision, and `20261215170026_AddHostelCodeUniqueness` is still not applied; applying it needs separate approval. The dummy-data statement applies only to `maa_chhatralaya_ef_development`; other databases were not checked. No code, migration or schema changed.

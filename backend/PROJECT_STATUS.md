@@ -712,7 +712,7 @@ Future Backlog: Staff transfer history, Student transfer history beyond the exis
 
 - At assessment time, the rule was approved and enforcement was not implemented. That assessment introduced no code, migration or data changes and is superseded by the implementation status below.
 - Verified duplicate, from read-only queries on the isolated Development database `maa_chhatralaya_ef_development`: Tenant 1 has HostelId 1 "string" (inactive, code "string") and HostelId 2 "string" (active, code "string"). HostelId 3 "Maa Chhatralaya Main Hostel" is unique. The table holds 3 rows, all in Tenant 1.
-- Resolved after explicit approval on 2026-12-14: inactive HostelId 1 was renamed to "string-renamed"; active HostelId 2 retained "string". IDs, code, active status, and row count were preserved. A normalized duplicate scan returned zero Tenant 1 conflicts.
+- Resolved after explicit approval on 2026-12-14: inactive HostelId 1 was renamed to "string-renamed"; active HostelId 2 retained "string". IDs, code, active status, and row count were preserved. A normalized duplicate scan returned zero Tenant 1 conflicts. (Superseded 2026-12-16: HostelId 1 was later deleted after business approval; see 'Duplicate HostelCode Resolution - 2026-12-16' in PROJECT_STATUS.md.)
 - No duplicates found: the legacy `maa_chhatralaya` database has no hostel table, and the repository has no hostel seed data.
 - Not checked: Windows PostgreSQL on port 5432 and disposable integration-test databases. Staging and Production do not exist.
 - Other persistent environments have not been checked for normalized duplicate names.
@@ -736,7 +736,7 @@ Future Backlog: Staff transfer history, Student transfer history beyond the exis
 - Added the generated normalized-name column and unique `(TenantId, NormalizedHostelName)` index in migration `20261214161110_AddHostelNameUniqueness`.
 - Unique-index violations map to the existing HTTP 409 `BUSINESS_RULE` response.
 - Release build passed with 0 warnings and 0 errors. Focused Hostel tests passed 13/13; the full suite passed 444/444 on rerun. The first full run had one unrelated concurrent balance-transfer test failure; that test passed both in isolation and on the full-suite rerun.
-- Migration was applied only by the disposable PostgreSQL integration-test fixture. It was not applied to Development or another persistent database. The known Development conflict is resolved; scan each target database and resolve any remaining conflicts before persistent rollout.
+- Migration was applied only by the disposable PostgreSQL integration-test fixture. It was not applied to Development or another persistent database. The known Development conflict is resolved; scan each target database and resolve any remaining conflicts before persistent rollout. (Update 2026-12-16: the HostelCode duplicate was also resolved; see 'Duplicate HostelCode Resolution - 2026-12-16'.)
 
 ## Approved Hostel-to-Branch Foundation - 2026-12-14
 
@@ -788,7 +788,7 @@ Future Backlog: Staff transfer history, Student transfer history beyond the exis
 - Added the unique index `UX_Hostels_TenantId_HostelCode` on `(TenantId, HostelCode)` and migration `20261215170026_AddHostelCodeUniqueness`.
 - Integration coverage verifies tenant scoping, inactive Hostel reservation, and database rejection of duplicate codes.
 - Release solution build passed with 0 warnings and 0 errors; the full disposable-PostgreSQL integration suite passed 493/493 with 0 skipped.
-- The migration was not applied to Development or another persistent database. Existing duplicate HostelCodes must be resolved before rollout. `HOSTELCODE-MAIN` generation remains deferred.
+- The migration was not applied to Development or another persistent database. Existing duplicate HostelCodes must be resolved before rollout. `HOSTELCODE-MAIN` generation remains deferred. (Update 2026-12-16: the Development duplicate was resolved by deleting dummy HostelId 1; scan other target databases before rollout.)
 
 ## HOSTELCODE-MAIN Generation
 
@@ -796,7 +796,7 @@ Future Backlog: Staff transfer history, Student transfer history beyond the exis
 - HostelCode is limited to 45 characters so the generated BranchCode fits the existing 50-character limit. Create and update requests reject longer values.
 - Generated migration `20261215175111_LimitHostelCodeForMainBranchCode` changes only the HostelCode column length and preserves its existing nullability.
 - Release solution build passed with 0 warnings and 0 errors; full disposable-PostgreSQL integration suite passed 494/494 with 0 skipped.
-- Neither this length migration nor the uniqueness and Hostel/Branch migrations were applied to Development. Existing duplicate or overlength values need approved remediation before rollout.
+- Neither this length migration nor the uniqueness and Hostel/Branch migrations were applied to Development. Existing duplicate or overlength values need approved remediation before rollout. (Update 2026-12-16: the Development duplicate HostelCode was resolved; no Development HostelCode is overlength.)
 
 ## Inactive Hostel Main Branch Provisioning
 
@@ -848,8 +848,8 @@ Current validated status:
 Current blockers:
 - Current branch is `main`; no dedicated hostel feature branch exists.
 - 177 worktree entries, including 80 untracked files. Commit scope isolation is pending.
-- Development Hostels 1 and 2 share HostelCode `string`; `20261215170026_AddHostelCodeUniqueness` will fail there until the duplicate is corrected through an approved process.
-- No proven backup of the current Development database.
+- Development Hostels 1 and 2 share HostelCode `string`; `20261215170026_AddHostelCodeUniqueness` will fail there until the duplicate is corrected through an approved process. (Resolved 2026-12-16: dummy HostelId 1 was deleted; see 'Duplicate HostelCode Resolution - 2026-12-16'.)
+- No proven backup of the current Development database. (Update 2026-12-16: backups were created before the HostelId 1 deletion; restore not yet test-verified.)
 - Push and CI are not approved.
 
 ## Next Task - Pre-Commit Verification (2026-12-16)
@@ -862,4 +862,15 @@ Recommended sequence. Each step is Raj's to approve; no push without approval.
 4. Commit the Hostel → Branch stream.
 5. No push without approval.
 
-Development rollout, mapping and the HostelCode duplicate correction stay out of scope for this task.
+Development rollout, mapping and the HostelCode duplicate correction stay out of scope for this task. (Update 2026-12-16: the HostelCode duplicate correction was later completed separately.)
+
+## Duplicate HostelCode Resolution - 2026-12-16
+
+- Business approval (Raj): the current Development database contains dummy/test data only and is not production business data. HostelId 1 may be deleted; the earlier rename strategy is no longer required.
+- Verified before the change (read-only): HostelId 1 existed in Tenant 1 (name "string-renamed", HostelCode `string`, inactive). No foreign key references Hostels, no other table has a HostelId column, and AuditLogs holds no Hostel rows.
+- Backups created before deletion, stored on Raj's machine outside the repository: an INSERT for HostelId 1, the whole Hostels table as INSERTs, and a full custom-format dump of `maa_chhatralaya_ef_development`. Restore has not yet been test-verified.
+- Change: HostelId 1 was deleted from `maa_chhatralaya_ef_development` only, in one guarded transaction that required exactly one matching row. Hostels now holds HostelId 2 (name and code `string`, active) and HostelId 3 (`MCMH001`, active).
+- Verified after: the exact duplicate check and the case/whitespace-insensitive check return zero rows; row counts for all 33 tables and the column and index fingerprint are unchanged except Hostels (3 to 2); `__EFMigrationsHistory` still has 35 rows; `branches` still has 1 row.
+- Effect: the duplicate HostelCode blocker is resolved and Development data no longer blocks `20261215170026_AddHostelCodeUniqueness`. The four Hostel → Branch migrations are still not applied; applying them needs separate approval.
+- Scope: the dummy/test-data statement applies to `maa_chhatralaya_ef_development` only. The legacy `maa_chhatralaya` database, the Windows PostgreSQL on port 5432 and other environments were not checked.
+- This supersedes the 2026-12-14 rename resolution above; that history is preserved. No code, migration or schema changed.
