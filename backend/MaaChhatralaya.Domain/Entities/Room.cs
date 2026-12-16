@@ -8,6 +8,8 @@ public class Room
 
     public long BranchId { get; set; }
 
+    public long? FloorId { get; set; }
+
     public string RoomNumber { get; set; }
         = string.Empty;
 

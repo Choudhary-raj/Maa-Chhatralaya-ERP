@@ -461,6 +461,54 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.ToTable("FeeTransactions");
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Floor", b =>
+                {
+                    b.Property<long>("FloorId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("FloorId"));
+
+                    b.Property<long>("BranchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FloorName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("FloorNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("WingId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("FloorId");
+
+                    b.HasIndex("TenantId", "BranchId", "FloorNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Floors_TenantId_BranchId_FloorNumber_NoWing")
+                        .HasFilter("\"WingId\" IS NULL");
+
+                    b.HasIndex("TenantId", "BranchId", "WingId", "FloorNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Floors_TenantId_BranchId_WingId_FloorNumber")
+                        .HasFilter("\"WingId\" IS NOT NULL");
+
+                    b.ToTable("Floors", (string)null);
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Hostel", b =>
                 {
                     b.Property<long>("HostelId")
@@ -894,6 +942,9 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long?>("FloorId")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -905,6 +956,10 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("RoomId");
+
+                    b.HasIndex("TenantId", "FloorId");
+
+                    b.HasIndex("TenantId", "BranchId", "FloorId");
 
                     b.ToTable("Rooms");
                 });
@@ -1478,6 +1533,56 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.ToTable("Visitors");
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Wing", b =>
+                {
+                    b.Property<long>("WingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("WingId"));
+
+                    b.Property<long>("BranchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("NormalizedWingName")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(regexp_replace(regexp_replace(\"WingName\", '^[\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+|[\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+$', '', 'g'), '[\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+', ' ', 'g'))", true);
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("WingCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("WingName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("WingId");
+
+                    b.HasIndex("TenantId", "BranchId", "NormalizedWingName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Wings_TenantId_BranchId_NormalizedWingName");
+
+                    b.HasIndex("TenantId", "BranchId", "WingCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Wings_TenantId_BranchId_WingCode")
+                        .HasFilter("\"WingCode\" IS NOT NULL");
+
+                    b.ToTable("Wings", (string)null);
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.AssignmentOwnership", b =>
                 {
                     b.HasOne("MaaChhatralaya.Domain.Entities.Branch", null)
@@ -1541,6 +1646,22 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "HostelId")
                         .HasPrincipalKey("TenantId", "HostelId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Floor", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BranchId")
+                        .HasPrincipalKey("TenantId", "BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Wing", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BranchId", "WingId")
+                        .HasPrincipalKey("TenantId", "BranchId", "WingId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -1617,6 +1738,15 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Room", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Floor", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BranchId", "FloorId")
+                        .HasPrincipalKey("TenantId", "BranchId", "FloorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Staff", b =>
                 {
                     b.HasOne("MaaChhatralaya.Domain.Entities.Tenant", null)
@@ -1676,6 +1806,16 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.HasOne("MaaChhatralaya.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Wing", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BranchId")
+                        .HasPrincipalKey("TenantId", "BranchId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

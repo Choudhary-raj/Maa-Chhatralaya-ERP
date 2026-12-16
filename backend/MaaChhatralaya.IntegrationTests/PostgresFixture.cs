@@ -159,6 +159,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             ALTER TABLE public."StudentFeeAssignments" OWNER TO maa_chhatralaya_migrator;
             ALTER TABLE public."Hostels" OWNER TO maa_chhatralaya_migrator;
             ALTER TABLE public.branches OWNER TO maa_chhatralaya_migrator;
+            ALTER TABLE public."Rooms" OWNER TO maa_chhatralaya_migrator;
             ALTER DEFAULT PRIVILEGES FOR ROLE maa_chhatralaya_migrator
                 IN SCHEMA public GRANT USAGE ON TYPES
                 TO maa_chhatralaya_app;
