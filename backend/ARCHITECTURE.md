@@ -892,7 +892,7 @@ Implementation status is recorded below. Cross-hostel student and balance transf
 - `POST /api/Branch` requires `HostelId` (HTTP 400 when missing or not positive). An unknown Hostel or another Tenant's Hostel returns the same HTTP 404 "Hostel not found."; an inactive Hostel returns HTTP 409 "Hostel is inactive." Successful creation writes an audit entry.
 - `PATCH /api/Hostel/{id}/deactivate` runs in one transaction: it deactivates the Hostel and its still-active child Branches and writes one audit entry per changed Branch plus one for the Hostel. A repeated call changes nothing and writes no audit entry.
 - Branch creation and Hostel deactivation both lock the Hostel row, so an active Branch cannot be created under a Hostel that is being deactivated.
-- Not implemented: Hostel reactivation, manual Branch reactivation, and `HostelId` in Branch read responses.
+- Not implemented: Hostel reactivation, manual Branch reactivation, and `HostelId` in Branch read responses. (Implemented 2026-12-16: all three; see 'Hostel and Branch Reactivation - 2026-12-16' below.)
 
 ### Main Branch Identity - Phase 3A
 
@@ -912,7 +912,7 @@ Implementation status is recorded below. Cross-hostel student and balance transf
 - The database guarantees at most one Main Branch per Hostel; the application creation workflow creates one for new Hostels. A tenant-scoped provisioning operation locks an existing Hostel and creates its Main Branch only when none exists, including for inactive Hostels; the new Branch inherits the Hostel's active state. It does not modify existing Branches and is not exposed as an API or rollout runner.
 - Phase 3D adds a tenant-scoped manual deactivation workflow. It locks the parent Hostel and Branch and requires another active Branch in the same Hostel before deactivating an active Main Branch. Other Branches are not subject to this guard, and repeated deactivation of an inactive Branch is a no-op.
 - Hostel cascade deactivation continues through its direct bulk repository path, bypassing the manual guard. Manual deactivation writes an audit entry in the same transaction.
-- No migration was applied to Development or another persistent database. Existing data mapping and Hostel/Branch reactivation remain deferred. (Update 2026-12-16: the migrations are applied to Development and Branch 1 is mapped as the Main Branch of Hostel 3; reactivation remains deferred.)
+- No migration was applied to Development or another persistent database. Existing data mapping and Hostel/Branch reactivation remain deferred. (Update 2026-12-16: the migrations are applied to Development and Branch 1 is mapped as the Main Branch of Hostel 3; reactivation remains deferred.) (Update 2026-12-16: reactivation is now implemented; see 'Hostel and Branch Reactivation - 2026-12-16' below.)
 
 ### Hostel → Branch Architecture Status - 2026-12-15 (End of Day)
 
@@ -929,3 +929,14 @@ Implementation status is recorded below. Cross-hostel student and balance transf
 - Development mapping: Branch 1 (`MAIN`) is the Main Branch of Hostel 3 (`MCMH001`), the only hostel; no Branch has a NULL `HostelId`. Branch 1 keeps code `MAIN` as the legacy exception.
 - Because the trigger forbids demoting or moving a Main Branch, the mapping cannot be undone by an ordinary update; rollback needs the trigger temporarily disabled or a backup restore. `HostelId` stays nullable until every environment is mapped.
 - The design described in this section is unchanged.
+
+### Hostel and Branch Reactivation - 2026-12-16
+
+- `PATCH /api/Hostel/{id}/reactivate` and `PATCH /api/Branch/{id}/reactivate` are restricted to SUPER_ADMIN and ADMIN, the same role gate as deactivation; they are not yet permission-code authorized.
+- Hostel reactivation runs in one transaction with the tenant-scoped Hostel row locked. It changes only the Hostel's `IsActive`; child Branches, including the Main Branch, stay inactive until reactivated individually. An unknown or other-tenant Hostel returns 404.
+- Branch reactivation runs in one transaction and locks Hostel → Branch, the same order as Branch deactivation and Hostel deactivation, so it serializes with the deactivation cascade and Branch creation. It returns 409 "Hostel is inactive." only when the Branch has a `HostelId` whose Hostel is inactive. It has no "another active Branch" condition (that guard is for deactivation only) and no quota check, because quota counts non-main Branches whether active or not.
+- Both operations are idempotent: an already active record returns 200 and writes no audit entry. A `Reactivate` audit entry (module Hostel or Branch) is written in the same transaction only when the state changes.
+- Main Branch interplay: an active Hostel may have an inactive Main Branch until an admin reactivates it; this is an expected state under the approved policy. A non-main Branch may be reactivated while the Main Branch is inactive. Only `IsActive` changes, so Main Branch identity (`IsMainBranch`, `HostelId`, the identity trigger and constraints) is unaffected.
+- Legacy Branches with `HostelId` NULL may be reactivated without a parent check.
+- Read model: `BranchResponse` includes nullable `HostelId` (null for legacy Branches).
+- `BusinessRuleException` maps to HTTP 409 and `NotFoundException` to HTTP 404. No migration or schema change. Implemented and validated locally (533/533 integration tests); committed locally, not deployed to any environment.

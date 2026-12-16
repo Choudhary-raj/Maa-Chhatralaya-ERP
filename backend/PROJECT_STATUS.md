@@ -758,7 +758,7 @@ Future Backlog: Staff transfer history, Student transfer history beyond the exis
 
 - Completed: Branch creation requires an active Hostel of the caller's Tenant; Hostel deactivation cascades to active child Branches in one transaction with audit entries; repeated deactivation is a no-op.
 - Tests added: 11 API integration tests (missing or invalid HostelId, unknown and cross-tenant Hostel, inactive Hostel, cascade, repeated deactivation, historical data preserved, cross-tenant deactivation).
-- Not implemented: Hostel reactivation, manual Branch reactivation, Branch read responses with `HostelId`.
+- Not implemented: Hostel reactivation, manual Branch reactivation, Branch read responses with `HostelId`. (Update 2026-12-16: all three implemented; see 'Hostel and Branch Reactivation Complete - 2026-12-16'.)
 
 ## Hostel → Branch Foundation Phase 3A - Main Branch Identity
 
@@ -821,13 +821,13 @@ Future Backlog: Staff transfer history, Student transfer history beyond the exis
 
 ## Hostel → Branch Next Planned Phases
 
-Planned, not started. Each step needs separate approval. (Update 2026-12-16: steps 1-3 are done. The baseline is committed in 9 stacked commits and pushed; all four Hostel → Branch and HostelCode migrations, not only the two named in step 2, were applied to Development after a restore-tested backup; and the mapping ran as Branch 1 → Hostel 3. Steps 4-6 remain open.)
+Planned, not started. Each step needs separate approval. (Update 2026-12-16: steps 1-3 are done. The baseline is committed in 9 stacked commits and pushed; all four Hostel → Branch and HostelCode migrations, not only the two named in step 2, were applied to Development after a restore-tested backup; and the mapping ran as Branch 1 → Hostel 3. Steps 4-6 remain open.) (Update 2026-12-16: step 5 is implemented; see 'Hostel and Branch Reactivation Complete - 2026-12-16'. Steps 4 and 6 remain open.)
 
 1. Commit the validated baseline.
 2. Apply migrations `20261214181747_AddHostelBranchFoundation` and `20261215141408_AddMainBranchIdentity` to Development after a `pg_dump` backup.
 3. Run a guarded Development mapping script for the approved Branch "Main Branch" → Hostel "Maa Chhatralaya Main Hostel" relationship, after verifying the live IDs.
 4. Add a migration that makes `branches.HostelId` NOT NULL.
-5. Implement Hostel reactivation (Hostel only) and manual Branch reactivation, and return `HostelId` in Branch reads.
+5. Implement Hostel reactivation (Hostel only) and manual Branch reactivation, and return `HostelId` in Branch reads. (Update 2026-12-16: implemented.)
 6. Future hierarchy levels: Wing and Floor.
 
 ## End-of-Day Validated Status - 2026-12-15
@@ -887,4 +887,38 @@ Scope: the isolated Development database `maa_chhatralaya_ef_development` only, 
 - Rollback note: the Main Branch trigger now protects Branch 1. Undoing the mapping needs the trigger temporarily disabled or a restore from backup.
 - Backups are kept in the maa-dev-backups folder on Raj's machine, outside the repository.
 - Code and validation: no code changed during the rollout. The stream is committed in 9 stacked commits on `feature/hostel-branch-foundation` over `main` (`30862db`) and pushed (HEAD `71a5419` at the time). Release build (0 warnings/errors) and 499/499 tests were validated at `0ade724`. Raj reports the branch merged to `main`; the merge reference is still to be recorded.
-- Not done: rollout to any other database (legacy `maa_chhatralaya`, Windows PostgreSQL on port 5432, future Staging and Production), none of which has been scanned for duplicate HostelCodes; the `HostelId` NOT NULL migration; Hostel/Branch reactivation; an API or runner that calls Main Branch provisioning; Wing and Floor; a restore test of ownership and grants; restore tests of the before-HostelId-1 backup set and the before-mapping dump. See `TECHNICAL_DEBT.md`.
+- Not done: rollout to any other database (legacy `maa_chhatralaya`, Windows PostgreSQL on port 5432, future Staging and Production), none of which has been scanned for duplicate HostelCodes; the `HostelId` NOT NULL migration; Hostel/Branch reactivation; an API or runner that calls Main Branch provisioning; Wing and Floor; a restore test of ownership and grants; restore tests of the before-HostelId-1 backup set and the before-mapping dump. See `TECHNICAL_DEBT.md`. (Update 2026-12-16: Hostel/Branch reactivation is now implemented; see 'Hostel and Branch Reactivation Complete - 2026-12-16'.)
+
+## Hostel and Branch Reactivation Complete - 2026-12-16
+
+Approved by Raj, Product Owner, and recorded in `DECISIONS_LOG.md` ('Hostel and Branch Reactivation Implementation'). It implements the 2026-12-14 Hostel Reactivation and Branch Lifecycle Policy.
+
+Implementation:
+- `PATCH /api/Hostel/{id}/reactivate` and `PATCH /api/Branch/{id}/reactivate`, restricted to SUPER_ADMIN and ADMIN (the same gate as deactivation). Migrating these endpoints to permission codes is a separate future stream.
+- Hostel reactivation runs in one transaction with the Hostel row locked, is tenant-scoped and idempotent, and writes a Hostel `Reactivate` audit entry only when the state changes; the message records how many child Branches remain inactive.
+- Branch reactivation runs in one transaction, locks Hostel then Branch (the same order as deactivation), is tenant-scoped and idempotent, and writes a Branch `Reactivate` audit entry only when the state changes.
+- `BranchResponse` now includes nullable `HostelId` (`GET /api/Branch` and `GET /api/Branch/{id}`; null for legacy Branches).
+- `BusinessRuleException` maps to HTTP 409 and `NotFoundException` to HTTP 404. No migration, schema or model-snapshot change. Existing deactivation behaviour and Main Branch identity rules are unchanged; only `IsActive` changes.
+
+Policy (approved 2026-12-16): role gate SUPER_ADMIN + ADMIN; a non-main Branch may be reactivated even if the Main Branch is inactive; a legacy Branch (`HostelId` NULL) may be reactivated; `HostelId` is added to `BranchResponse`. Reactivating a Hostel reactivates only the Hostel.
+
+Behaviour (key cases):
+- Hostel reactivate, inactive Hostel → 200, Hostel active, child Branches (including the Main Branch) stay inactive, one audit entry.
+- Hostel reactivate, already active → 200, no change, no audit entry.
+- Hostel reactivate, unknown or other-tenant Hostel → 404.
+- Branch reactivate, parent Hostel inactive → 409 "Hostel is inactive.".
+- Branch reactivate, parent Hostel active → 200, even when the Main Branch is inactive; a Main Branch can be reactivated the same way.
+- Branch reactivate, legacy Branch with `HostelId` NULL → 200 (no parent check).
+- Branch reactivate, already active → 200, no audit entry; unknown or other-tenant Branch → 404.
+- No "another active Branch" condition (that guard applies only to deactivation) and no quota check (quota counts non-main Branches whether active or not).
+- Consequence: an active Hostel can have an inactive Main Branch until an admin reactivates it; this is expected under the policy.
+
+Validation evidence:
+- Release build: 0 warnings, 0 errors.
+- Full integration suite: 533/533 passed (499 baseline + 34 new test cases in 26 methods in `HostelBranchReactivationApiTests.cs`, plus a 3-line stub in `BranchApiTests.cs`); the new tests passed in 3 consecutive runs.
+- Coverage: tenant isolation; authorization (SUPER_ADMIN/ADMIN 200, WARDEN/ACCOUNTANT/STUDENT 403, anonymous 401); idempotency; Main Branch and legacy-Branch scenarios; the quota-limit case; the read model; concurrency (8 rounds of parallel Hostel deactivate/reactivate, Branch create and Branch reactivate: only 200/409 responses, no deadlock, timeout or 500, and no active Branch under an inactive Hostel; a double reactivate writes exactly one audit row).
+- Tests ran on disposable Testcontainers databases only. The Development database was not touched. No migration was created or applied.
+
+Source control: commit `b1807fc` (`feat(hostel): add hostel and branch reactivation`, 13 `.cs` files, +1060) on `feature/hostel-branch-reactivation`, parent `852c09b`. Local only.
+
+Not done: push, PR and merge of `b1807fc` (and of `852c09b`); deployment to any environment; permission-code authorization for these endpoints (they are role-gated); documentation of other streams is unchanged.

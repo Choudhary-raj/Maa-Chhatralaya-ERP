@@ -2,7 +2,8 @@
 
 ## Last Updated
 
-2026-12-16, after the Hostel → Branch Development rollout. This is a concise
+2026-12-16, after Hostel and Branch reactivation (following the Hostel →
+Branch Development rollout earlier the same day). This is a concise
 onboarding snapshot for Claude, Copilot, Cursor, AntiGravity, and future AI
 systems. It does not replace the source documents.
 
@@ -54,6 +55,17 @@ Project Instructions take precedence for team-role definitions.
   set taken before the HostelId 2 delete passed a restore test into scratch
   databases before the migrations ran. Other databases were not checked and
   are not covered by this statement.
+- **Hostel/Branch reactivation (2026-12-16): implemented** and validated
+  locally. `PATCH /api/Hostel/{id}/reactivate` reactivates only the Hostel
+  (child Branches, including the Main Branch, stay inactive);
+  `PATCH /api/Branch/{id}/reactivate` reactivates one Branch and is rejected
+  only when its parent Hostel is inactive. Both are SUPER_ADMIN/ADMIN,
+  tenant-scoped, transactional and idempotent, with audit only on a state
+  change; `BranchResponse` now includes nullable `HostelId`. No migration or
+  schema change. Release build 0 warnings/0 errors; full integration suite
+  533/533 (499 baseline + 34 new). Committed locally as `b1807fc` on
+  `feature/hostel-branch-reactivation`; not pushed, not merged, and not
+  deployed to any environment. See `PROJECT_STATUS.md`.
 
 
 ## Completed Streams
@@ -88,8 +100,11 @@ Completed milestones, not claims of production deployment:
   identity migrations were applied to Development, and Branch 1 was mapped as
   the Main Branch of Hostel 3, the only hostel. Other target databases still
   need a duplicate-HostelCode scan, a backup and separate approval before any
-  rollout. Hostel/Branch reactivation, an API or runner that calls Main Branch
-  provisioning, and `HostelId` NOT NULL remain open.
+  rollout. Hostel/Branch reactivation is COMPLETED (2026-12-16: implemented
+  and validated locally in commit `b1807fc`; not pushed and not deployed to
+  any environment). Still open: an API or runner that calls Main Branch
+  provisioning, `HostelId` NOT NULL, rollout to other environments, and Wing
+  and Floor.
 
 ## Approved Architecture Principles
 
@@ -121,7 +136,9 @@ Completed milestones, not claims of production deployment:
   Branch identity and transactional auto-creation) and Phase 3D (manual Main
   Branch deactivation guard) are implemented and tested locally. Main Branches
   are exempt from branch quotas; only additional branches consume quota.
-  Reactivation is not yet implemented. Their migrations were applied to
+  Hostel reactivation (Hostel only) and manual Branch reactivation were
+  implemented on 2026-12-16 (local commit `b1807fc`, role-gated to
+  SUPER_ADMIN/ADMIN). Their migrations were applied to
   Development on 2026-12-16 and the approved mapping (Branch 1 → Hostel 3,
   Main Branch) is in place there; Staging and Production are not deployed.
 
@@ -148,7 +165,9 @@ Completed milestones, not claims of production deployment:
 - Hostel → Branch remaining work: the Development migrations and mapping are
   complete (2026-12-16). Still open: rollout to any other environment (scan,
   backup and separate approval first), making `HostelId` NOT NULL once every
-  environment is mapped, and Hostel/Branch reactivation.
+  environment is mapped, and a caller (API or runner) for Main Branch
+  provisioning. Hostel/Branch reactivation was implemented on 2026-12-16 and
+  is no longer open (push and merge of `b1807fc` pending).
 - Resolve the temporary zero-admin onboarding exception and legacy financial
   reconciliation through separately approved decisions.
 
@@ -177,6 +196,10 @@ Completed milestones, not claims of production deployment:
   identity permanent: undoing the mapping needs the trigger temporarily
   disabled or a backup restore. No other persistent database has these
   migrations or the mapping.
+- Because Hostel reactivation does not reactivate child Branches, an active
+  Hostel can have an inactive Main Branch until an admin reactivates that
+  Branch. This is the expected state under the approved policy; consumers must
+  not assume an active Hostel always has an active Main Branch.
 
 ## Current Blockers (updated 2026-12-16)
 
@@ -196,16 +219,18 @@ blockers were resolved on 2026-12-16 (history in `PROJECT_STATUS.md`):
 
 ## Next Recommended Task
 
-**Owner: Raj** - Post-rollout close-out (the 2026-12-16 Pre-Commit
-Verification is done):
+**Owner: Raj** - Post-rollout and post-reactivation close-out (the
+2026-12-16 Pre-Commit Verification and Hostel/Branch reactivation are done):
 
-1. Record the PR or merge commit for `feature/hostel-branch-foundation`.
+1. Record the PR or merge commit for `feature/hostel-branch-foundation`, and
+   approve the push (and PR/merge) of the local commits `852c09b` (docs) and
+   `b1807fc` (reactivation) on `feature/hostel-branch-reactivation`.
 2. Decide whether and when to plan rollout to other environments; each needs
    a duplicate-HostelCode scan, a restore-tested backup and separate approval.
 3. Commit or discard the uncommitted `Docs/REFERENCE` → `Docs/WORKING` move.
 4. Prioritise the open items: an ownership-and-grants restore test, a caller
-   for Main Branch provisioning, `HostelId` NOT NULL, Hostel/Branch
-   reactivation, Wing and Floor, and the rest of `TECHNICAL_DEBT.md`.
+   for Main Branch provisioning, `HostelId` NOT NULL after every environment
+   is mapped, Wing and Floor, and the rest of `TECHNICAL_DEBT.md`.
 
 ## Anti-Loop Rules
 
