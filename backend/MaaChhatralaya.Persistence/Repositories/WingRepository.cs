@@ -45,6 +45,7 @@ public class WingRepository : IWingRepository
         long? branchId = null)
     {
         var query = _context.Wings
+            .AsNoTracking()
             .Where(wing =>
                 wing.WingId == wingId &&
                 wing.TenantId == tenantId);

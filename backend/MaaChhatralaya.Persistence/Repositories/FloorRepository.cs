@@ -45,6 +45,7 @@ public class FloorRepository : IFloorRepository
         long? branchId = null)
     {
         var query = _context.Floors
+            .AsNoTracking()
             .Where(floor =>
                 floor.FloorId == floorId &&
                 floor.TenantId == tenantId);
