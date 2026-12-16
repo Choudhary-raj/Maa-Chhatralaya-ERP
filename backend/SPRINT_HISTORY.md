@@ -691,7 +691,7 @@ Future Backlog: Staff transfer history, Student transfer history beyond allocati
 - Added unique index `UX_Hostels_TenantId_HostelCode` and migration `20261215170026_AddHostelCodeUniqueness`.
 - Integration tests verify cross-tenant reuse, inactive-hostel reservation, and database-level duplicate rejection.
 - Validation: Release solution build passed with 0 warnings and 0 errors; full disposable-PostgreSQL integration suite passed 493/493 with 0 skipped.
-- The migration was applied only by the disposable integration-test fixture, not to Development or another persistent database. Duplicate Development codes must be resolved before rollout. `HOSTELCODE-MAIN` generation remains deferred.
+- The migration was applied only by the disposable integration-test fixture, not to Development or another persistent database. Duplicate Development codes must be resolved before rollout. `HOSTELCODE-MAIN` generation remains deferred. (Update 2026-12-16: the duplicate was resolved and the migration applied to Development; see 'Hostel → Branch Development Rollout - 2026-12-16'.)
 
 ## HOSTELCODE-MAIN Generation - 2026-12-15
 
@@ -699,7 +699,7 @@ Future Backlog: Staff transfer history, Student transfer history beyond allocati
 - HostelCode is limited to 45 characters to fit the generated BranchCode within the existing 50-character column. Create and update requests reject longer codes.
 - Generated migration `20261215175111_LimitHostelCodeForMainBranchCode` changes the HostelCode column length only and preserves nullability.
 - Validation: Release solution build passed with 0 warnings and 0 errors; full disposable-PostgreSQL integration suite passed 494/494 with 0 skipped.
-- The migration was applied only by the disposable integration-test fixture, not to Development or another persistent database. Existing duplicate or overlength values must be resolved before rollout. No mapping or cleanup was performed. (Update 2026-12-16: the Development duplicate was resolved; see 'Duplicate HostelCode Resolution - 2026-12-16'.)
+- The migration was applied only by the disposable integration-test fixture, not to Development or another persistent database. Existing duplicate or overlength values must be resolved before rollout. No mapping or cleanup was performed. (Update 2026-12-16: the Development duplicate was resolved; see 'Duplicate HostelCode Resolution - 2026-12-16'.) (Update 2026-12-16: applied to Development; see 'Hostel → Branch Development Rollout - 2026-12-16'.)
 
 ## Inactive Hostel Main Branch Provisioning - 2026-12-15
 
@@ -713,12 +713,25 @@ Future Backlog: Staff transfer history, Student transfer history beyond allocati
 
 - Completed: HostelCode uniqueness foundation (application validation, create/update checks, repository support); HostelCode unique-index migration created and validated; `HOSTELCODE-MAIN` generation with Branch 1 `MAIN` kept as the legacy exception; HostelCode limited to 45 characters so the generated code fits BranchCode(50); transactional, idempotent, tenant-scoped Main Branch provisioning for active and inactive Hostels.
 - Validation: Release build passed; 499/499 integration tests passed.
-- Development database untouched: no rollout, no mapping, no migration applied. Nothing committed or pushed.
-- Carried forward: commit scope isolation on a dedicated feature branch (current branch `main`, 177 worktree entries, 80 untracked files); Development HostelCode duplicate `string` (Hostels 1 and 2) to be corrected before the unique index can be applied; proven Development backup; push and CI approval. (Update 2026-12-16: the HostelCode duplicate was resolved by deleting dummy HostelId 1, and backups were created before the deletion.)
-- Next session starts with Pre-Commit Verification: create `feature/hostel-branch-foundation`, isolate Hostel → Branch files, review staged changes, commit that stream, no push without approval.
+- Development database untouched: no rollout, no mapping, no migration applied. Nothing committed or pushed. (Update 2026-12-16: superseded; committed, pushed and rolled out to Development. See 'Hostel → Branch Development Rollout - 2026-12-16'.)
+- Carried forward: commit scope isolation on a dedicated feature branch (current branch `main`, 177 worktree entries, 80 untracked files); Development HostelCode duplicate `string` (Hostels 1 and 2) to be corrected before the unique index can be applied; proven Development backup; push and CI approval. (Update 2026-12-16: the HostelCode duplicate was resolved by deleting dummy HostelId 1, and backups were created before the deletion.) (Update 2026-12-16: commit isolation, the duplicate and the backup proof are resolved, and the branch was pushed; CI results are not recorded. See 'Hostel → Branch Development Rollout - 2026-12-16'.)
+- Next session starts with Pre-Commit Verification: create `feature/hostel-branch-foundation`, isolate Hostel → Branch files, review staged changes, commit that stream, no push without approval. (Update 2026-12-16: completed.)
 
 ## Duplicate HostelCode Resolution - 2026-12-16
 
 - After Raj's business approval, dummy HostelId 1 (inactive, HostelCode `string`) was deleted from the Development database, replacing the earlier rename plan. Development contains dummy/test data only.
-- Backups were created first and stored outside the repository (restore not yet test-verified). Hostels now holds HostelId 2 and 3; duplicate HostelCode checks return zero rows; migration history still 35 rows.
-- The HostelCode duplicate blocker is resolved. No code, migration or schema changed, and the four Hostel → Branch migrations are still not applied to Development.
+- Backups were created first and stored outside the repository (restore not yet test-verified). Hostels now holds HostelId 2 and 3; duplicate HostelCode checks return zero rows; migration history still 35 rows. (Update 2026-12-16: HostelId 2 was later deleted, a later backup set passed a restore test, and history is now 39 rows.)
+- The HostelCode duplicate blocker is resolved. No code, migration or schema changed, and the four Hostel → Branch migrations are still not applied to Development. (Update 2026-12-16: applied later that day.)
+
+## Hostel → Branch Development Rollout - 2026-12-16
+
+Development database `maa_chhatralaya_ef_development` only (dummy/test data). Raj approved each step.
+
+1. Pushed `feature/hostel-branch-foundation` with docs commit `71a5419` (9 stacked commits over `main` `30862db`); no force push, rebase or amend.
+2. Read-only rollout readiness review, then a mapping script draft; a read-only dependency check found no references to dummy HostelId 2 (active, `string`).
+3. Took three backups (HostelId 2 INSERT, Hostels table INSERTs, full dump), then deleted HostelId 2 in one guarded single-row delete. Hostel 3 (`MCMH001`) is the only hostel. The mapping script was revised to v2 (Branch 1 → Hostel 3 only).
+4. Restore test passed: the full dump and both SQL backups restored into scratch databases (dropped afterwards) and matched Development, apart from the expected Hostels difference.
+5. Applied the four Hostel → Branch and HostelCode migrations one at a time, each without error; migration history went from 35 to 39 rows and the new schema objects were verified.
+6. Ran mapping script v2 after a further full dump: a rolled-back dry run, then one committed guarded UPDATE setting Branch 1 to HostelId 3 with `IsMainBranch = true`. All post-checks passed; the row counts of all 33 tables were unchanged.
+
+No code changed. Validation at `0ade724`: Release build 0 warnings/errors, 499/499 tests. Remaining work is tracked in `TECHNICAL_DEBT.md`.

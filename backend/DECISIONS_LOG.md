@@ -1047,3 +1047,20 @@ Decision:
 Implementation (verified): HostelId 1 was deleted from `maa_chhatralaya_ef_development` in one guarded transaction after read-only checks found no dependent rows. Backups were created first and stored outside the repository. Hostels now holds HostelId 2 and HostelId 3, and duplicate HostelCode checks return zero rows.
 
 Impact: This supersedes the 2026-12-14 rename of HostelId 1 recorded in `PROJECT_STATUS.md`; that history is preserved. It does not change the Tenant-Scoped HostelCode Uniqueness decision, and `20261215170026_AddHostelCodeUniqueness` is still not applied; applying it needs separate approval. The dummy-data statement applies only to `maa_chhatralaya_ef_development`; other databases were not checked. No code, migration or schema changed.
+
+## APPROVED Decision
+
+Date: 2026-12-16
+
+Title: Hostel → Branch Development Rollout (Migrations and Main Branch Mapping)
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Delete dummy HostelId 2 (active, HostelCode `string`) from Development before rollout, as it has no dependent rows. The Main Branch for Hostel 2 proposed in the first mapping draft is no longer required.
+- Apply the four Hostel → Branch and HostelCode migrations to Development (`maa_chhatralaya_ef_development`) in order: `20261214181747_AddHostelBranchFoundation`, `20261215141408_AddMainBranchIdentity`, `20261215170026_AddHostelCodeUniqueness`, `20261215175111_LimitHostelCodeForMainBranchCode`.
+- Map Branch 1 to Hostel 3 (`MCMH001`) as its Main Branch (`IsMainBranch = true`). Branch 1 keeps code `MAIN` as the approved legacy exception.
+
+Implementation (verified): HostelId 2 was deleted in one guarded single-row delete after backups, and that backup set passed a restore test in scratch databases. The migrations were applied one at a time without error, taking `__EFMigrationsHistory` from 35 to 39 rows. The mapping ran as one guarded UPDATE in one transaction after a rolled-back dry run; all post-checks passed and no Branch is unmapped. The row counts of all 33 tables were unchanged by the migrations and the mapping.
+
+Impact: Development only; it holds dummy/test data. Staging and Production are not deployed, and other databases are unchanged. No history was re-pointed. The Main Branch trigger makes Branch 1's Main Branch identity permanent: undoing it needs the trigger temporarily disabled or a backup restore. This completes the Development part of the Existing Branch Mapping and Main Branch Provisioning decision. The "not applied" status statements in earlier entries are kept as history and are superseded for Development by this entry. No code changed.

@@ -2,8 +2,9 @@
 
 ## Last Updated
 
-2026-12-15. This is a concise onboarding snapshot for Claude, Copilot, Cursor,
-AntiGravity, and future AI systems. It does not replace the source documents.
+2026-12-16, after the Hostel → Branch Development rollout. This is a concise
+onboarding snapshot for Claude, Copilot, Cursor, AntiGravity, and future AI
+systems. It does not replace the source documents.
 
 ## Project Identity
 
@@ -31,22 +32,28 @@ Project Instructions take precedence for team-role definitions.
 - **Current priority:** Needs confirmation. `PROJECT_STATUS.md` lists the
   Super Admin SaaS Portal as a next priority, but does not reconcile it with
   the later milestones or the current sprint labels.
-- **Validation:** The latest Hostel → Branch implementation validation passed
-  the full disposable-PostgreSQL integration suite (499/499) and Release build
-  (0 warnings/errors). Development remains at the previously verified 35
-  migrations (latest `20261214161110_AddHostelNameUniqueness`); the Hostel →
-  Branch and HostelCode migrations are not applied there. No rollout, mapping
-  or migration was run, and no Development schema was changed; the one
-  Development data change (dummy HostelId 1 deleted on 2026-12-16) is recorded
-  below. Nothing is committed or pushed.
+- **Validation:** The Hostel → Branch implementation passed the full
+  disposable-PostgreSQL integration suite (499/499) and Release build
+  (0 warnings/errors), validated at commit `0ade724`. The work is committed in
+  9 stacked commits on `feature/hostel-branch-foundation` and pushed (HEAD
+  `71a5419` at the time). Raj reports the branch merged to `main`; the merge
+  reference (PR or merge commit) is still to be recorded.
+- **Development rollout (2026-12-16): complete.** All four Hostel → Branch and
+  HostelCode migrations were applied to Development
+  (`maa_chhatralaya_ef_development`) in order, each without error;
+  `__EFMigrationsHistory` went from 35 to 39 rows (latest
+  `20261215175111_LimitHostelCodeForMainBranchCode`). Branch 1 (`MAIN`) is
+  mapped to Hostel 3 as its Main Branch, and no unmapped Branch remains. Row
+  counts of all 33 tables were unchanged by the migrations and the mapping.
+  Staging and Production are not deployed. See `PROJECT_STATUS.md`.
 - **Development data (2026-12-16):** The current Development database
-  (`maa_chhatralaya_ef_development`) contains dummy/test data only and is not
-  production business data. After Raj's business approval, dummy HostelId 1
-  (inactive, HostelCode `string`) was deleted instead of renamed; backups were
-  created first. The duplicate HostelCode blocker is resolved: Hostels are now
-  2 (`string`) and 3 (`MCMH001`) with no duplicate codes. The HostelCode and
-  Hostel/Branch migrations are still not applied. Other databases were not
-  checked and are not covered by this statement. See `PROJECT_STATUS.md`.
+  contains dummy/test data only and is not production business data. After
+  Raj's business approval, dummy HostelIds 1 and 2 (both HostelCode `string`)
+  were deleted; Hostel 3, Maa Chhatralaya Main Hostel (`MCMH001`, Tenant 1,
+  active), is the only hostel. Backups were taken before each change, and the
+  set taken before the HostelId 2 delete passed a restore test into scratch
+  databases before the migrations ran. Other databases were not checked and
+  are not covered by this statement.
 
 
 ## Completed Streams
@@ -76,12 +83,13 @@ Completed milestones, not claims of production deployment:
 - **Current state:** New application-created Main Branches use
   `HOSTELCODE-MAIN`; existing branch codes are not rewritten, and Branch 1's
   `MAIN` remains the legacy exception. HostelCode is limited to 45 characters
-  so the generated code fits BranchCode's 50-character column. HostelCode
-  uniqueness and length migrations, plus the Hostel/Branch identity
-  migrations, are not applied to Development. The Development duplicate
-  HostelCode (Hostels 1 and 2, `string`) was resolved on 2026-12-16 by deleting
-  dummy HostelId 1; other target databases still need a scan before rollout. Existing Hostel mapping and
-  Hostel/Branch reactivation remain open.
+  so the generated code fits BranchCode's 50-character column. On 2026-12-16
+  the HostelCode uniqueness and length migrations and the Hostel/Branch
+  identity migrations were applied to Development, and Branch 1 was mapped as
+  the Main Branch of Hostel 3, the only hostel. Other target databases still
+  need a duplicate-HostelCode scan, a backup and separate approval before any
+  rollout. Hostel/Branch reactivation, an API or runner that calls Main Branch
+  provisioning, and `HostelId` NOT NULL remain open.
 
 ## Approved Architecture Principles
 
@@ -113,7 +121,9 @@ Completed milestones, not claims of production deployment:
   Branch identity and transactional auto-creation) and Phase 3D (manual Main
   Branch deactivation guard) are implemented and tested locally. Main Branches
   are exempt from branch quotas; only additional branches consume quota.
-  Reactivation is not yet implemented.
+  Reactivation is not yet implemented. Their migrations were applied to
+  Development on 2026-12-16 and the approved mapping (Branch 1 → Hostel 3,
+  Main Branch) is in place there; Staging and Production are not deployed.
 
 ## Important Product Decisions
 
@@ -135,11 +145,10 @@ Completed milestones, not claims of production deployment:
 - Scan every target database for normalized hostel-name conflicts and resolve
   any remaining collisions before applying the uniqueness migration. The
   documented Development conflict is resolved.
-- Hostel → Branch rollout and remaining work: after separate approval and a
-  backup, apply the Hostel-to-Branch and Main Branch identity migrations, map
-  existing Branches (including the approved Development Main Branch), make
-  `HostelId` NOT NULL when all records are mapped, and implement Hostel/Branch
-  reactivation.
+- Hostel → Branch remaining work: the Development migrations and mapping are
+  complete (2026-12-16). Still open: rollout to any other environment (scan,
+  backup and separate approval first), making `HostelId` NOT NULL once every
+  environment is mapped, and Hostel/Branch reactivation.
 - Resolve the temporary zero-admin onboarding exception and legacy financial
   reconciliation through separately approved decisions.
 
@@ -163,35 +172,40 @@ Completed milestones, not claims of production deployment:
   including Sprint-0 closure versus pending exit, and trial quota wording.
 - Other persistent environments have not been checked for normalized hostel
   duplicates; repeat the scan and resolve conflicts before rollout.
-- Existing Branches have no `HostelId` until the mapping runs, so Hostel
-  deactivation does not reach them yet. The Hostel → Branch migration is not
-  applied to any persistent database.
+- In Development every Branch is mapped (Branch 1 → Hostel 3, Main Branch), so
+  Hostel deactivation now reaches it. The Main Branch trigger makes that
+  identity permanent: undoing the mapping needs the trigger temporarily
+  disabled or a backup restore. No other persistent database has these
+  migrations or the mapping.
 
-## Current Blockers (2026-12-15)
+## Current Blockers (updated 2026-12-16)
 
-- Current branch is `main`; no dedicated hostel feature branch exists.
-- 177 worktree entries, including 80 untracked files; commit scope isolation
-  is pending.
-- Resolved 2026-12-16: the Development duplicate HostelCode (Hostels 1 and 2,
-  `string`) was removed by deleting dummy HostelId 1 after Raj's approval, so
-  Development data no longer blocks the HostelCode unique-index migration
-  (still not applied).
-- Development backups were created on 2026-12-16 before that deletion (stored
-  outside the repository; restore not yet test-verified). Push and CI are not
-  approved.
+No blocker remains for the Hostel → Branch Development rollout. The 2026-12-15
+blockers were resolved on 2026-12-16 (history in `PROJECT_STATUS.md`):
+
+- Commit scope isolation (then: current branch `main`, 177 worktree entries,
+  80 untracked files): the stream is committed in 9 stacked commits on
+  `feature/hostel-branch-foundation` and pushed. CI results for the branch
+  are not recorded in these documents.
+- Duplicate HostelCode `string`: dummy HostelIds 1 and 2 were deleted after
+  Raj's approval.
+- Unproven backup: the full dump and SQL backups taken before the HostelId 2
+  delete passed a restore test into scratch databases (restored without
+  owners and grants; see `TECHNICAL_DEBT.md`).
+- Unapplied migrations and unmapped Branch 1: applied and mapped.
 
 ## Next Recommended Task
 
-**Owner: Raj** - Pre-Commit Verification (starts 2026-12-16):
+**Owner: Raj** - Post-rollout close-out (the 2026-12-16 Pre-Commit
+Verification is done):
 
-1. Create `feature/hostel-branch-foundation`.
-2. Isolate the Hostel → Branch files.
-3. Review the staged changes.
-4. Commit the Hostel → Branch stream.
-5. No push without approval.
-
-Existing data mapping and persistent rollout remain open and require separate
-approval.
+1. Record the PR or merge commit for `feature/hostel-branch-foundation`.
+2. Decide whether and when to plan rollout to other environments; each needs
+   a duplicate-HostelCode scan, a restore-tested backup and separate approval.
+3. Commit or discard the uncommitted `Docs/REFERENCE` → `Docs/WORKING` move.
+4. Prioritise the open items: an ownership-and-grants restore test, a caller
+   for Main Branch provisioning, `HostelId` NOT NULL, Hostel/Branch
+   reactivation, Wing and Floor, and the rest of `TECHNICAL_DEBT.md`.
 
 ## Anti-Loop Rules
 
