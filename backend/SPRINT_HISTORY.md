@@ -735,3 +735,46 @@ Development database `maa_chhatralaya_ef_development` only (dummy/test data). Ra
 6. Ran mapping script v2 after a further full dump: a rolled-back dry run, then one committed guarded UPDATE setting Branch 1 to HostelId 3 with `IsMainBranch = true`. All post-checks passed; the row counts of all 33 tables were unchanged.
 
 No code changed. Validation at `0ade724`: Release build 0 warnings/errors, 499/499 tests. Remaining work is tracked in `TECHNICAL_DEBT.md`.
+
+## Wing/Floor Foundation - 2026-12-16
+
+Branch `feature/wing-floor-structure`. Raj, Product Owner, approved the scope and each commit. Decisions: `DECISIONS_LOG.md`, 'Wing and Floor Optional Hierarchy Levels', 'Wing and Floor Foundation Implementation Complete' and 'Branch and Hostel Lifecycle Protection for Active Wings/Floors'.
+
+Status: implementation complete and committed. The local branch matches its remote-tracking ref `origin/feature/wing-floor-structure`, based on local refs without a fetch. No PR, not merged, not deployed.
+
+Commits, in order:
+1. `0b86356` docs: design, implementation plan and the optional Wing/Floor decision.
+2. `3e5f142` schema: `Wings`, `Floors`, nullable `Rooms.FloorId`, tenant/branch composite foreign keys, uniqueness indexes, runtime-role grants and tenant filters. Migration `20261216094311_AddWingFloorStructure`.
+3. `2fa21cb` permissions: 10 `structure.*` codes with one policy per code. Migration `20261216103129_AddStructurePermissions` adds 10 catalog rows and 20 grants (SUPER_ADMIN, ADMIN).
+4. `28a67a5`: shared `NameNormalizer`, Wing and Floor repositories, duplicate checks and unique-violation translation.
+5. `452768d`: `WingService` and `FloorService` (lifecycle rules, idempotency, audit on state change).
+6. `ba4788e`: DTOs, validators, `WingController` and `FloorController` with permission policies and no role gates.
+7. `ceefb2f` fix: `AsNoTracking` on Wing and Floor `GetByIdAsync`.
+8. `92948ee`: `PATCH api/Room/{id}/floor`, structure fields on `RoomResponse`, `floorId`/`wingId` room-list filters, and `WingName`/`FloorName` in the student report.
+9. `349c14b`: concurrency and tenant-isolation hardening. Branch and Hostel deactivation return 409 while active Wings or Floors exist.
+10. `edbe760` docs: completion and lifecycle rules.
+11. `21f3fe4` fix: ordering moved before the `RoomStructureView` projection in `RoomRepository.cs`. This resolves the HTTP 500 on `GET /api/Room` and the 4 `RbacIntegrationTests` role-matrix failures introduced by `92948ee` (631/635 at `92948ee`).
+
+Validation (tests only):
+- Release build: 0 warnings, 0 errors.
+- Full integration suite: 669/669 passed on disposable Testcontainers PostgreSQL databases.
+- Progression: 543 → 591 → 610 → 632 → 669.
+- The 669/669 run used the working tree that already contained the `RoomRepository.cs` fix later committed as `21f3fe4`. The `21f3fe4` commit message also reports a full-suite pass.
+- The documentation synchronization that added this entry did not re-run the build or tests.
+- Coverage includes tenant isolation (composite foreign keys reject direct cross-tenant writes with 23503), permission policies, idempotency, the Hostel and Branch blocks, and concurrency without deadlock.
+
+Persistent database deployment: none.
+- `20261216094311_AddWingFloorStructure` and `20261216103129_AddStructurePermissions` are NOT APPLIED to Development or any other persistent database. The Development database was not touched.
+- Development remains at 39 applied migrations (latest `20261215175111_LimitHostelCodeForMainBranchCode`). Staging and Production do not exist.
+
+Remaining (each needs Raj's approval):
+- PR and merge.
+- Apply the two migrations to Development, after a `pg_dump` backup.
+- D3 Room/Bed foreign-key hardening.
+- Open questions: moving Rooms with occupied beds; deactivating a Floor whose Rooms are all inactive.
+- Runtime-role and RLS validation.
+- Permission-code migration of the Hostel and Branch endpoints.
+- Wing- and Floor-based reports and UI.
+- Commit the `Docs/REFERENCE` → `Docs/WORKING` move.
+
+See `PROJECT_STATUS.md`, 'Status Update 2026-12-16 - Wing/Floor Foundation' and 'Wing/Floor Documentation Synchronization - 2026-12-16'.

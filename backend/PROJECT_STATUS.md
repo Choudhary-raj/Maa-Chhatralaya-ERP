@@ -955,7 +955,7 @@ Validation evidence:
 - The 669/669 run used the working tree, including the uncommitted `RoomRepository.cs` fix described under 'Known issue'.
 
 Known issue (open):
-- Commit 6 (`92948ee`) introduced HTTP 500 on `GET /api/Room`, failing 4 role-matrix tests in `RbacIntegrationTests` (631/635 at `92948ee`). The fix (ordering moved before the `RoomStructureView` projection in `RoomRepository.cs`) is in the working tree but not committed. Commit `349c14b` alone is expected to fail those 4 tests until the fix is committed and the full suite is re-run on the final commit.
+- Commit 6 (`92948ee`) introduced HTTP 500 on `GET /api/Room`, failing 4 role-matrix tests in `RbacIntegrationTests` (631/635 at `92948ee`). The fix (ordering moved before the `RoomStructureView` projection in `RoomRepository.cs`) is in the working tree but not committed. Commit `349c14b` alone is expected to fail those 4 tests until the fix is committed and the full suite is re-run on the final commit. (Update 2026-12-16: resolved. The fix is committed as `21f3fe4` (`fix(structure): order rooms before structure projection`). See 'Wing/Floor Documentation Synchronization - 2026-12-16'.)
 
 Migration state:
 - `20261216094311_AddWingFloorStructure` and `20261216103129_AddStructurePermissions` exist in code and are not applied to any persistent database.
@@ -963,7 +963,7 @@ Migration state:
 - Applying the two migrations to Development needs separate approval and a `pg_dump` backup first. No data backfill: existing Rooms keep `FloorId` NULL.
 
 Source control:
-- 9 local commits ahead of `origin/feature/hostel-branch-reactivation` (`7d9adca`), plus 1 uncommitted fix (`RoomRepository.cs`). Not pushed; no PR; not merged.
+- 9 local commits ahead of `origin/feature/hostel-branch-reactivation` (`7d9adca`), plus 1 uncommitted fix (`RoomRepository.cs`). Not pushed; no PR; not merged. (Update 2026-12-16: superseded. The fix is committed as `21f3fe4`, and local `feature/wing-floor-structure` matches its remote-tracking ref `origin/feature/wing-floor-structure`. No PR, no merge.)
 - The `Docs/REFERENCE` deletions and the untracked `Docs/WORKING` folder remain uncommitted by design.
 
 Superseded statements (kept above as history):
@@ -972,7 +972,7 @@ Superseded statements (kept above as history):
 - 'Hostel → Branch Foundation Phase 3D - Main Branch Deactivation Guard' (the cascade bypasses the manual guard): it still bypasses the Main Branch guard, but not the active Wing/Floor check.
 
 Open streams (each needs Raj's approval):
-1. Commit the `RoomRepository.cs` fix and re-run the full suite on the final commit before any push.
+1. Commit the `RoomRepository.cs` fix and re-run the full suite on the final commit before any push. (Update 2026-12-16: the fix is committed as `21f3fe4`, and the branch matches its remote-tracking ref. The commit message reports a full-suite pass; this documentation sync did not re-run the suite.)
 2. Push, PR and merge of `feature/hostel-branch-reactivation` and `feature/wing-floor-structure` (Raj opens PRs in the browser); the merge reference for `feature/hostel-branch-foundation` is still unrecorded.
 3. Apply the two new migrations to Development (approval and `pg_dump` first).
 4. Room → Branch and Bed → Room database foreign-key hardening (D3, separate stream); open questions on moving Rooms with occupied beds and on deactivating a Floor whose Rooms are all inactive.
@@ -983,3 +983,35 @@ Open streams (each needs Raj's approval):
 9. Commit the `Docs/REFERENCE` → `Docs/WORKING` move.
 10. Stale documentation lines: `TECHNICAL_DEBT.md:739`, `SPRINT_HISTORY.md:678` and `:686`, the AddHostelNameUniqueness "not applied" lines, and any permission-catalog counts (the catalog now has 13 rows).
 11. Wing- and Floor-based reports (only `WingName`/`FloorName` are filled today) and UI work (not started).
+
+## Wing/Floor Documentation Synchronization - 2026-12-16
+
+This section brings the status above in line with Git. It is a documentation-only update: no code, migration or database change was made, and nothing was committed or pushed as part of it.
+
+Wing/Floor Foundation implementation is complete on `feature/wing-floor-structure`.
+
+Source control (verified from local Git):
+- HEAD is `21f3fe4` (`fix(structure): order rooms before structure projection`). Its parent is the docs commit `edbe760`.
+- `21f3fe4` changes only `backend/MaaChhatralaya.Persistence/Repositories/RoomRepository.cs`. It moves the ordering before the `RoomStructureView` projection and fixes the HTTP 500 on `GET /api/Room` introduced by `92948ee`.
+- Between `349c14b` (Commit 7) and `21f3fe4`, `RoomRepository.cs` is the only non-documentation file that changed.
+- Local `feature/wing-floor-structure` matches its remote-tracking ref `origin/feature/wing-floor-structure` (no commits ahead or behind). This comes from local refs only; no `git fetch` was run for this check.
+- No PR has been opened and nothing is merged.
+- The `Docs/REFERENCE` → `Docs/WORKING` move remains uncommitted by design.
+
+Corrections to the section above:
+- The 'Known issue' (uncommitted `RoomRepository.cs` fix) is resolved by `21f3fe4`.
+- "Not pushed" and "plus 1 uncommitted fix" under 'Source control' are superseded.
+- Open stream 1 (commit the fix) is done.
+
+Validation evidence:
+- The recorded 669/669 full-suite run (Release build 0 warnings/0 errors, disposable Testcontainers databases) used the working tree that already contained the `RoomRepository.cs` fix later committed as `21f3fe4`.
+- The `21f3fe4` commit message states that the fix was validated with the full integration suite.
+- This documentation sync did not re-run the build or tests.
+- These are test results only. They are not evidence of deployment to any persistent database.
+
+Migrations (unchanged, NOT APPLIED):
+- `20261216094311_AddWingFloorStructure` and `20261216103129_AddStructurePermissions` are NOT APPLIED to Development or any other persistent database.
+- Development remains at 39 applied migrations (latest `20261215175111_LimitHostelCodeForMainBranchCode`).
+- Applying the two migrations needs Raj's approval and a `pg_dump` backup first.
+
+The remaining open streams are 2-11 in the list above.
