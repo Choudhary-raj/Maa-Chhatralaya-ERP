@@ -50,6 +50,18 @@ public class BranchController : ControllerBase
                 "Branch deactivated successfully."));
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN")]
+    [HttpPatch("{id:long}/reactivate")]
+    public async Task<IActionResult> Reactivate(long id)
+    {
+        await _branchService.ReactivateAsync(id);
+
+        return Ok(
+            ApiResponse<bool>.SuccessResponse(
+                true,
+                "Branch reactivated successfully."));
+    }
+
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -58,6 +70,7 @@ public class BranchController : ControllerBase
         {
             BranchId = branch.BranchId,
             TenantId = branch.TenantId,
+            HostelId = branch.HostelId,
             BranchCode = branch.BranchCode,
             BranchName = branch.BranchName,
             IsActive = branch.IsActive,
@@ -85,6 +98,7 @@ public class BranchController : ControllerBase
         {
             BranchId = branch.BranchId,
             TenantId = branch.TenantId,
+            HostelId = branch.HostelId,
             BranchCode = branch.BranchCode,
             BranchName = branch.BranchName,
             IsActive = branch.IsActive,

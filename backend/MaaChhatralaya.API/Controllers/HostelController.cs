@@ -110,4 +110,24 @@ public async Task<IActionResult> DeactivateHostel(
         "Hostel Deactivated Successfully");
 }
 
+[Authorize(Roles = "SUPER_ADMIN,ADMIN")]
+[HttpPatch("{id:long}/reactivate")]
+public async Task<IActionResult> ReactivateHostel(
+    long id)
+{
+    var hostel = await _hostelService
+        .GetByIdAsync(id);
+
+    if (hostel is null)
+    {
+        return NotFound();
+    }
+
+    await _hostelService
+        .ReactivateAsync(id);
+
+    return Ok(
+        "Hostel Reactivated Successfully");
+}
+
 }

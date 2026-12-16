@@ -226,6 +226,45 @@ public class HostelService : IHostelService
         });
     }
 
+    public async Task ReactivateAsync(
+        long hostelId)
+    {
+        var tenantId = GetTenantId();
+
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            // Same row lock as deactivation, branch creation and branch
+            // reactivation, so all of them are serialized per hostel.
+            var current = await _hostelRepository.GetByIdForUpdateAsync(
+                    hostelId,
+                    tenantId)
+                ?? throw new NotFoundException("Hostel not found.");
+
+            if (current.IsActive)
+            {
+                return;
+            }
+
+            if (!await _hostelRepository.ReactivateAsync(current.HostelId, tenantId))
+            {
+                throw new NotFoundException("Hostel not found.");
+            }
+
+            // Child branches are never reactivated automatically; each one
+            // must be reactivated manually.
+            var inactiveBranchCount = await _branchRepository.CountInactiveByHostelAsync(
+                current.HostelId,
+                tenantId);
+
+            await _auditLogService.LogAsync(
+                "Hostel",
+                "Reactivate",
+                "Hostel",
+                current.HostelId,
+                $"Hostel reactivated; child branches remain inactive until reactivated manually (inactive child branches: {inactiveBranchCount}).");
+        });
+    }
+
     private long GetTenantId()
     {
         var tenantId = _currentUserService.TenantId;

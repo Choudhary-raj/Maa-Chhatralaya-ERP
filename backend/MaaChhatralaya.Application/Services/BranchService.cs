@@ -140,6 +140,62 @@ public class BranchService : IBranchService
         });
     }
 
+    public async Task ReactivateAsync(long branchId)
+    {
+        var tenantId = _currentUserService.TenantId;
+
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var branch = await _branchRepository.GetByIdAsync(
+                    branchId,
+                    tenantId)
+                ?? throw new NotFoundException("Branch not found.");
+
+            // Lock order Hostel -> Branch, exactly as in deactivation, so a
+            // concurrent hostel deactivation cannot interleave with this check.
+            Hostel? hostel = null;
+            if (branch.HostelId is long hostelId)
+            {
+                hostel = await _hostelRepository.GetByIdForUpdateAsync(
+                        hostelId,
+                        tenantId)
+                    ?? throw new NotFoundException("Hostel not found.");
+            }
+
+            branch = await _branchRepository.GetByIdForUpdateAsync(
+                    branchId,
+                    tenantId)
+                ?? throw new NotFoundException("Branch not found.");
+
+            if (branch.IsActive)
+            {
+                return;
+            }
+
+            // A legacy branch without a hostel has no parent to check.
+            if (hostel is not null && !hostel.IsActive)
+            {
+                throw new BusinessRuleException("Hostel is inactive.");
+            }
+
+            if (!await _branchRepository.ReactivateAsync(
+                    branch.BranchId,
+                    tenantId))
+            {
+                return;
+            }
+
+            await _auditLogService.LogAsync(
+                "Branch",
+                "Reactivate",
+                "Branch",
+                branch.BranchId,
+                branch.HostelId is long parentHostelId
+                    ? $"Branch {branch.BranchCode} manually reactivated under hostel {parentHostelId}."
+                    : $"Branch {branch.BranchCode} manually reactivated.");
+        });
+    }
+
     public async Task<Branch?> GetByIdAsync(
         long branchId)
     {

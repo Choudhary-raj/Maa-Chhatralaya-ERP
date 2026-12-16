@@ -27,6 +27,14 @@ public interface IBranchRepository
         long branchId,
         long tenantId);
 
+    Task<bool> ReactivateAsync(
+        long branchId,
+        long tenantId);
+
+    Task<int> CountInactiveByHostelAsync(
+        long hostelId,
+        long tenantId);
+
     Task<List<Branch>> GetAllAsync(
         long tenantId);
 

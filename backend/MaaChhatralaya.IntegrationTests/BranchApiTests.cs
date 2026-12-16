@@ -201,6 +201,9 @@ public sealed class BranchApiTests
             return Task.CompletedTask;
         }
 
+        public Task ReactivateAsync(long branchId) =>
+            throw new NotSupportedException();
+
         public Task<Branch?> GetByIdAsync(long branchId) =>
             Task.FromResult(branchId == _branch.BranchId ? _branch : null);
 

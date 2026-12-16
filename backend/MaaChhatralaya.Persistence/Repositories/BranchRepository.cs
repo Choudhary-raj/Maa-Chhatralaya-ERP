@@ -86,6 +86,35 @@ public class BranchRepository : IBranchRepository
         return updated > 0;
     }
 
+    public async Task<bool> ReactivateAsync(
+        long branchId,
+        long tenantId)
+    {
+        // Only IsActive changes, so the Main Branch identity trigger
+        // (IsMainBranch, HostelId) is never fired.
+        var updated = await _context.Branches
+            .Where(branch =>
+                branch.BranchId == branchId &&
+                branch.TenantId == tenantId &&
+                !branch.IsActive)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(branch => branch.IsActive, true));
+
+        return updated > 0;
+    }
+
+    public Task<int> CountInactiveByHostelAsync(
+        long hostelId,
+        long tenantId)
+    {
+        return _context.Branches
+            .IgnoreQueryFilters()
+            .CountAsync(branch =>
+                branch.TenantId == tenantId &&
+                branch.HostelId == hostelId &&
+                !branch.IsActive);
+    }
+
     public async Task<List<Branch>> GetAllAsync(
         long tenantId)
     {
