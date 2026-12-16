@@ -2,8 +2,9 @@
 
 ## Last Updated
 
-2026-12-16, after Hostel and Branch reactivation (following the Hostel →
-Branch Development rollout earlier the same day). This is a concise
+2026-12-16, after the Wing/Floor Foundation implementation (Commits 1-7,
+local only), following Hostel and Branch reactivation and the Hostel → Branch
+Development rollout earlier the same day. This is a concise
 onboarding snapshot for Claude, Copilot, Cursor, AntiGravity, and future AI
 systems. It does not replace the source documents.
 
@@ -26,7 +27,9 @@ Project Instructions take precedence for team-role definitions.
 ## Current Project Status
 
 - **Active stream:** Hostel → Branch Foundation Completion, as explicitly
-  directed for the current implementation work.
+  directed for the current implementation work. (Update 2026-12-16: the
+  active stream is now the Wing/Floor Foundation; see 'Active Stream / Current
+  State - 2026-12-16 (Wing/Floor Foundation)' below.)
 - **Current sprint:** Needs confirmation. `AI_CONTEXT.md` and an earlier
   `PROJECT_STATUS.md` section name v5.0 Dashboard; another status section
   names Sprint-1 foundation work and also marks Sprint-1 security complete.
@@ -67,6 +70,57 @@ Project Instructions take precedence for team-role definitions.
   `feature/hostel-branch-reactivation`; not pushed, not merged, and not
   deployed to any environment. See `PROJECT_STATUS.md`.
 
+## Active Stream / Current State - 2026-12-16 (Wing/Floor Foundation)
+
+- **Active stream:** Wing/Floor Foundation, optional Wing and Floor levels
+  between Branch and Room. **Implementation complete locally:** Commits 1-7
+  plus one repository fix on `feature/wing-floor-structure` (`3e5f142` to
+  `349c14b`); 9 local commits ahead of
+  `origin/feature/hostel-branch-reactivation` (`7d9adca`). Not pushed, no PR,
+  not merged, not deployed.
+- **Hierarchy:** Tenant → Hostel → Branch → Wing (optional) → Floor
+  (optional) → Room → Bed → Student. Supported: Branch → Room, Branch → Floor
+  → Room, Branch → Wing → Floor → Room. Existing Rooms keep `FloorId` NULL
+  (no backfill).
+- **Authorization (permission-first):** `structure.view`,
+  `structure.wing.create`, `structure.wing.update`,
+  `structure.wing.deactivate`, `structure.wing.reactivate`,
+  `structure.floor.create`, `structure.floor.update`,
+  `structure.floor.deactivate`, `structure.floor.reactivate`,
+  `structure.room.assign-floor`. Granted by default to the global SUPER_ADMIN
+  and ADMIN roles only. Wing/Floor endpoints use permission policies, not role
+  gates; Hostel and Branch endpoints are still role-gated.
+- **Approved lifecycle rules (Raj, 2026-12-16):** Wing/Floor create and
+  reactivate need an active parent; deactivation is blocked while active
+  children exist; idempotent; audit only on a state change. Branch
+  deactivation is blocked (409) while the Branch has active Wings or Floors.
+  Hostel deactivation is blocked (409) while any of its Branches has active
+  Wings or Floors (option A); otherwise the Branch cascade runs unchanged.
+  This overrides, for that precondition only, the 2026-12-14 cascade decision
+  and the 2026-12-15 note that the cascade bypasses the Main Branch guard
+  (both preserved in `DECISIONS_LOG.md`). Lock order Hostel → Branch → Wing →
+  Floor → Room.
+- **Validation:** Release build 0 warnings/0 errors; full integration suite
+  669/669 on disposable Testcontainers databases (Development not touched).
+  The 669/669 run included an uncommitted small fix in `RoomRepository.cs`
+  for a 500 on `GET /api/Room` introduced in `92948ee`; `349c14b` alone is
+  expected to fail 4 RBAC role-matrix tests until that fix is committed.
+- **Migrations:** `20261216094311_AddWingFloorStructure` and
+  `20261216103129_AddStructurePermissions` are NOT applied to any persistent
+  database. Development stays at 39 migrations (latest
+  `20261215175111_LimitHostelCodeForMainBranchCode`).
+- **Open for Raj to decide:** moving Rooms with occupied beds between Floors;
+  whether a Floor whose Rooms are all inactive may be deactivated (today only
+  active Rooms block); push/PR/merge sequencing of
+  `feature/hostel-branch-reactivation` and `feature/wing-floor-structure`.
+- **Next steps (each needs Raj's approval):** (1) commit the `RoomRepository.cs`
+  fix and re-run the full suite on the final commit; (2) push, PR and merge
+  (Raj opens PRs in the browser); (3) apply the two migrations to Development
+  after a `pg_dump` backup; (4) the remaining open streams in
+  `PROJECT_STATUS.md`, 'Status Update 2026-12-16 - Wing/Floor Foundation'
+  (Room/Bed FK hardening, runtime-role/RLS, permission codes for role-gated
+  endpoints, `HostelId` NOT NULL, stale doc lines, Wing/Floor reports, UI).
+
 
 ## Completed Streams
 
@@ -83,7 +137,9 @@ Completed milestones, not claims of production deployment:
 
 ## Active Stream
 
-- **Goal:** Complete the Hostel → Branch Foundation.
+- **Goal:** Complete the Hostel → Branch Foundation. (Update 2026-12-16:
+  kept as Hostel → Branch history; the current stream is Wing/Floor, see the
+  2026-12-16 block above.)
 - **Progress:** Phase 3A added persistent Main Branch identity; Phase 3B now
   creates an active Main Branch transactionally for each Hostel created through
   the application workflow. Phase 3D adds the manual Main Branch deactivation
@@ -104,7 +160,10 @@ Completed milestones, not claims of production deployment:
   and validated locally in commit `b1807fc`; not pushed and not deployed to
   any environment). Still open: an API or runner that calls Main Branch
   provisioning, `HostelId` NOT NULL, rollout to other environments, and Wing
-  and Floor.
+  and Floor. (Update 2026-12-16: Wing and Floor are implemented locally.
+  Hostel cascade deactivation still bypasses the Main Branch guard, but Hostel
+  deactivation is now blocked while any of its Branches has active Wings or
+  Floors.)
 
 ## Approved Architecture Principles
 
@@ -141,6 +200,12 @@ Completed milestones, not claims of production deployment:
   SUPER_ADMIN/ADMIN). Their migrations were applied to
   Development on 2026-12-16 and the approved mapping (Branch 1 → Hostel 3,
   Main Branch) is in place there; Staging and Production are not deployed.
+  (Update 2026-12-16: Hostel deactivation, including the Branch cascade, is
+  now blocked while any of its Branches has active Wings or Floors.)
+- **Wing/Floor structure:** Approved 2026-12-16. Wing and Floor are optional
+  levels between Branch and Room; Wing/Floor endpoints are authorized by
+  permission codes, not role names. Implemented locally; see the 2026-12-16
+  block above and `DECISIONS_LOG.md`.
 
 ## Important Product Decisions
 
@@ -170,6 +235,11 @@ Completed milestones, not claims of production deployment:
   is no longer open (push and merge of `b1807fc` pending).
 - Resolve the temporary zero-admin onboarding exception and legacy financial
   reconciliation through separately approved decisions.
+- Wing/Floor (open for Raj, 2026-12-16): moving Rooms with occupied beds
+  between floors; whether a Floor whose Rooms are all inactive may be
+  deactivated; push/PR/merge sequencing of `feature/hostel-branch-reactivation`
+  and `feature/wing-floor-structure`; applying the two Wing/Floor migrations
+  to Development (backup first).
 
 ## Known Technical Debt
 
@@ -218,6 +288,9 @@ blockers were resolved on 2026-12-16 (history in `PROJECT_STATUS.md`):
 - Unapplied migrations and unmapped Branch 1: applied and mapped.
 
 ## Next Recommended Task
+
+(Update 2026-12-16: for the Wing/Floor stream, see 'Next steps' in the
+2026-12-16 block above. The list below remains the Hostel → Branch close-out.)
 
 **Owner: Raj** - Post-rollout and post-reactivation close-out (the
 2026-12-16 Pre-Commit Verification and Hostel/Branch reactivation are done):

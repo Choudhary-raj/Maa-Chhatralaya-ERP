@@ -922,3 +922,64 @@ Validation evidence:
 Source control: commit `b1807fc` (`feat(hostel): add hostel and branch reactivation`, 13 `.cs` files, +1060) on `feature/hostel-branch-reactivation`, parent `852c09b`. Local only.
 
 Not done: push, PR and merge of `b1807fc` (and of `852c09b`); deployment to any environment; permission-code authorization for these endpoints (they are role-gated); documentation of other streams is unchanged.
+
+## Status Update 2026-12-16 - Wing/Floor Foundation
+
+Approved by Raj, Product Owner, and recorded in `DECISIONS_LOG.md` ('Wing and Floor Foundation Implementation Complete'; 'Branch and Hostel Lifecycle Protection for Active Wings/Floors'). Architecture: `ARCHITECTURE.md`, 'Wing and Floor Structure (as of 2026-12-16)'.
+
+Status: implementation complete and validated locally. Not pushed, no PR, not merged, migrations not applied to any persistent database.
+
+Completed (local commits on `feature/wing-floor-structure`, in order):
+
+| Commit | Step | Scope |
+|---|---|---|
+| `0b86356` | Docs | Design, implementation plan and the optional Wing/Floor decision entry (also on the local `feature/hostel-branch-reactivation`) |
+| `3e5f142` | Commit 1 | Schema: `Wings`, `Floors`, nullable `Rooms.FloorId`, composite tenant/branch foreign keys, uniqueness indexes, runtime-role grants, tenant filters; migration `20261216094311_AddWingFloorStructure` |
+| `2fa21cb` | Commit 2 | 10 `structure.*` permission codes and policies; migration `20261216103129_AddStructurePermissions` (10 catalog rows, 20 grants to SUPER_ADMIN and ADMIN) |
+| `28a67a5` | Commit 3 | Shared `NameNormalizer`, Wing and Floor repositories, duplicate checks, unique-violation translation |
+| `452768d` | Commit 4 | `WingService` and `FloorService`: lifecycle rules, idempotency, audit on state change |
+| `ba4788e` | Commit 5 | DTOs, validators, `WingController` and `FloorController` with permission policies |
+| `ceefb2f` | Fix | `AsNoTracking` on Wing and Floor `GetByIdAsync` |
+| `92948ee` | Commit 6 | `PATCH api/Room/{id}/floor`, structure fields on `RoomResponse`, `floorId`/`wingId` room-list filters, `WingName`/`FloorName` in the student report |
+| `349c14b` | Commit 7 | Concurrency and tenant-isolation hardening; Branch and Hostel deactivation blocked while active Wings or Floors exist |
+
+Approved lifecycle protection (Raj, 2026-12-16):
+- Branch deactivation is blocked (409) while the Branch has active Wings or Floors. Inactive structure does not block; re-deactivating an inactive Branch is a no-op; the Main Branch guard is evaluated first.
+- Hostel deactivation is blocked (409) while any of its Branches has active Wings or Floors (option A). Otherwise the cascade deactivating child Branches, including the Main Branch, runs unchanged. This overrides, for that precondition only, the 2026-12-14 cascade decision and the 2026-12-15 note that the cascade bypasses the Main Branch guard; both are preserved in `DECISIONS_LOG.md`.
+- Lock order Hostel → Branch (ascending BranchId) → Wing → Floor → Room. Room floor assignment runs in one transaction and locks the target Floor row.
+
+Validation evidence:
+- Release build: 0 warnings, 0 errors.
+- Full integration suite: 669/669 passed on disposable Testcontainers databases. The Development database was not touched.
+- Progression: 543 (Commit 2) → 591 (Commit 3) → 610 (Commit 4) → 632 (Commit 5) → 669 after Commit 7 (26 hardening tests plus 8 for the Hostel block). Coverage includes tenant isolation (composite foreign keys reject direct cross-tenant SQL writes with 23503), permission policies, idempotency and concurrency (no deadlock).
+- The 669/669 run used the working tree, including the uncommitted `RoomRepository.cs` fix described under 'Known issue'.
+
+Known issue (open):
+- Commit 6 (`92948ee`) introduced HTTP 500 on `GET /api/Room`, failing 4 role-matrix tests in `RbacIntegrationTests` (631/635 at `92948ee`). The fix (ordering moved before the `RoomStructureView` projection in `RoomRepository.cs`) is in the working tree but not committed. Commit `349c14b` alone is expected to fail those 4 tests until the fix is committed and the full suite is re-run on the final commit.
+
+Migration state:
+- `20261216094311_AddWingFloorStructure` and `20261216103129_AddStructurePermissions` exist in code and are not applied to any persistent database.
+- Development remains at 39 applied migrations (latest `20261215175111_LimitHostelCodeForMainBranchCode`). Staging and Production do not exist.
+- Applying the two migrations to Development needs separate approval and a `pg_dump` backup first. No data backfill: existing Rooms keep `FloorId` NULL.
+
+Source control:
+- 9 local commits ahead of `origin/feature/hostel-branch-reactivation` (`7d9adca`), plus 1 uncommitted fix (`RoomRepository.cs`). Not pushed; no PR; not merged.
+- The `Docs/REFERENCE` deletions and the untracked `Docs/WORKING` folder remain uncommitted by design.
+
+Superseded statements (kept above as history):
+- 'Approved ERP Organizational Hierarchy - 2026-12-14' ("Wing and Floor are future levels"), step 6 of 'Hostel → Branch Next Planned Phases', and "Wing and Floor" in the 'Not done' list of 'Hostel → Branch Development Rollout Complete - 2026-12-16': Wing and Floor are now implemented locally as optional levels.
+- 'Approved Hostel-to-Branch Foundation - 2026-12-14' and 'Approved Hostel and Branch Lifecycle Policy - 2026-12-14' (Hostel deactivation deactivates child Branches): the cascade now runs only when no Branch of the Hostel has active Wings or Floors.
+- 'Hostel → Branch Foundation Phase 3D - Main Branch Deactivation Guard' (the cascade bypasses the manual guard): it still bypasses the Main Branch guard, but not the active Wing/Floor check.
+
+Open streams (each needs Raj's approval):
+1. Commit the `RoomRepository.cs` fix and re-run the full suite on the final commit before any push.
+2. Push, PR and merge of `feature/hostel-branch-reactivation` and `feature/wing-floor-structure` (Raj opens PRs in the browser); the merge reference for `feature/hostel-branch-foundation` is still unrecorded.
+3. Apply the two new migrations to Development (approval and `pg_dump` first).
+4. Room → Branch and Bed → Room database foreign-key hardening (D3, separate stream); open questions on moving Rooms with occupied beds and on deactivating a Floor whose Rooms are all inactive.
+5. Runtime-role validation and RLS extension: the application role is NOLOGIN with grants on only some tables, and the API runs as `postgres` in Development.
+6. Cosmetic: the controller doc comment about tracked reads in `CurrentStateAsync` of `WingController`/`FloorController` is stale.
+7. `branches.HostelId` NOT NULL; rollout to other environments (none exists); a caller for Main Branch provisioning.
+8. Migrate the remaining role-gated endpoints, including Hostel and Branch, to permission codes.
+9. Commit the `Docs/REFERENCE` → `Docs/WORKING` move.
+10. Stale documentation lines: `TECHNICAL_DEBT.md:739`, `SPRINT_HISTORY.md:678` and `:686`, the AddHostelNameUniqueness "not applied" lines, and any permission-catalog counts (the catalog now has 13 rows).
+11. Wing- and Floor-based reports (only `WingName`/`FloorName` are filled today) and UI work (not started).

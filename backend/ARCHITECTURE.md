@@ -152,7 +152,7 @@ Approved target hierarchy:
           - Room
             - Bed
 
-This hierarchy is approved but not implemented; Wing and Floor remain future levels.
+This hierarchy is approved but not implemented; Wing and Floor remain future levels. (Update 2026-12-16: Wing and Floor are implemented locally as optional levels and not yet pushed or applied to any persistent database; see 'Wing and Floor Structure (as of 2026-12-16)' below.)
 
 ## Student Management
 
@@ -317,6 +317,8 @@ Policy:
 or
 
 [Authorize(Roles="SUPER_ADMIN")]
+
+Update 2026-12-16: permission policies (`[Authorize(Policy = PermissionCodes.X)]`) are also in use, including for all Wing, Floor and room-floor assignment endpoints; see 'Permission-First Authorization Direction' and 'Wing and Floor Structure (as of 2026-12-16)' below.
 
 ---
 
@@ -844,7 +846,7 @@ Changes and target-tenant bootstrap are audited transactionally. Runtime row-lev
 
 Permissions are the primary authorization unit and roles are collections of permissions; role names are templates, not sources of authority. All modules are expected to move toward permission-based authorization, with business actions permission-gated whenever practical.
 
-Current state: finance reporting, balance transfer and RBAC administration use permissions. Other business controllers, including `HostelController`, still authorize by role name through `[Authorize(Roles = ...)]`, and effective-permission views do not describe that legacy access.
+Current state: finance reporting, balance transfer and RBAC administration use permissions. Other business controllers, including `HostelController`, still authorize by role name through `[Authorize(Roles = ...)]`, and effective-permission views do not describe that legacy access. (Update 2026-12-16: the Wing, Floor and room-floor assignment endpoints also use permission policies, with no role gates; Hostel and Branch endpoints are still role-gated. See 'Wing and Floor Structure (as of 2026-12-16)' below.)
 
 ## Hostel Name Uniqueness - 2026-12-14
 
@@ -867,14 +869,14 @@ The approved target hierarchy is:
             - Bed
               - Student
 
-Wing and Floor are future hierarchy levels. This is an approved architecture direction documented here; it does not describe an implementation change.
+Wing and Floor are future hierarchy levels. This is an approved architecture direction documented here; it does not describe an implementation change. (Update 2026-12-16: superseded by the approved optional Wing/Floor levels, now implemented locally; see 'Wing and Floor Structure (as of 2026-12-16)' below.)
 
 ## Approved Hostel-to-Branch Foundation
 
 - Branch creation requires an existing parent Hostel. The approved Development mapping is Maa Chhatralaya Main Hostel → Main Branch.
 - Student transfers between Hostels are allowed without relaxing Tenant isolation.
 - Balance transfers between Hostels are allowed only within the same Tenant. The full audit trail must record both the source Branch and destination Branch.
-- Deactivating a Hostel automatically deactivates its child Branches. Historical data remains preserved, and future reactivation is allowed.
+- Deactivating a Hostel automatically deactivates its child Branches. Historical data remains preserved, and future reactivation is allowed. (Update 2026-12-16: Hostel deactivation is now blocked while any child Branch has active Wings or Floors; see 'Wing and Floor Structure (as of 2026-12-16)' below.)
 
 Approved lifecycle policy (2026-12-14): reactivating a Hostel reactivates only the Hostel; its Branches remain inactive until each is manually reactivated.
 
@@ -911,7 +913,7 @@ Implementation status is recorded below. Cross-hostel student and balance transf
 - Existing branch codes are not rewritten. Branch 1 with code `MAIN` remains the legacy exception, and existing records must not be re-pointed.
 - The database guarantees at most one Main Branch per Hostel; the application creation workflow creates one for new Hostels. A tenant-scoped provisioning operation locks an existing Hostel and creates its Main Branch only when none exists, including for inactive Hostels; the new Branch inherits the Hostel's active state. It does not modify existing Branches and is not exposed as an API or rollout runner.
 - Phase 3D adds a tenant-scoped manual deactivation workflow. It locks the parent Hostel and Branch and requires another active Branch in the same Hostel before deactivating an active Main Branch. Other Branches are not subject to this guard, and repeated deactivation of an inactive Branch is a no-op.
-- Hostel cascade deactivation continues through its direct bulk repository path, bypassing the manual guard. Manual deactivation writes an audit entry in the same transaction.
+- Hostel cascade deactivation continues through its direct bulk repository path, bypassing the manual guard. Manual deactivation writes an audit entry in the same transaction. (Update 2026-12-16: the cascade still bypasses the Main Branch guard, but Hostel deactivation is now blocked while any of its Branches has active Wings or Floors; see 'Wing and Floor Structure (as of 2026-12-16)' below.)
 - No migration was applied to Development or another persistent database. Existing data mapping and Hostel/Branch reactivation remain deferred. (Update 2026-12-16: the migrations are applied to Development and Branch 1 is mapped as the Main Branch of Hostel 3; reactivation remains deferred.) (Update 2026-12-16: reactivation is now implemented; see 'Hostel and Branch Reactivation - 2026-12-16' below.)
 
 ### Hostel → Branch Architecture Status - 2026-12-15 (End of Day)
@@ -940,3 +942,84 @@ Implementation status is recorded below. Cross-hostel student and balance transf
 - Legacy Branches with `HostelId` NULL may be reactivated without a parent check.
 - Read model: `BranchResponse` includes nullable `HostelId` (null for legacy Branches).
 - `BusinessRuleException` maps to HTTP 409 and `NotFoundException` to HTTP 404. No migration or schema change. Implemented and validated locally (533/533 integration tests); committed locally, not deployed to any environment.
+
+## Wing and Floor Structure (as of 2026-12-16)
+
+Status: implemented and validated locally on `feature/wing-floor-structure` (Commits 1-7, `3e5f142` to `349c14b`); not pushed or merged, and its two migrations are not applied to any persistent database. Decisions: 'Wing and Floor Optional Hierarchy Levels', 'Wing and Floor Foundation Implementation Complete' and 'Branch and Hostel Lifecycle Protection for Active Wings/Floors' in `DECISIONS_LOG.md`. This section supersedes the "Wing (Future) / Floor (Future)" wording in 'Hostel Management' and 'Approved ERP Organizational Hierarchy' above, which is kept as history.
+
+### Hierarchy
+
+Tenant → Hostel → Branch → Wing (optional) → Floor (optional) → Room → Bed → Student.
+
+- Supported shapes: Branch → Room; Branch → Floor → Room; Branch → Wing → Floor → Room. A Branch may mix Rooms directly under it with Rooms on Floors, and a Wing may have no Floors.
+- A Room has no `WingId`; its Wing is derived through its Floor. Room numbers remain unique per Branch.
+- Existing Rooms keep `FloorId` NULL; there is no backfill and no inference of floors from room numbers.
+- No subscription quota applies to Wings or Floors.
+
+### Schema (migration `20261216094311_AddWingFloorStructure`, additive)
+
+- `Wings`: `WingId`, `TenantId`, `BranchId`, `WingName` (varchar 200), optional `WingCode` (varchar 50), `IsActive`, `CreatedAt`, and the generated stored `NormalizedWingName` (the shared hostel-style normalization: trim, collapse whitespace, lower case). Foreign key `FK_Wings_branches_TenantId_BranchId` on (TenantId, BranchId), RESTRICT. Unique index `UX_Wings_TenantId_BranchId_NormalizedWingName` (inactive Wings reserve their names) and partial unique index `UX_Wings_TenantId_BranchId_WingCode` (where `WingCode` is not null).
+- `Floors`: `FloorId`, `TenantId`, `BranchId`, nullable `WingId`, `FloorNumber` (integer), `FloorName` (varchar 100), `IsActive`, `CreatedAt`. Foreign keys `FK_Floors_branches_TenantId_BranchId` and `FK_Floors_Wings_TenantId_BranchId_WingId` (a Floor's Wing must be in the same Tenant and Branch), both RESTRICT. Partial unique indexes `UX_Floors_TenantId_BranchId_WingId_FloorNumber` (where `WingId` is not null) and `UX_Floors_TenantId_BranchId_FloorNumber_NoWing` (where `WingId` is null).
+- `Rooms.FloorId` (nullable) with `FK_Rooms_Floors_TenantId_BranchId_FloorId`, RESTRICT: a Room can only be placed on a Floor of its own Tenant and Branch.
+- EF tenant query filters on `Wing` and `Floor`. The migration grants SELECT, INSERT and UPDATE on the new tables (and use of their sequences) to the runtime application role; there is no DELETE grant, because Wings and Floors are deactivated, not deleted.
+
+### Authorization (permission-first)
+
+| Code | Allows |
+|---|---|
+| `structure.view` | List and read Wings and Floors |
+| `structure.wing.create` / `structure.wing.update` | Create / update a Wing |
+| `structure.wing.deactivate` / `structure.wing.reactivate` | Deactivate / reactivate a Wing |
+| `structure.floor.create` / `structure.floor.update` | Create / update a Floor |
+| `structure.floor.deactivate` / `structure.floor.reactivate` | Deactivate / reactivate a Floor |
+| `structure.room.assign-floor` | Set or clear a Room's Floor |
+
+- One authorization policy per code; the structure endpoints use `[Authorize(Policy = PermissionCodes.X)]` and no role gates.
+- Default grants (migration `20261216103129_AddStructurePermissions`: 10 catalog rows, 20 grants): the global SUPER_ADMIN and ADMIN roles only. WARDEN, ACCOUNTANT and other roles have no structure permission unless a tenant role is granted one.
+- Existing Room endpoints other than floor assignment, and the Hostel and Branch endpoints, keep their role gates.
+
+### API Surface
+
+| Method | Route | Policy |
+|---|---|---|
+| POST | `api/Wing` | `structure.wing.create` |
+| GET | `api/Wing/branch/{branchId}` (`includeInactive`) | `structure.view` |
+| GET | `api/Wing/{id}` | `structure.view` |
+| PUT | `api/Wing/{id}` | `structure.wing.update` |
+| PATCH | `api/Wing/{id}/deactivate` | `structure.wing.deactivate` |
+| PATCH | `api/Wing/{id}/reactivate` | `structure.wing.reactivate` |
+| POST | `api/Floor` | `structure.floor.create` |
+| GET | `api/Floor/branch/{branchId}` (`wingId` or `withoutWing`, `includeInactive`) | `structure.view` |
+| GET | `api/Floor/{id}` | `structure.view` |
+| PUT | `api/Floor/{id}` | `structure.floor.update` |
+| PATCH | `api/Floor/{id}/deactivate` | `structure.floor.deactivate` |
+| PATCH | `api/Floor/{id}/reactivate` | `structure.floor.reactivate` |
+| PATCH | `api/Room/{id}/floor` (body `floorId`, null clears) | `structure.room.assign-floor` |
+
+`RoomResponse` includes `FloorId`, `FloorName`, `WingId` and `WingName`, and the branch room list accepts optional `floorId` and `wingId` filters; those Room read endpoints keep their existing authorization. Responses use the existing `ApiResponse` envelope; `BusinessRuleException` maps to 409 and `NotFoundException` to 404.
+
+### Services, Lifecycle and Locking
+
+- `WingService` and `FloorService` are tenant-scoped. Create and reactivate require an active parent (the Branch, and for a Floor with a Wing, also the Wing). Deactivation is blocked with 409 while active children exist (a Wing's active Floors; a Floor's active Rooms); there is no cascade into Rooms. Operations are idempotent, and an audit entry is written in the same transaction only when the state changes.
+- Room floor assignment runs in one transaction, locks the target Floor row, and requires the Floor to belong to the Room's Branch (otherwise 404) and to be active (otherwise 409 "Floor is inactive."). An audit entry records the previous and new Floor.
+- Branch deactivation is blocked with 409 while the Branch has active Wings or Floors; inactive structure does not block, re-deactivating an inactive Branch is a no-op, and the Main Branch guard is evaluated first.
+- Hostel deactivation is blocked with 409 while any of its Branches has active Wings or Floors; otherwise the existing cascade deactivates its child Branches, including the Main Branch.
+- Global lock order: Hostel → Branch (ascending BranchId via `LockByHostelAsync`) → Wing → Floor → Room.
+
+### Reporting
+
+`ReportService` fills `WingName` and `FloorName` in the student report (previously always empty). There are no Wing- or Floor-based reports or 'No floor' report buckets yet.
+
+### Tenant Isolation
+
+- Composite (TenantId, BranchId[, WingId]) foreign keys prevent cross-tenant and cross-branch references at the database level; tests confirm that direct SQL writes violating them fail with error 23503.
+- EF tenant query filters and tenant-scoped repositories and services protect reads and writes; unknown or other-tenant records return 404.
+- Caveat: in Development the API still connects as the `postgres` owner role, and the runtime application role is NOLOGIN with grants on only some tables. Database-level isolation for Wings and Floors therefore currently relies on the composite foreign keys and EF filters; there is no row-level security on these tables.
+
+### Not Implemented
+
+- Applying the two migrations to Development or any other database.
+- Database foreign-key hardening for Room → Branch and Bed → Room (D3, a separate stream).
+- Moving Rooms with occupied beds between Floors (open question), and a rule for deactivating a Floor whose Rooms are all inactive (open question; today only active Rooms block).
+- Wing- or Floor-based reports, bulk room assignment, and any UI.
+- Permission-code authorization for the Hostel, Branch and other role-gated endpoints.
