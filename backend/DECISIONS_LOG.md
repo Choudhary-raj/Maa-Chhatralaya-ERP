@@ -1089,3 +1089,28 @@ Implementation:
 - Committed locally as `b1807fc` on `feature/hostel-branch-reactivation`; not pushed, merged or deployed.
 
 Impact: This implements, and does not replace, the 2026-12-14 Hostel Reactivation and Branch Lifecycle Policy (reactivating a Hostel reactivates only the Hostel; Branches are reactivated manually). The "not yet implemented" statement in that entry is kept as history and is superseded by this entry. As a consequence of the policy, an active Hostel can have an inactive Main Branch until an admin reactivates it; this is an expected state.
+
+## APPROVED Decision
+
+Date: 2026-12-16
+
+Title: Wing and Floor Optional Hierarchy Levels
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Wing and Floor are OPTIONAL levels between Branch and Room. Supported structures: (1) Branch → Room; (2) Branch → Floor → Room; (3) Branch → Wing → Floor → Room. This supersedes the earlier hierarchy wording that listed Wing and Floor as future required levels (Tenant → Hostel → Branch → Wing (Future) → Floor (Future) → Room → Bed → Student); the rest of the hierarchy is unchanged.
+- D1: a Branch may mix Rooms directly under it with Rooms on Floors; reports show an explicit 'No floor' bucket.
+- D2: deactivating a Wing or Floor is blocked while active children (floors or rooms) exist; there is no cascade into rooms.
+- D3: database foreign-key hardening for Room → Branch and Bed → Room is a separate stream, not part of Wing/Floor.
+- D4: Wing names are unique per Branch using the hostel-style normalization (trim, collapse consecutive spaces, case-insensitive); inactive Wings reserve their names.
+- D5: permission-first model: Wing/Floor endpoints use permission codes (names and default grants to be defined), not role lists.
+- D6: no subscription quota applies to Wings or Floors.
+- D7: Room numbers remain unique per Branch.
+- D8: an empty Wing (no floors) is allowed.
+
+Design basis (proposal, not yet implemented): Wing(TenantId, BranchId, name, optional code, IsActive); Floor(TenantId, BranchId, optional WingId, number, label, IsActive); Room gains nullable FloorId (no Room.WingId; the wing is derived through the floor); composite tenant/branch-scoped foreign keys as in Hostel → Branch; existing Rooms stay Branch → Room with no backfill and no inference of floors from room numbers; additive migration only. The design document is the project design file `DESIGN_wing-floor-domain`.
+
+Status: design approved; NOT implemented. No code, migration or database change has been made.
+
+Impact: Does not change existing Room, Bed, Student or reporting behaviour. Implementation needs a separate approval after the remaining open questions are answered (permission code names and default grants, floor numbering conventions, moving rooms with occupied beds, wing code rules).
