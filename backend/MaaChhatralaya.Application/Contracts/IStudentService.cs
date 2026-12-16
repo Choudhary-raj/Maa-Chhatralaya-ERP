@@ -17,5 +17,7 @@ public interface IStudentService
     Task UpdateAsync(Student student);
 
     Task DeactivateAsync(Student student);
+
+    Task ReactivateAsync(long studentId);
     
 }

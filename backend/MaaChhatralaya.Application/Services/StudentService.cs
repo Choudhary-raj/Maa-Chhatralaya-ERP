@@ -18,6 +18,8 @@ public class StudentService : IStudentService
     private readonly IAuditLogService _auditLogService;
     private readonly ISubscriptionService _subscriptionService;
     private readonly IBusinessIdentifierGenerator _identifierGenerator;
+    private readonly IBedAllocationRepository _allocationRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
     public StudentService(
         IStudentRepository studentRepository,
@@ -27,7 +29,9 @@ public class StudentService : IStudentService
         ICurrentUserService currentUserService,
         IAuditLogService auditLogService,
         ISubscriptionService subscriptionService,
-        IBusinessIdentifierGenerator identifierGenerator)
+        IBusinessIdentifierGenerator identifierGenerator,
+        IBedAllocationRepository allocationRepository,
+        IUnitOfWork unitOfWork)
     {
         _studentRepository = studentRepository;
         _branchRepository = branchRepository;
@@ -37,6 +41,8 @@ public class StudentService : IStudentService
         _auditLogService = auditLogService;
         _subscriptionService = subscriptionService;
         _identifierGenerator = identifierGenerator;
+        _allocationRepository = allocationRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task CreateAsync(Student student)
@@ -127,7 +133,7 @@ public class StudentService : IStudentService
     public async Task UpdateAsync(
         Student student)
     {
-        await _studentRepository.UpdateAsync(student);
+        await _studentRepository.UpdateProfileAsync(student);
 
         await _auditLogService.LogAsync(
             "Student",
@@ -140,13 +146,70 @@ public class StudentService : IStudentService
     public async Task DeactivateAsync(
         Student student)
     {
-        await _studentRepository.DeactivateAsync(student);
+        var tenantId = _currentUserService.TenantId;
+        if (tenantId <= 0)
+        {
+            throw new BusinessRuleException(
+                "The authenticated user does not have a valid tenant context.");
+        }
 
-        await _auditLogService.LogAsync(
-            "Student",
-            "Deactivate",
-            "Student",
-            student.StudentId,
-            $"Student '{student.FullName}' deactivated.");
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var current = await _studentRepository.GetByIdForUpdateAsync(
+                student.StudentId, tenantId)
+                ?? throw new NotFoundException("Student not found.");
+
+            if (await _allocationRepository.GetActiveByStudentIdAsync(
+                    current.StudentId, tenantId) is not null)
+            {
+                throw new BusinessRuleException(
+                    "Student must be checked out before deactivation.");
+            }
+
+            if (!await _studentRepository.DeactivateAsync(current.StudentId, tenantId))
+            {
+                throw new NotFoundException("Student not found.");
+            }
+
+            await _auditLogService.LogAsync(
+                "Student",
+                "Deactivate",
+                "Student",
+                current.StudentId,
+                $"Student '{current.FullName}' deactivated.");
+        });
+    }
+
+    public async Task ReactivateAsync(long studentId)
+    {
+        var tenantId = _currentUserService.TenantId;
+        if (tenantId <= 0)
+        {
+            throw new BusinessRuleException(
+                "The authenticated user does not have a valid tenant context.");
+        }
+
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var current = await _studentRepository.GetByIdForUpdateAsync(studentId, tenantId)
+                ?? throw new NotFoundException("Student not found.");
+
+            if (current.IsActive)
+            {
+                return;
+            }
+
+            if (!await _studentRepository.ReactivateAsync(studentId, tenantId))
+            {
+                throw new BusinessRuleException("The student could not be reactivated.");
+            }
+
+            await _auditLogService.LogAsync(
+                "Student",
+                "Reactivate",
+                "Student",
+                current.StudentId,
+                $"Student '{current.FullName}' reactivated.");
+        });
     }
 }

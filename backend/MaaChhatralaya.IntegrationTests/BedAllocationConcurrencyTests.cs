@@ -72,6 +72,136 @@ public sealed class BedAllocationConcurrencyTests
         Assert.False((await verify.Beds.SingleAsync(item => item.BedId == otherBedId)).IsOccupied);
     }
 
+    [Fact]
+    public async Task Deactivation_waits_for_allocation_and_rejects_the_active_allocation()
+    {
+        await _fixture.ResetAndSeedAsync();
+        var studentId = _fixture.Data.StudentA.StudentId;
+        var bedId = _fixture.Data.AvailableBedA.BedId;
+        var gate = new WriteGate("INSERT INTO \"BedAllocations\"", "\"Students\"");
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var configuredFactory = CreateInterceptedFactory(factory, gate);
+        using var client = await CreateAuthenticatedClientAsync(configuredFactory);
+
+        gate.Arm();
+        var allocation = AllocateAsync(client, studentId, bedId);
+        Task<HttpResponseMessage>? deactivation = null;
+        try
+        {
+            await gate.WaitForWriteAsync();
+            deactivation = client.PatchAsync($"/api/Student/{studentId}/deactivate", null);
+            await gate.WaitForContendingLockAsync();
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await allocation.WaitAsync(TimeSpan.FromSeconds(15))).StatusCode);
+        Assert.NotNull(deactivation);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await deactivation.WaitAsync(TimeSpan.FromSeconds(15))).StatusCode);
+        await using var verify = _fixture.CreateDbContext();
+        Assert.True((await verify.Students.SingleAsync()).IsActive);
+        Assert.True((await verify.BedAllocations.SingleAsync()).IsActive);
+        Assert.True((await verify.Beds.SingleAsync(item => item.BedId == bedId)).IsOccupied);
+    }
+
+    [Fact]
+    public async Task Allocation_waits_for_deactivation_and_rejects_the_inactive_student()
+    {
+        await _fixture.ResetAndSeedAsync();
+        var studentId = _fixture.Data.StudentA.StudentId;
+        var bedId = _fixture.Data.AvailableBedA.BedId;
+        var gate = new WriteGate("INSERT INTO \"AuditLogs\"", "\"Students\"");
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var configuredFactory = CreateInterceptedFactory(factory, gate);
+        using var client = await CreateAuthenticatedClientAsync(configuredFactory);
+
+        gate.Arm();
+        var deactivation = client.PatchAsync($"/api/Student/{studentId}/deactivate", null);
+        Task<HttpResponseMessage>? allocation = null;
+        try
+        {
+            await gate.WaitForWriteAsync();
+            allocation = AllocateAsync(client, studentId, bedId);
+            await gate.WaitForContendingLockAsync();
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await deactivation.WaitAsync(TimeSpan.FromSeconds(15))).StatusCode);
+        Assert.NotNull(allocation);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await allocation.WaitAsync(TimeSpan.FromSeconds(15))).StatusCode);
+        await using var verify = _fixture.CreateDbContext();
+        Assert.False((await verify.Students.SingleAsync()).IsActive);
+        Assert.Empty(await verify.BedAllocations.ToListAsync());
+        Assert.False((await verify.Beds.SingleAsync(item => item.BedId == bedId)).IsOccupied);
+    }
+
+    [Fact]
+    public async Task Audit_failure_rolls_back_student_deactivation()
+    {
+        await _fixture.ResetAndSeedAsync();
+        var failure = new AuditFailureInterceptor();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var configuredFactory = CreateInterceptedFactory(factory, failure);
+        using var client = await CreateAuthenticatedClientAsync(configuredFactory);
+        var studentId = _fixture.Data.StudentA.StudentId;
+
+        failure.Arm();
+        var response = await client.PatchAsync($"/api/Student/{studentId}/deactivate", null);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        await using var verify = _fixture.CreateDbContext();
+        Assert.True((await verify.Students.SingleAsync()).IsActive);
+        Assert.False(await verify.AuditLogs.AnyAsync(item =>
+            item.ModuleName == "Student" && item.ActionName == "Deactivate"));
+    }
+
+    [Fact]
+    public async Task Concurrent_profile_edit_does_not_restore_deactivated_student()
+    {
+        await _fixture.ResetAndSeedAsync();
+        var studentId = _fixture.Data.StudentA.StudentId;
+        var gate = new WriteGate("UPDATE \"Students\"", "\"Students\"");
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var configuredFactory = CreateInterceptedFactory(factory, gate);
+        using var client = await CreateAuthenticatedClientAsync(configuredFactory);
+
+        gate.Arm();
+        var update = client.PutAsJsonAsync($"/api/Student/{studentId}", new
+        {
+            FullName = "Updated Name",
+            MobileNumber = "1234567890",
+            Email = "updated@example.com",
+            Address = "Updated Address"
+        });
+        try
+        {
+            await gate.WaitForWriteAsync();
+            var deactivation = await client.PatchAsync(
+                $"/api/Student/{studentId}/deactivate", null);
+            Assert.Equal(HttpStatusCode.OK, deactivation.StatusCode);
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await update.WaitAsync(TimeSpan.FromSeconds(15))).StatusCode);
+        await using var verify = _fixture.CreateDbContext();
+        var student = await verify.Students.SingleAsync();
+        Assert.False(student.IsActive);
+        Assert.Equal("Updated Name", student.FullName);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
