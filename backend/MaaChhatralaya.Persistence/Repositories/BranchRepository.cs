@@ -25,6 +25,18 @@ public class BranchRepository : IBranchRepository
         await _context.SaveChangesAsync();
     }
 
+    public Task<bool> MainBranchExistsAsync(
+        long hostelId,
+        long tenantId)
+    {
+        return _context.Branches
+            .IgnoreQueryFilters()
+            .AnyAsync(branch =>
+                branch.TenantId == tenantId &&
+                branch.HostelId == hostelId &&
+                branch.IsMainBranch);
+    }
+
     public async Task<Branch?> GetByIdAsync(
         long branchId,
         long tenantId)
@@ -36,11 +48,75 @@ public class BranchRepository : IBranchRepository
                     x.TenantId == tenantId);
     }
 
+    public Task<Branch?> GetByIdForUpdateAsync(
+        long branchId,
+        long tenantId)
+    {
+        return _context.Branches
+            .FromSqlInterpolated(
+                $"SELECT * FROM public.branches WHERE \"BranchId\" = {branchId} AND \"TenantId\" = {tenantId} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync();
+    }
+
+    public Task<bool> HasOtherActiveBranchAsync(
+        long hostelId,
+        long tenantId,
+        long excludingBranchId)
+    {
+        return _context.Branches.AnyAsync(branch =>
+            branch.TenantId == tenantId &&
+            branch.HostelId == hostelId &&
+            branch.BranchId != excludingBranchId &&
+            branch.IsActive);
+    }
+
+    public async Task<bool> DeactivateAsync(
+        long branchId,
+        long tenantId)
+    {
+        var updated = await _context.Branches
+            .Where(branch =>
+                branch.BranchId == branchId &&
+                branch.TenantId == tenantId &&
+                branch.IsActive)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(branch => branch.IsActive, false));
+
+        return updated > 0;
+    }
+
     public async Task<List<Branch>> GetAllAsync(
         long tenantId)
     {
         return await _context.Branches
             .Where(x => x.TenantId == tenantId)
             .ToListAsync();
+    }
+
+    public async Task<List<long>> DeactivateActiveByHostelAsync(
+        long hostelId,
+        long tenantId)
+    {
+        // Callers hold the parent hostel row lock, so no branch can be
+        // created or activated under this hostel between these statements.
+        var branchIds = await _context.Branches
+            .Where(x => x.TenantId == tenantId &&
+                        x.HostelId == hostelId &&
+                        x.IsActive)
+            .OrderBy(x => x.BranchId)
+            .Select(x => x.BranchId)
+            .ToListAsync();
+
+        if (branchIds.Count > 0)
+        {
+            await _context.Branches
+                .Where(x => x.TenantId == tenantId &&
+                            branchIds.Contains(x.BranchId))
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.IsActive, false));
+        }
+
+        return branchIds;
     }
 }

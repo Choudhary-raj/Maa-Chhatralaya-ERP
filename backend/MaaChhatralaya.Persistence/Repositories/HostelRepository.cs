@@ -1,4 +1,6 @@
+using MaaChhatralaya.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Domain.Interfaces;
@@ -22,7 +24,56 @@ public class HostelRepository : IHostelRepository
         await _context.Hostels
             .AddAsync(hostel);
 
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException exception)
+            when (IsHostelNameConflict(exception))
+        {
+            throw DuplicateHostelNameException();
+        }
+    }
+
+    public Task<bool> NameExistsAsync(
+        long tenantId,
+        string normalizedName,
+        long? excludingHostelId = null)
+    {
+        var query = _context.Hostels
+            .IgnoreQueryFilters()
+            .Where(hostel =>
+                hostel.TenantId == tenantId &&
+                EF.Property<string>(hostel, "NormalizedHostelName") ==
+                normalizedName);
+
+        if (excludingHostelId.HasValue)
+        {
+            query = query.Where(hostel =>
+                hostel.HostelId != excludingHostelId.Value);
+        }
+
+        return query.AnyAsync();
+    }
+
+    public Task<bool> HostelCodeExistsAsync(
+        long tenantId,
+        string hostelCode,
+        long? excludingHostelId = null)
+    {
+        var query = _context.Hostels
+            .IgnoreQueryFilters()
+            .Where(hostel =>
+                hostel.TenantId == tenantId &&
+                hostel.HostelCode == hostelCode);
+
+        if (excludingHostelId.HasValue)
+        {
+            query = query.Where(hostel =>
+                hostel.HostelId != excludingHostelId.Value);
+        }
+
+        return query.AnyAsync();
     }
 
     public async Task<List<Hostel>> GetAllAsync(long tenantId)
@@ -43,19 +94,38 @@ public class HostelRepository : IHostelRepository
                      x.TenantId == tenantId);
     }
 
+    public Task<Hostel?> GetByIdForUpdateAsync(
+        long hostelId,
+        long tenantId)
+    {
+        return _context.Hostels
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"Hostels\" WHERE \"HostelId\" = {hostelId} AND \"TenantId\" = {tenantId} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync();
+    }
+
     public async Task<bool> UpdateAsync(
         Hostel hostel,
         long tenantId)
     {
-        var updated = await _context.Hostels
-            .Where(x => x.HostelId == hostel.HostelId &&
-                        x.TenantId == tenantId)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(x => x.HostelName, hostel.HostelName)
-                .SetProperty(x => x.HostelCode, hostel.HostelCode)
-                .SetProperty(x => x.Address, hostel.Address));
+        try
+        {
+            var updated = await _context.Hostels
+                .Where(x => x.HostelId == hostel.HostelId &&
+                            x.TenantId == tenantId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.HostelName, hostel.HostelName)
+                    .SetProperty(x => x.HostelCode, hostel.HostelCode)
+                    .SetProperty(x => x.Address, hostel.Address));
 
-        return updated > 0;
+            return updated > 0;
+        }
+        catch (PostgresException exception)
+            when (IsHostelNameConflict(exception))
+        {
+            throw DuplicateHostelNameException();
+        }
     }
 
     public async Task<bool> DeactivateAsync(
@@ -70,4 +140,25 @@ public class HostelRepository : IHostelRepository
 
         return updated > 0;
     }
+
+    private static bool IsHostelNameConflict(Exception exception)
+    {
+        for (Exception? current = exception;
+             current is not null;
+             current = current.InnerException)
+        {
+            if (current is PostgresException postgresException &&
+                postgresException.SqlState == PostgresErrorCodes.UniqueViolation &&
+                postgresException.ConstraintName ==
+                "UX_Hostels_TenantId_NormalizedHostelName")
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static BusinessRuleException DuplicateHostelNameException() =>
+        new("A hostel with this name already exists in the tenant.");
 }

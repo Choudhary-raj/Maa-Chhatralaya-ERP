@@ -9,15 +9,24 @@ namespace MaaChhatralaya.Application.Services;
 public class HostelService : IHostelService
 {
     private readonly IHostelRepository _hostelRepository;
+    private readonly IBranchRepository _branchRepository;
+    private readonly IAuditLogService _auditLogService;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly ISubscriptionService _subscriptionService;
     private readonly ICurrentUserService _currentUserService;
 
     public HostelService(
         IHostelRepository hostelRepository,
+        IBranchRepository branchRepository,
+        IAuditLogService auditLogService,
+        IUnitOfWork unitOfWork,
         ISubscriptionService subscriptionService,
         ICurrentUserService currentUserService)
     {
         _hostelRepository = hostelRepository;
+        _branchRepository = branchRepository;
+        _auditLogService = auditLogService;
+        _unitOfWork = unitOfWork;
         _subscriptionService = subscriptionService;
         _currentUserService = currentUserService;
     }
@@ -25,10 +34,94 @@ public class HostelService : IHostelService
     public async Task CreateAsync(
         Hostel hostel)
     {
+        ValidateHostelCodeLength(hostel.HostelCode);
+        var normalizedName =
+            HostelNameNormalizer.Normalize(hostel.HostelName);
+
         await _subscriptionService.ExecuteCreateWithinQuotaAsync(
             hostel.TenantId,
             SubscriptionQuota.Hostels,
-            () => _hostelRepository.AddAsync(hostel));
+            async () =>
+            {
+                if (await _hostelRepository.NameExistsAsync(
+                        hostel.TenantId,
+                        normalizedName))
+                {
+                    throw DuplicateHostelNameException();
+                }
+
+                if (await _hostelRepository.HostelCodeExistsAsync(
+                        hostel.TenantId,
+                        hostel.HostelCode))
+                {
+                    throw DuplicateHostelCodeException();
+                }
+
+                await _hostelRepository.AddAsync(hostel);
+                await _branchRepository.AddAsync(new Branch
+                {
+                    TenantId = hostel.TenantId,
+                    HostelId = hostel.HostelId,
+                    BranchCode = $"{hostel.HostelCode}-MAIN",
+                    BranchName = "Main Branch",
+                    IsMainBranch = true,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                });
+            });
+    }
+
+    public async Task<bool> ProvisionMissingMainBranchAsync(
+        long hostelId)
+    {
+        var tenantId = GetTenantId();
+        var created = false;
+
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var hostel = await _hostelRepository.GetByIdForUpdateAsync(
+                    hostelId,
+                    tenantId)
+                ?? throw new NotFoundException("Hostel not found.");
+
+            if (await _branchRepository.MainBranchExistsAsync(
+                    hostel.HostelId,
+                    tenantId))
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(hostel.HostelCode))
+            {
+                throw new BusinessRuleException(
+                    "A Hostel code is required to provision its Main Branch.");
+            }
+
+            ValidateHostelCodeLength(hostel.HostelCode);
+
+            if (await _hostelRepository.HostelCodeExistsAsync(
+                    tenantId,
+                    hostel.HostelCode,
+                    hostel.HostelId))
+            {
+                throw DuplicateHostelCodeException();
+            }
+
+            await _branchRepository.AddAsync(new Branch
+            {
+                TenantId = tenantId,
+                HostelId = hostel.HostelId,
+                BranchCode = $"{hostel.HostelCode}-MAIN",
+                BranchName = "Main Branch",
+                IsMainBranch = true,
+                IsActive = hostel.IsActive,
+                CreatedAt = DateTime.UtcNow
+            });
+
+            created = true;
+        });
+
+        return created;
     }
 
     public async Task<List<Hostel>> GetAllAsync()
@@ -47,7 +140,36 @@ public class HostelService : IHostelService
     public async Task UpdateAsync(
         Hostel hostel)
     {
-        if (!await _hostelRepository.UpdateAsync(hostel, GetTenantId()))
+        var tenantId = GetTenantId();
+        var current = await _hostelRepository.GetByIdAsync(
+            hostel.HostelId,
+            tenantId);
+        if (current is null)
+        {
+            throw new NotFoundException("Hostel not found.");
+        }
+
+        ValidateHostelCodeLength(hostel.HostelCode);
+
+        var normalizedName =
+            HostelNameNormalizer.Normalize(hostel.HostelName);
+        if (await _hostelRepository.NameExistsAsync(
+                tenantId,
+                normalizedName,
+                hostel.HostelId))
+        {
+            throw DuplicateHostelNameException();
+        }
+
+        if (await _hostelRepository.HostelCodeExistsAsync(
+                tenantId,
+                hostel.HostelCode,
+                hostel.HostelId))
+        {
+            throw DuplicateHostelCodeException();
+        }
+
+        if (!await _hostelRepository.UpdateAsync(hostel, tenantId))
         {
             throw new NotFoundException("Hostel not found.");
         }
@@ -56,11 +178,52 @@ public class HostelService : IHostelService
     public async Task DeactivateAsync(
         Hostel hostel)
     {
-        if (!await _hostelRepository.DeactivateAsync(
-                hostel.HostelId, GetTenantId()))
+        var tenantId = GetTenantId();
+
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            throw new NotFoundException("Hostel not found.");
-        }
+            // Branch creation and manual branch deactivation lock the same
+            // row, so the cascade is serialized with both operations.
+            var current = await _hostelRepository.GetByIdForUpdateAsync(
+                    hostel.HostelId,
+                    tenantId)
+                ?? throw new NotFoundException("Hostel not found.");
+
+            var wasActive = current.IsActive;
+            if (wasActive &&
+                !await _hostelRepository.DeactivateAsync(current.HostelId, tenantId))
+            {
+                throw new NotFoundException("Hostel not found.");
+            }
+
+            // Only branches that are still active change; students, rooms,
+            // allocations and financial history are left untouched.
+            var branchIds = await _branchRepository.DeactivateActiveByHostelAsync(
+                current.HostelId,
+                tenantId);
+
+            foreach (var branchId in branchIds)
+            {
+                await _auditLogService.LogAsync(
+                    "Branch",
+                    "Deactivate",
+                    "Branch",
+                    branchId,
+                    $"Branch deactivated because parent hostel {current.HostelId} was deactivated.");
+            }
+
+            if (wasActive)
+            {
+                await _auditLogService.LogAsync(
+                    "Hostel",
+                    "Deactivate",
+                    "Hostel",
+                    current.HostelId,
+                    branchIds.Count == 0
+                        ? "Hostel deactivated; no active child branches."
+                        : $"Hostel deactivated; child branches deactivated: {string.Join(", ", branchIds)}.");
+            }
+        });
     }
 
     private long GetTenantId()
@@ -73,5 +236,21 @@ public class HostelService : IHostelService
         }
 
         return tenantId;
+    }
+
+    private static BusinessRuleException DuplicateHostelNameException() =>
+        new("A hostel with this name already exists in the tenant.");
+
+    private static BusinessRuleException DuplicateHostelCodeException() =>
+        new("A hostel with this code already exists in the tenant.");
+
+    private static void ValidateHostelCodeLength(string? hostelCode)
+    {
+        if (hostelCode is not null &&
+            hostelCode.Length > Hostel.MaxHostelCodeLength)
+        {
+            throw new BusinessRuleException(
+                $"Hostel code cannot exceed {Hostel.MaxHostelCodeLength} characters.");
+        }
     }
 }

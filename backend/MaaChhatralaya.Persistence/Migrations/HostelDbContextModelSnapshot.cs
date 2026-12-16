@@ -22,6 +22,39 @@ namespace MaaChhatralaya.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.AssignmentOwnership", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("CreatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("StudentFeeAssignmentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "StudentFeeAssignmentId")
+                        .IsUnique();
+
+                    b.ToTable("AssignmentOwnerships", (string)null);
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Attendance", b =>
                 {
                     b.Property<long>("AttendanceId")
@@ -93,6 +126,99 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.HasKey("AuditLogId");
 
                     b.ToTable("AuditLogs");
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.BalanceTransfer", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("ApprovedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("DestinationBranchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("SnapshotToken")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("SourceBranchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("StudentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("TenantId", "DestinationBranchId");
+
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "SourceBranchId");
+
+                    b.HasIndex("TenantId", "StudentId", "Id");
+
+                    b.ToTable("BalanceTransfers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BalanceTransfers_Branches", "\"SourceBranchId\" <> \"DestinationBranchId\"");
+
+                            t.HasCheckConstraint("CK_BalanceTransfers_TotalAmount", "\"TotalAmount\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.BalanceTransferLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric");
+
+                    b.Property<long>("BalanceTransferId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("StudentFeeAssignmentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "StudentFeeAssignmentId");
+
+                    b.HasIndex("TenantId", "BalanceTransferId", "StudentFeeAssignmentId")
+                        .IsUnique();
+
+                    b.ToTable("BalanceTransferLines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BalanceTransferLines_Amount", "\"Amount\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Bed", b =>
@@ -184,15 +310,31 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long?>("HostelId")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<bool>("IsMainBranch")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint");
 
                     b.HasKey("BranchId");
 
-                    b.ToTable("branches", (string)null);
+                    b.HasIndex("TenantId", "HostelId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_branches_TenantId_HostelId_MainBranch")
+                        .HasFilter("\"IsMainBranch\" = TRUE");
+
+                    b.ToTable("branches", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_branches_MainBranchRequiresHostel", "\"IsMainBranch\" = FALSE OR \"HostelId\" IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Complaint", b =>
@@ -276,6 +418,9 @@ namespace MaaChhatralaya.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<int?>("AllocationVersion")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("Amount")
                         .HasColumnType("numeric");
 
@@ -334,8 +479,8 @@ namespace MaaChhatralaya.Persistence.Migrations
 
                     b.Property<string>("HostelCode")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
 
                     b.Property<string>("HostelName")
                         .IsRequired()
@@ -347,10 +492,23 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<string>("NormalizedHostelName")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(regexp_replace(regexp_replace(\"HostelName\", '^[\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+|[\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+$', '', 'g'), '[\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+', ' ', 'g'))", true);
+
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint");
 
                     b.HasKey("HostelId");
+
+                    b.HasIndex("TenantId", "HostelCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Hostels_TenantId_HostelCode");
+
+                    b.HasIndex("TenantId", "NormalizedHostelName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Hostels_TenantId_NormalizedHostelName");
 
                     b.ToTable("Hostels", (string)null);
                 });
@@ -520,6 +678,78 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.ToTable("password_reset_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.PaymentAllocation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("AllocatedAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("FeeTransactionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("StudentFeeAssignmentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeeTransactionId");
+
+                    b.HasIndex("StudentFeeAssignmentId");
+
+                    b.HasIndex("TenantId", "StudentFeeAssignmentId");
+
+                    b.HasIndex("TenantId", "FeeTransactionId", "StudentFeeAssignmentId")
+                        .IsUnique();
+
+                    b.ToTable("PaymentAllocations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentAllocations_AllocatedAmount", "\"AllocatedAmount\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.PermissionDefinition", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CreatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("PermissionDefinitions", (string)null);
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.RecoveryCase", b =>
                 {
                     b.Property<long>("Id")
@@ -615,6 +845,38 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.ToTable("refresh_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.RolePermissionGrant", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("PermissionCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long>("RoleId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId", "PermissionCode")
+                        .IsUnique()
+                        .HasFilter("\"TenantId\" IS NULL");
+
+                    b.HasIndex("TenantId", "RoleId", "PermissionCode")
+                        .IsUnique()
+                        .HasFilter("\"TenantId\" IS NOT NULL");
+
+                    b.ToTable("RolePermissionGrants", (string)null);
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Room", b =>
                 {
                     b.Property<long>("RoomId")
@@ -670,6 +932,11 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint");
@@ -768,6 +1035,11 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<int>("PayableStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<DateTime?>("ReminderSentAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -779,7 +1051,10 @@ namespace MaaChhatralaya.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("StudentFeeAssignments", (string)null);
+                    b.ToTable("StudentFeeAssignments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentFeeAssignments_PayableStatus", "\"PayableStatus\" BETWEEN 0 AND 4");
+                        });
                 });
 
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.SubscriptionPlan", b =>
@@ -929,6 +1204,10 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("RoleId");
+
+                    b.HasIndex("TenantId", "RoleCode")
+                        .IsUnique()
+                        .HasFilter("\"TenantId\" IS NOT NULL");
 
                     b.ToTable("system_roles", (string)null);
                 });
@@ -1199,6 +1478,72 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.ToTable("Visitors");
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.AssignmentOwnership", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BranchId")
+                        .HasPrincipalKey("TenantId", "BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.StudentFeeAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StudentFeeAssignmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.BalanceTransfer", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DestinationBranchId")
+                        .HasPrincipalKey("TenantId", "BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceBranchId")
+                        .HasPrincipalKey("TenantId", "BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.BalanceTransferLine", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.BalanceTransfer", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BalanceTransferId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.StudentFeeAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StudentFeeAssignmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Branch", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Hostel", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "HostelId")
+                        .HasPrincipalKey("TenantId", "HostelId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.NumberSeries", b =>
                 {
                     b.HasOne("MaaChhatralaya.Domain.Entities.Tenant", null)
@@ -1223,6 +1568,21 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.PaymentAllocation", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.FeeTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("FeeTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.StudentFeeAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("StudentFeeAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.RefreshToken", b =>
                 {
                     b.HasOne("MaaChhatralaya.Domain.Entities.RefreshToken", null)
@@ -1241,6 +1601,20 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.RolePermissionGrant", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.SystemRole", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Staff", b =>

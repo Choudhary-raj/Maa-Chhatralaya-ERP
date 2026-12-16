@@ -6,6 +6,8 @@ public interface IHostelService
 {
     Task CreateAsync(Hostel hostel);
 
+    Task<bool> ProvisionMissingMainBranchAsync(long hostelId);
+
     Task<List<Hostel>> GetAllAsync();
 
     Task<Hostel?> GetByIdAsync(long hostelId);

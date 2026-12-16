@@ -11,4 +11,6 @@ public sealed class BranchResponse
     public string BranchName { get; set; } = string.Empty;
 
     public bool IsActive { get; set; }
+
+    public bool IsMainBranch { get; set; }
 }

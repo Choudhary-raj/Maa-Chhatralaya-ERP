@@ -2,6 +2,8 @@ namespace MaaChhatralaya.Domain.Entities;
 
 public class Hostel
 {
+    public const int MaxHostelCodeLength = 45;
+
     public long HostelId { get; set; }
 
     public long TenantId { get; set; }

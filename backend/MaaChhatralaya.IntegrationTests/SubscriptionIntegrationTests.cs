@@ -186,4 +186,58 @@ public sealed class SubscriptionIntegrationTests
 
         Assert.Equal(HttpStatusCode.Conflict, overQuotaUserResponse.StatusCode);
     }
+
+    [Fact]
+    public async Task Auto_created_main_branch_is_exempt_from_branch_quota()
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client =
+            await factory.CreateAuthenticatedClientAsync(
+                _fixture.Data.Users["superadmin-a"]);
+
+        var assignment = await client.PostAsJsonAsync(
+            $"/api/subscriptions/tenants/{_fixture.Data.TenantA.TenantId}/plan",
+            new
+            {
+                planId = 1,
+                reason = "Verify Main Branch quota treatment."
+            });
+        Assert.Equal(HttpStatusCode.NoContent, assignment.StatusCode);
+
+        using var created = await client.PostAsJsonAsync(
+            "/api/Hostel",
+            new
+            {
+                TenantId = _fixture.Data.TenantA.TenantId,
+                HostelName = "Quota Main Branch Hostel",
+                HostelCode = "QUOTA-MAIN",
+                Address = "Test address"
+            });
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+
+        var usageResponse = await client.GetAsync(
+            $"/api/subscriptions/tenants/{_fixture.Data.TenantA.TenantId}/usage");
+        Assert.Equal(HttpStatusCode.OK, usageResponse.StatusCode);
+        var usage = await usageResponse.Content
+            .ReadFromJsonAsync<SubscriptionUsageResponse>();
+        Assert.NotNull(usage);
+        Assert.Equal(1, usage.Branches);
+        Assert.Equal(0, usage.RemainingBranches);
+
+        await using var context = _fixture.CreateDbContext();
+        var hostelId = await context.Hostels
+            .Where(hostel => hostel.HostelCode == "QUOTA-MAIN")
+            .Select(hostel => hostel.HostelId)
+            .SingleAsync();
+        using var additionalBranch = await client.PostAsJsonAsync(
+            "/api/Branch",
+            new
+            {
+                HostelId = hostelId,
+                BranchCode = "EXTRA",
+                BranchName = "Additional Branch"
+            });
+        Assert.Equal(HttpStatusCode.Conflict, additionalBranch.StatusCode);
+    }
 }

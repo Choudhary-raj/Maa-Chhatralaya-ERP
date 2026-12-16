@@ -62,7 +62,7 @@ public sealed class SubscriptionRepository : ISubscriptionRepository
             Students = await _context.Students.CountAsync(student =>
                 student.TenantId == tenantId),
             Branches = await _context.Branches.CountAsync(branch =>
-                branch.TenantId == tenantId),
+                branch.TenantId == tenantId && !branch.IsMainBranch),
             Hostels = await _context.Hostels.CountAsync(hostel =>
                 hostel.TenantId == tenantId),
             ActiveBeds = await _context.Beds.CountAsync(bed =>

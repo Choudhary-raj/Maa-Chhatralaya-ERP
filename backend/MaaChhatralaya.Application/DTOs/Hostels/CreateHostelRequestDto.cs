@@ -1,3 +1,6 @@
+using System.ComponentModel.DataAnnotations;
+using MaaChhatralaya.Domain.Entities;
+
 namespace MaaChhatralaya.Application.DTOs.Hostels;
 
 public sealed class CreateHostelRequestDto
@@ -7,6 +10,7 @@ public sealed class CreateHostelRequestDto
     public string HostelName { get; set; }
         = string.Empty;
 
+    [StringLength(Hostel.MaxHostelCodeLength)]
     public string HostelCode { get; set; }
         = string.Empty;
 

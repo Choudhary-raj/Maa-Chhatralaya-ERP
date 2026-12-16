@@ -25,6 +25,7 @@ public class BranchController : ControllerBase
     {
         var branch = new Branch
         {
+            HostelId = request.HostelId,
             BranchCode = request.BranchCode,
             BranchName = request.BranchName
         };
@@ -37,6 +38,18 @@ public class BranchController : ControllerBase
                 "Branch created successfully."));
     }
 
+    [Authorize(Roles = "SUPER_ADMIN,ADMIN")]
+    [HttpPatch("{id:long}/deactivate")]
+    public async Task<IActionResult> Deactivate(long id)
+    {
+        await _branchService.DeactivateAsync(id);
+
+        return Ok(
+            ApiResponse<bool>.SuccessResponse(
+                true,
+                "Branch deactivated successfully."));
+    }
+
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -47,7 +60,8 @@ public class BranchController : ControllerBase
             TenantId = branch.TenantId,
             BranchCode = branch.BranchCode,
             BranchName = branch.BranchName,
-            IsActive = branch.IsActive
+            IsActive = branch.IsActive,
+            IsMainBranch = branch.IsMainBranch
         });
 
         return Ok(
@@ -73,7 +87,8 @@ public class BranchController : ControllerBase
             TenantId = branch.TenantId,
             BranchCode = branch.BranchCode,
             BranchName = branch.BranchName,
-            IsActive = branch.IsActive
+            IsActive = branch.IsActive,
+            IsMainBranch = branch.IsMainBranch
         };
 
         return Ok(
