@@ -567,7 +567,7 @@ Completed: NumberSeries, BusinessIdentifierGenerator, StudentCode generation and
 
 ## Sprint-2: Student Identifier Settings
 
-Completed: tenant-scoped prefix settings, ADMIN/SUPER_ADMIN authorization, configuration-version concurrency checks and transactional audit. Existing codes and counters are preserved when the prefix changes. The settings migration was tested in disposable databases and had not been applied to a persistent database at the last verified checkpoint.
+Completed: tenant-scoped prefix settings, ADMIN/SUPER_ADMIN authorization, configuration-version concurrency checks and transactional audit. Existing codes and counters are preserved when the prefix changes. The settings migration was initially tested in disposable databases and was later applied to the isolated Development database during admission validation below; other environments require separate verification.
 
 ## Sprint-3: Student Search by StudentCode
 
@@ -588,13 +588,16 @@ Validation: the live admission and allocation workflow succeeded, readiness retu
 
 ## Staff EmployeeCode Integration - 2026-12-13
 
+- Completed: Staff Foundation, EmployeeCode Platform, Employee NumberSeries Provisioning, and Staff Create API. `AddStaffFoundation` was applied and verified in the isolated Development database.
 - Added an application-level Staff creation service using `IdentifierType.Employee`, `BusinessIdentifierGenerator`, and the existing tenant transaction.
 - Staff TenantId is derived from the current user context; EmployeeCode generation and Staff persistence commit or roll back together.
 - Added authenticated `POST /api/staff`, restricted to existing `SUPER_ADMIN` and `ADMIN` roles. It accepts FullName and returns StaffId, EmployeeCode, FullName, and TenantId.
 - Added a Development-only one-time provisioning command that uses each existing tenant's Student prefix, preserves existing Employee series/counters, and reports missing Student series. It does not add automatic provisioning for new tenants or an API.
 - Integration coverage validates sequential EmployeeCode generation, tenant isolation, and composite per-tenant uniqueness.
 
-Validation: Release solution build passed with 0 warnings and 0 errors. The focused Staff API, identifier, and tenant-isolation suite passed 43 tests; the provisioning suite passed 2 tests using disposable PostgreSQL. The guarded command created Tenant 1's `MCH` Employee series with counter 0 in the isolated Development database, and a repeat run confirmed it was unchanged.
+Validated: EmployeeCode generation produced `MCH-EMP-000001`, `MCH-EMP-000002`, and `MCH-EMP-000003`; Staff Create Swagger validation was reported successful by the user. Release solution build passed with 0 warnings and 0 errors. Earlier Staff API, identifier, and tenant-isolation validation passed 43 tests; provisioning passed 2 tests using disposable PostgreSQL. The guarded command created Tenant 1's `MCH` Employee series with counter 0, and a repeat run confirmed it was unchanged before subsequent Staff creation.
+
+Business decisions: Staff and User are separate entities. EmployeeCode format is `{TenantPrefix}-EMP-{Sequence}` with a maximum length of 44; future branch transfers never change it.
 
 ## Staff Read MVP - 2026-12-13
 
@@ -603,7 +606,7 @@ Validation: Release solution build passed with 0 warnings and 0 errors. The focu
 - Added 5 integration cases covering both permitted roles, created-record readback, cross-tenant exclusion, empty results, and denied roles.
 - No pagination, update/delete APIs, migrations, or persistent database changes were introduced.
 
-Validation: Release build passed with 0 warnings and 0 errors; focused Staff API and identifier tests passed 12/12 using disposable PostgreSQL.
+Completed and validated: Staff Read API, including user-reported successful Swagger validation. Release build passed with 0 warnings and 0 errors; earlier focused Staff API and identifier tests passed 12/12 using disposable PostgreSQL.
 
 ## Staff-Branch Foundation - 2026-12-13
 
@@ -615,9 +618,11 @@ Validation: Release build passed with 0 warnings and 0 errors; focused Staff API
 
 Validation: Release build passed with 0 warnings/errors; focused Staff and database baseline tests passed 19/19. No transfer API or history table was added.
 
+Completed: Staff Branch Foundation implementation. Deferred: rollout of the generated migration to Development or another persistent database. One Staff has at most one current Branch; existing Staff remain valid and unassigned. Future Staff transfers may change the Branch but never EmployeeCode.
+
 ## Student Transfer Application Foundation - 2026-12-13
 
-- Added a tenant-scoped application service using existing repositories and one UnitOfWork transaction; no API or migration was added.
+- Completed the tenant-scoped application foundation using existing repositories and one UnitOfWork transaction; the later API milestone reuses it. No migration was added.
 - Transfers move Student Branch/Room/Bed references together, release source occupancy, allocate destination occupancy, retain allocation history, and preserve StudentCode/TenantId/CreatedAt.
 - Source Student, ordered source/destination Beds, and source allocation are locked before authoritative state checks and writes.
 - Audit logging commits or rolls back with the transfer.
@@ -630,7 +635,9 @@ Validation: Release build passed with 0 warnings/errors. Twelve new transfer cas
 - Added request/response DTOs and positive destination-bed validation. Responses include unchanged StudentCode and transaction-captured old/new placement.
 - Preserved existing Student routes, transfer locking, rollback, tenant isolation, and allocation history; no migration or schema change was introduced.
 
-Validation: Release build passed with 0 warnings/errors; 57 focused tests passed in disposable PostgreSQL, including 14 new API cases. Live Swagger validation remains separate.
+Completed and validated: Student Transfer API; a transfer executed successfully with unchanged StudentCode and correctly preserved allocation history. Swagger validation was reported successful by the user. Release build passed with 0 warnings/errors; this incremental milestone passed 57/57 focused tests in disposable PostgreSQL, including 14 new API cases.
+
+Business decisions: Student transfers are allowed, including cross-branch moves. StudentCode never changes; Branch/Room/Bed must move atomically. Existing BedAllocation records remain the placement-history foundation, with no StudentTransferHistory table at this stage.
 
 ## Student Allocation History API - 2026-12-13
 
@@ -638,4 +645,74 @@ Validation: Release build passed with 0 warnings/errors; 57 focused tests passed
 - Added a response DTO with StudentCode and chronological active/released allocation entries.
 - Kept all joined locations tenant-scoped and retained entries with unavailable references as nullable details. No history table, schema changes, or migrations were added.
 
-Validation: Release build passed with 0 warnings/errors; 70 focused tests passed using disposable PostgreSQL. Thirteen new history cases cover chronological/tie ordering, current and released records, tenant/student isolation, empty history, inactive/unavailable references, authorization, and invalid IDs. Transfer API tests also verify history readback after committed transfers.
+Completed and validated: Student Allocation History API and correct allocation-history readback. The user explicitly confirmed successful live Swagger validation during documentation reconciliation. Release build passed with 0 warnings/errors; this incremental milestone passed 70/70 focused tests using disposable PostgreSQL. Thirteen new history cases cover chronological/tie ordering, current and released records, tenant/student isolation, empty history, inactive/unavailable references, authorization, and invalid IDs. Transfer API tests also verify history readback after committed transfers.
+
+Final validation of the 13-Dec-2026 work: 91/91 combined focused package tests passed; Release build had 0 warnings and 0 errors. The earlier 70/70 and 57/57 runs overlap with this package and are not additive or a new full-suite result. Staff Create, Staff Read, Student Transfer, and Student Allocation History Swagger checks are complete based on user-reported evidence, not independently rerun during this documentation update.
+
+Deferred: Staff Branch migration rollout (generated, not applied to a persistent database) and full-suite/CI validation of the package. Allocation History Swagger validation is no longer pending following the user's explicit confirmation.
+
+Future Backlog: Staff transfer history, Student transfer history beyond allocation records, Staff transfer API, and additional ownership/operational workflows; no new history tables at this stage.
+
+## Staff Branch Assignment Workflow - 2026-12-14
+
+- Applied and verified the previously generated `20261213163608_AddStaffBranchAssignment` migration in the isolated Development database only; other environments remain unverified.
+- Enabled optional BranchId on Staff Create, added tenant-scoped Staff Edit for FullName and BranchId, and added branch filtering to Staff Read. Null or omitted BranchId on edit clears the current assignment.
+- Responses include BranchId, BranchCode, and BranchName. Missing/foreign assignment targets are rejected, while missing/foreign branch filters return an empty list. ADMIN and SUPER_ADMIN may create, read, and edit; no assignment history or dedicated transfer endpoint was added.
+- Validation: Release build passed with 0 warnings/errors; full local suite passed 360 tests, 0 failed, 0 skipped. No new migration was created. CI and deployment for this workflow were not verified.
+- This milestone supersedes earlier Development migration and Staff edit deferrals without changing their historical results.
+
+## Hostel → Branch Foundation Phase 3A - Main Branch Identity
+
+- Added persistent `IsMainBranch` identity, a Hostel-required check constraint, a filtered unique index, and a PostgreSQL trigger protecting designation and Hostel ownership while allowing renames.
+- Exposed the flag in Branch read responses and verified that the create API ignores caller-supplied designation.
+- Added disposable-PostgreSQL coverage for uniqueness, required Hostel, false default/backfill, permanent designation, move prevention, and rename behavior.
+- Validation: Release solution build passed with 0 warnings and 0 errors; 20 targeted integration/API tests passed. EF reported no pending model changes. The migration was not applied to Development or another persistent database.
+- Deferred: automatic Main Branch creation, exactly-one enforcement through creation/mapping, default name/code use, quota exemption, manual deactivation protection, and Development mapping.
+
+## Hostel → Branch Foundation Phase 3B - Auto Create Main Branch - 2026-12-15
+
+- Hostel creation now creates an active `MAIN` / `Main Branch` with `IsMainBranch = true` inside the existing subscription-protected Unit of Work transaction.
+- Main Branches are excluded from Branch quota usage; additional user-created Branches remain quota-counted and enforced.
+- Disposable PostgreSQL tests verify cross-tenant SUPER_ADMIN creation, rollback when Main Branch insertion fails, and quota behavior.
+- Validation: Release solution build passed with 0 warnings and 0 errors; the full integration suite passed 483/483 with 0 skipped in 2m 6s. No migration was applied to Development or another persistent database.
+- Deferred: mapping existing Hostels/Branches, manual Main Branch deactivation protection, quota rollout verification, and Hostel/Branch reactivation.
+
+## Hostel → Branch Foundation Phase 3D - Main Branch Deactivation Guard - 2026-12-15
+
+- Added tenant-scoped `PATCH /api/Branch/{id}/deactivate` for SUPER_ADMIN and ADMIN. Parent Hostel locking serializes manual deactivation with branch creation and Hostel cascade deactivation.
+- Active Main Branch deactivation requires another active Branch in the same Hostel. Non-Main deactivation and repeated requests for an inactive Branch remain allowed; successful transitions are audited.
+- The Hostel cascade continues to use its direct bulk update path and bypasses the manual guard.
+- Validation: Release solution build passed with 0 warnings/errors; focused Branch/Hostel tests passed 25/25. The first full run had one unrelated concurrent balance-transfer failure; that test passed alone and the full rerun passed 489/489, 0 skipped.
+- No migration was created or applied to Development or another persistent database. Existing Main Branch mapping and Hostel/Branch reactivation remain deferred.
+
+## HostelCode Uniqueness Foundation - 2026-12-15
+
+- Added tenant-scoped HostelCode validation for Hostel creation and update; inactive Hostels reserve their codes.
+- Added unique index `UX_Hostels_TenantId_HostelCode` and migration `20261215170026_AddHostelCodeUniqueness`.
+- Integration tests verify cross-tenant reuse, inactive-hostel reservation, and database-level duplicate rejection.
+- Validation: Release solution build passed with 0 warnings and 0 errors; full disposable-PostgreSQL integration suite passed 493/493 with 0 skipped.
+- The migration was applied only by the disposable integration-test fixture, not to Development or another persistent database. Duplicate Development codes must be resolved before rollout. `HOSTELCODE-MAIN` generation remains deferred.
+
+## HOSTELCODE-MAIN Generation - 2026-12-15
+
+- New application-created Main Branches now use `${HostelCode}-MAIN`; existing Branch codes remain unchanged, including Branch 1's legacy `MAIN`.
+- HostelCode is limited to 45 characters to fit the generated BranchCode within the existing 50-character column. Create and update requests reject longer codes.
+- Generated migration `20261215175111_LimitHostelCodeForMainBranchCode` changes the HostelCode column length only and preserves nullability.
+- Validation: Release solution build passed with 0 warnings and 0 errors; full disposable-PostgreSQL integration suite passed 494/494 with 0 skipped.
+- The migration was applied only by the disposable integration-test fixture, not to Development or another persistent database. Existing duplicate or overlength values must be resolved before rollout. No mapping or cleanup was performed.
+
+## Inactive Hostel Main Branch Provisioning - 2026-12-15
+
+- Added a tenant-scoped provisioning operation that locks the parent Hostel and checks for an existing Main Branch, including inactive Main Branches.
+- When missing, it creates `${HostelCode}-MAIN` / `Main Branch` transactionally, with `IsActive` matching the Hostel. Existing branches are not changed, and repeated calls are no-ops after creation.
+- Integration coverage verifies active and inactive Hostels, rerun idempotency, preservation of existing branches, tenant isolation, and rollback on insert failure.
+- Validation: Release solution build passed with 0 warnings and 0 errors; the full disposable-PostgreSQL integration suite passed 499/499 with 0 skipped.
+- No migration was created or applied to Development or another persistent database; no mapping or rollout was executed.
+
+## End-of-Day Summary - 2026-12-15
+
+- Completed: HostelCode uniqueness foundation (application validation, create/update checks, repository support); HostelCode unique-index migration created and validated; `HOSTELCODE-MAIN` generation with Branch 1 `MAIN` kept as the legacy exception; HostelCode limited to 45 characters so the generated code fits BranchCode(50); transactional, idempotent, tenant-scoped Main Branch provisioning for active and inactive Hostels.
+- Validation: Release build passed; 499/499 integration tests passed.
+- Development database untouched: no rollout, no mapping, no migration applied. Nothing committed or pushed.
+- Carried forward: commit scope isolation on a dedicated feature branch (current branch `main`, 177 worktree entries, 80 untracked files); Development HostelCode duplicate `string` (Hostels 1 and 2) to be corrected before the unique index can be applied; proven Development backup; push and CI approval.
+- Next session starts with Pre-Commit Verification: create `feature/hostel-branch-foundation`, isolate Hostel → Branch files, review staged changes, commit that stream, no push without approval.

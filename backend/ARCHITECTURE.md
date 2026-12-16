@@ -123,24 +123,36 @@ Examples:
 - system_roles
 - users
 - branches
+- staff
+
+Staff and User are separate entities. Staff creation uses the existing Employee NumberSeries and business identifier generator in one tenant transaction; EmployeeCode format is `{TenantPrefix}-EMP-{Sequence}`, maximum length 44. Tenant-scoped `POST /api/staff` and `GET /api/staff` are restricted to `SUPER_ADMIN` and `ADMIN`. The guarded Development provisioning operation creates only missing Employee series using existing Student prefixes and preserves existing counters.
+
+One Staff has at most one current Branch through nullable BranchId and a restrictive composite `(TenantId, BranchId)` relationship. Existing Staff remain valid and unassigned; supplied branches must exist in the same tenant. Future transfers may change the Branch but never EmployeeCode. Staff Branch Foundation is implemented and tested; `AddStaffBranchAssignment` is generated but not applied to a persistent database. `AddStaffFoundation` was applied to the isolated Development database.
+
+**14-Dec-2026 update:** `AddStaffBranchAssignment` was applied and verified in the isolated Development database; earlier persistent-rollout statements are historical. Other environments remain unverified. Staff Create accepts an optional BranchId, and `PUT /api/staff/{id}` changes FullName and optional BranchId, preserving EmployeeCode, TenantId, and CreatedAt. Null or omitted BranchId clears the assignment. Both operations validate tenant ownership; a composite database foreign key also protects ownership. `GET /api/staff?branchId={id}` filters by authenticated tenant and branch; response branch ID, code, and name come from tenant-scoped records. All three endpoints allow ADMIN and SUPER_ADMIN. This is a current assignment update, not an assignment-history or dedicated transfer API. No new schema changes were added for the workflow.
+
+**Staff deactivation:** IsActive defaults to true for existing and new Staff. `PATCH /api/staff/{id}/deactivate` is tenant-scoped, limited to ADMIN and SUPER_ADMIN, and idempotent. The status update and its first audit entry commit together. Deactivation retains the current branch and EmployeeCode; no records are deleted. Staff listing includes all statuses by default and supports `isActive=true` or `isActive=false`, combined with the branch filter. An inactive Staff member may retain or clear the current branch but cannot receive a different non-null branch; the repository applies the restriction in the update statement to handle concurrent deactivation. This preserves current records, not a separate assignment-history ledger. `AddStaffDeactivation` was applied and verified in the isolated Development database on 14-Dec-2026; other environments require separately approved rollout.
 
 ---
 
 ## Hostel Management
 
 - Hostels
+- Branches
 - Rooms
 - Beds
 
-Relationships:
+Approved target hierarchy:
 
-Hostel
-↓
-Room
-↓
-Bed
+- Tenant
+  - Hostel
+    - Branch
+      - Wing (Future)
+        - Floor (Future)
+          - Room
+            - Bed
 
----
+This hierarchy is approved but not implemented; Wing and Floor remain future levels.
 
 ## Student Management
 
@@ -157,6 +169,12 @@ Bed
 
 Student transfers use a dedicated application service and the existing tenant UnitOfWork. The service locks Student, both Beds in ascending BedId order, and the source allocation, then changes current Branch/Room/Bed references, allocations, occupancy, and audit records atomically. StudentCode and tenant identity remain unchanged. Checkout and allocation are not called as separate transactions. `POST /api/students/{id}/transfer` is a thin authenticated endpoint over this service; old/new placement is captured within the transaction and returned only after commit. No new history table is introduced.
 
+Student Transfer Foundation and API are completed and validated. Same-branch and cross-branch transfers are allowed; StudentCode never changes and Branch/Room/Bed must move together. Existing BedAllocation records are the current placement-history foundation. `GET /api/students/{id}/allocation-history` is a read-only, tenant-scoped endpoint for `SUPER_ADMIN` and `ADMIN`, returning active/released records ordered by AllocatedDate and AllocationId. Tenant-scoped left joins retain allocations with unavailable location references as nullable details. Display details are current references, not historical snapshots; no StudentTransferHistory table exists at this stage.
+
+Validated evidence for 13-Dec-2026 work: successful Student transfer, unchanged StudentCode, and correct allocation history; Release build with 0 warnings/errors; 91/91 combined focused tests, following overlapping 70/70 and 57/57 milestones. Staff Create/Read, Student Transfer, and Student Allocation History Swagger validation is user-reported and was not independently rerun during documentation updates.
+
+Deferred: Staff Branch migration rollout and full-suite/CI package validation. Future Backlog: Staff transfer API/history, Student transfer history beyond allocation records, and additional ownership/operational workflows.
+
 ---
 
 ## Finance
@@ -169,6 +187,40 @@ Relationships:
 Student
 ↓
 FeeTransaction
+
+### Payment Allocation Foundation
+
+New fee payments carry AllocationVersion 1 and allocate to Payable assignments by EffectiveFrom and assignment ID, regardless of IsActive. Each PaymentAllocation records the assignment, payment and allocated amount; fee assignments are not modified by allocation. The tenant-scoped Student row lock serializes competing payments, and the payment, allocations and collection audit commit together. Amounts exceeding eligible assignments remain unallocated.
+
+The additive migration marks existing assignments Unknown and leaves historical payments without an allocation version or allocation records. New assignments default to Payable. Unknown, Waived, WrittenOff and Cancelled assignments are not allocated; no reconciliation or status-management API is included.
+
+### Unified Balance Calculation
+
+The ledger, outstanding dashboard and defaulter report share a tenant-scoped calculation: for each Payable assignment, assigned amount minus its allocations, independent of IsActive. Over-allocation and inconsistent tenant/student allocation links produce a business-rule error. The dashboard counts distinct students with a positive allocation-based balance; the report contains one row per such student.
+
+UnknownLegacyAmount is the gross assigned amount of Unknown assignments, with UnknownAssignmentCount also exposed. UnallocatedCredit is the remaining unallocated portion of version-1 payments; LegacyPaymentAmount is reported separately and is never inferred as usable credit. These amounts are not subtracted from the outstanding balance. Gross payment totals remain available as PaidAmount or TotalCollectedAmount; AllocatedAmount is limited to Payable assignments, and dashboard RecoveryPercentage is allocated amount divided by Payable assigned amount. The allocation-only balance is not verified total debt when historical amounts require reconciliation. Unknown-only students are not included in defaulter rows.
+
+### Branch Financial Ownership Foundation
+
+New fee assignments require an explicit active same-tenant BranchId, which need not match the Student's placement branch. Assignment, original AssignmentOwnership and the Fee/Assign audit entry commit together under the tenant-scoped Student row lock. Tenant-aware foreign keys and a unique assignment ownership index enforce one same-tenant original owner. The runtime role may select and insert ownership records but cannot update or delete them.
+
+Existing assignments receive no ownership records and remain unattributed; no historical ownership is inferred. At foundation delivery, ownership transfer, approval and eligibility checks were deferred; the separate workflow below now implements them. Historical payment ownership attribution remains out of scope.
+
+### Transfer Balance Workflow Foundation
+
+`GET /api/students/{studentId}/balance-transfers/preview` takes sourceBranchId and destinationBranchId and returns assignment-level outstanding amounts, current owners, eligibility, separate legacy/credit indicators and a snapshot token. `POST /api/students/{studentId}/balance-transfers` takes those branch IDs, the snapshot token and an idempotency key. Both require the database-backed `finance.balance-transfer` permission; the service rechecks it inside the transaction. Existing global system ADMIN and SUPER_ADMIN roles receive the permission during migration, and tenant-scoped role grants support future delegation. No permission-management API is included. An in-flight request may complete if a grant is revoked after its final check.
+
+Execution locks the tenant-scoped Student, recomputes the preview, and rejects stale snapshots, zero outstanding, mixed owners, any unattributed Payable outstanding or an inactive destination. A tenant/key advisory lock and unique key make identical retries by the same actor idempotent and reject conflicting uses. Transfer header, per-assignment lines and Finance/BalanceTransfer audit commit together. Original ownership plus ordered transfer lines determines the current owner; the original assignment, payment allocations, Student placement and allocation-based outstanding remain unchanged.
+
+The shared Student lock coordinates with current payment, assignment and placement writers, but older versions and direct writers can bypass it. Tenant filters and service validation protect transfer reads and writes; these tables do not add PostgreSQL row-level security. Historical payment ownership is not implemented.
+
+### Financial Reporting Integrity
+
+`GET /api/Report/branch-outstanding` reports a current snapshot of Payable outstanding by current financial owner, not Student placement or original ownership. It uses the shared balance engine and replays the transfer ledger; each assignment appears once. Tenant outstanding equals the sum of branch amounts plus unattributed Payable outstanding. Unknown assignment amounts/counts, historical payment amounts and version-1 unallocated credit are disclosed separately at tenant level and are never attributed to a branch or subtracted from outstanding.
+
+The report uses a repeatable-read transaction so balances and ownership are from one database snapshot. Inconsistent ownership history is rejected. Transfers are ownership changes, not additional fee assignments or collections; their recorded amounts must not be added to outstanding. A transfer-history reporting API remains deferred; a future one should display the recorded actor, approval time, source, destination and assignment lines separately from current balances.
+
+The ledger, financial dashboard endpoints, fee collection and defaulter reports, and branch snapshot require `finance.reporting.read`. Existing global ADMIN and SUPER_ADMIN system roles are seeded; tenant-scoped grants support delegation. ACCOUNTANT loses default ledger access until explicitly granted this permission. ADMIN gains access to the dashboard summary, including its nonfinancial metrics. Other Report endpoints retain their previous SUPER_ADMIN restriction. The summary and collection report retain gross payment totals and now separately disclose legacy payments, unallocated credit and Unknown assignments. Unknown-only students remain outside defaulter rows.
 
 ---
 
@@ -642,7 +694,7 @@ Bed creation also checks room ownership; foreign and nonexistent rooms receive t
 
 ### Authorization Boundaries
 
-Fee assignment, fee collection, finance ledger, and fee structure endpoints allow SUPER_ADMIN, ADMIN, and ACCOUNTANT. Recovery case writes allow those roles; recovery case reads also allow WARDEN. Report and dashboard controllers remain SUPER_ADMIN-only.
+Fee assignment, fee collection, and fee structure endpoints allow SUPER_ADMIN, ADMIN, and ACCOUNTANT. Recovery case writes allow those roles; recovery case reads also allow WARDEN. The finance ledger, dashboard and financial reports require `finance.reporting.read`; other Report endpoints remain SUPER_ADMIN-only.
 
 Student creation and updates allow SUPER_ADMIN, ADMIN, and WARDEN; reads additionally allow ACCOUNTANT; deactivation allows SUPER_ADMIN and ADMIN. STUDENT self-service is not implemented.
 
@@ -653,6 +705,10 @@ Notification creation allows SUPER_ADMIN, ADMIN, and WARDEN; authenticated users
 ### Bed Allocation Concurrency - Phase 1
 
 Allocation and checkout use the existing unit of work with tenant-scoped PostgreSQL row locks in student, bed, then existing-allocation order. Occupancy, allocation, and audit writes share the transaction. Existing active allocations are checked before allocating, and checkout rejects a bed with multiple active allocations. Bed update and deactivation write only their intended fields rather than restoring stale occupancy.
+
+New bed allocations also require the tenant-scoped, locked Student to be active. Student deactivation locks the same tenant-scoped Student row and rejects an active allocation with "Student must be checked out before deactivation." Checkout remains a separate operation; deactivation does not release allocations or change bed occupancy. The status update and deactivation audit commit together. Profile edits update only profile fields so a concurrent edit cannot restore stale Student status or placement.
+
+`PATCH /api/Student/{id}/reactivate` is restricted to ADMIN and SUPER_ADMIN and locks the same tenant-scoped Student row. It changes only IsActive, preserving StudentCode, BranchId, RoomId, BedId, allocations and occupancy. The status change and Reactivate audit entry commit together; an already active Student succeeds without another audit entry. Reactivation neither allocates a bed nor transfers the Student. Missing and foreign Students return 404.
 
 These are application-coordinated locks, not database uniqueness constraints. Older instances or direct writers can bypass the protocol. Existing inconsistent records are not repaired; a later phase must assess historical data and database-level protection.
 
@@ -772,6 +828,96 @@ The implemented lifecycle is **Generate → Store → Configure → Search**:
 3. ADMIN and SUPER_ADMIN use `GET` and `PUT /api/number-series/student` to read or update the tenant prefix. Updates lock the same series row, compare the configuration version and write the audit entry in the transaction. Existing codes and counters do not change; the new prefix applies to future students.
 4. `GET /api/Student/by-code/{studentCode}` applies existing Student read roles and searches within the authenticated tenant using case-insensitive exact matching. Foreign and missing codes return the same 404 response.
 
-The NumberSeries framework supports other identifier types, but Student is the only integrated business workflow. EF tenant filters and repository checks provide application-level isolation; application-table PostgreSQL RLS remains separate work. The current StudentCode unique index is case-sensitive, so case-only duplicates cause a search error rather than an arbitrary result.
+The NumberSeries framework now integrates both StudentCode and Staff EmployeeCode workflows. EmployeeCode generation was verified for `MCH-EMP-000001`, `MCH-EMP-000002`, and `MCH-EMP-000003`. Other identifier workflows remain deferred. EF tenant filters and repository checks provide application-level isolation; application-table PostgreSQL RLS remains separate work. The current StudentCode unique index is case-sensitive, so case-only duplicates cause a search error rather than an arbitrary result.
 
-The StudentCode backfill was applied in the approved local Development database. The configuration-version migration had not been applied to a persistent database at the last verified checkpoint; rollout requires separate approval.
+The StudentCode backfill and configuration-version migration were applied and verified in the approved isolated Development database. Migration state in other environments requires separate verification and rollout approval.
+
+## RBAC Administration Foundation
+
+Permission definitions are global; effective permissions are the union of a user's single role's applicable global and tenant grants. `rbac.roles.manage` authorizes tenant role administration. Shared system roles are immutable; tenant roles can be created, renamed, cloned and granted or revoked permissions no broader than the actor's current grants. Effective-permission views report grant sources, not access supplied by legacy role-gated endpoints.
+
+Only a live system SUPER_ADMIN can create definitions or assign shared roles. A definition can explicitly bootstrap a tenant-scoped grant to the creating SUPER_ADMIN role. Cross-tenant user creation is restricted to the first active ADMIN, subject to the actor's authority over all target-role permissions and the target tenant's quota. Tenant locks serialize role changes, user creation and last-admin checks; two-tenant bootstrap acquires locks in ID order. Tenants with no active ADMIN remain allowed until bootstrap, but the last active ADMIN cannot be deactivated or demoted.
+
+Changes and target-tenant bootstrap are audited transactionally. Runtime row-level write policies restrict tenant-role and permission-grant changes using the transaction-local `app.tenant_id`; global grant reads remain available. This context is supplied by the application and does not defend against a compromised runtime credential. Older writers and direct database access can bypass application-level authority and last-admin rules. Multi-role users and migration of legacy role-gated business endpoints are deferred.
+
+### Permission-First Authorization Direction
+
+Permissions are the primary authorization unit and roles are collections of permissions; role names are templates, not sources of authority. All modules are expected to move toward permission-based authorization, with business actions permission-gated whenever practical.
+
+Current state: finance reporting, balance transfer and RBAC administration use permissions. Other business controllers, including `HostelController`, still authorize by role name through `[Authorize(Roles = ...)]`, and effective-permission views do not describe that legacy access.
+
+## Hostel Name Uniqueness - 2026-12-14
+
+Hostel names are unique within a Tenant after trimming leading and trailing whitespace, collapsing repeated whitespace to one space, and ignoring case. Active and inactive hostels both count; inactive hostels reserve their names unless explicitly deleted through a future deletion workflow. Different Tenants may reuse a name. The uniqueness scope is Tenant-wide, not Branch-specific, consistent with the approved Tenant → Hostel → Branch hierarchy.
+
+Implementation: `HostelNameNormalizer` provides the application normalization. Create and update perform tenant-scoped duplicate checks, with updates excluding the current HostelId. The generated `NormalizedHostelName` column and unique index `UX_Hostels_TenantId_NormalizedHostelName` enforce the same rule for all writes, including inactive hostels. Unique-index conflicts are returned through the existing `BUSINESS_RULE` response.
+
+Migration `20261214161110_AddHostelNameUniqueness` is created and validated in disposable integration-test databases only; it has not been applied to a persistent database. The known Development duplicate was resolved without deleting data; each target database still requires a normalized duplicate scan and approved cleanup of any conflicts before rollout.
+
+## Approved ERP Organizational Hierarchy
+
+The approved target hierarchy is:
+
+- Tenant
+  - Hostel — parent organizational unit within a Tenant.
+    - Branch — child operational location within a Hostel.
+      - Wing (Future)
+        - Floor (Future)
+          - Room
+            - Bed
+              - Student
+
+Wing and Floor are future hierarchy levels. This is an approved architecture direction documented here; it does not describe an implementation change.
+
+## Approved Hostel-to-Branch Foundation
+
+- Branch creation requires an existing parent Hostel. The approved Development mapping is Maa Chhatralaya Main Hostel → Main Branch.
+- Student transfers between Hostels are allowed without relaxing Tenant isolation.
+- Balance transfers between Hostels are allowed only within the same Tenant. The full audit trail must record both the source Branch and destination Branch.
+- Deactivating a Hostel automatically deactivates its child Branches. Historical data remains preserved, and future reactivation is allowed.
+
+Approved lifecycle policy (2026-12-14): reactivating a Hostel reactivates only the Hostel; its Branches remain inactive until each is manually reactivated.
+
+Implementation status is recorded below. Cross-hostel student and balance transfers use the existing Branch-level workflows and were not changed.
+
+### Hostel-to-Branch Schema - Phase 1 (2026-12-14)
+
+- `branches.HostelId` (bigint, nullable) references `Hostels` through the composite foreign key `FK_branches_Hostels_TenantId_HostelId` on `(TenantId, HostelId)` with ON DELETE RESTRICT. A Branch therefore cannot reference another Tenant's Hostel, and a Hostel with Branches cannot be deleted.
+- `Hostels` has the alternate key `AK_Hostels_TenantId_HostelId`; `branches` has the index `IX_branches_TenantId_HostelId`.
+- Migration `20261214181747_AddHostelBranchFoundation` is reversible. It has been applied only in disposable integration-test databases, not in Development or another persistent database.
+- `HostelId` stays nullable until existing Branches are mapped; a later migration will make it NOT NULL.
+
+### Hostel-to-Branch Behavior - Phase 2 (2026-12-14)
+
+- `POST /api/Branch` requires `HostelId` (HTTP 400 when missing or not positive). An unknown Hostel or another Tenant's Hostel returns the same HTTP 404 "Hostel not found."; an inactive Hostel returns HTTP 409 "Hostel is inactive." Successful creation writes an audit entry.
+- `PATCH /api/Hostel/{id}/deactivate` runs in one transaction: it deactivates the Hostel and its still-active child Branches and writes one audit entry per changed Branch plus one for the Hostel. A repeated call changes nothing and writes no audit entry.
+- Branch creation and Hostel deactivation both lock the Hostel row, so an active Branch cannot be created under a Hostel that is being deactivated.
+- Not implemented: Hostel reactivation, manual Branch reactivation, and `HostelId` in Branch read responses.
+
+### Main Branch Identity - Phase 3A
+
+- `Branch.IsMainBranch` is a persisted, false-by-default identity flag returned by Branch read responses. The create API does not permit callers to set it.
+- A check constraint requires every Main Branch to reference a Hostel. A filtered unique index enforces at most one Main Branch per tenant and Hostel.
+- A PostgreSQL trigger prevents an existing Main Branch from being demoted or moved to another Hostel while permitting name changes.
+- Migration `20261215141408_AddMainBranchIdentity` is validated in disposable PostgreSQL only; it is not applied to Development or another persistent database.
+- Phase 3B originally implemented automatic creation and the name/code defaults (`Main Branch` / `MAIN`) for Hostels created through the application workflow. The current code format is documented below.
+
+### Main Branch Auto-Creation - Phase 3B
+
+- `HostelService.CreateAsync` saves the Hostel and its active Main Branch inside the existing `ExecuteCreateWithinQuotaAsync` Unit of Work transaction. A failure creating either record rolls back both.
+- Main Branches are excluded from Branch quota usage. Other Branches remain quota-counted and subject to the existing create limit.
+- HostelCode uniqueness is validated within each Tenant and enforced by the unique index `UX_Hostels_TenantId_HostelCode`. The index includes inactive Hostels; its migration is validated in disposable PostgreSQL but has not been applied to Development. Existing duplicate codes must be resolved before rollout.
+- New auto-created Main Branches use `${HostelCode}-MAIN`. HostelCode is limited to 45 characters so the result fits BranchCode's existing 50-character limit; the generated length migration has not been applied to Development.
+- Existing branch codes are not rewritten. Branch 1 with code `MAIN` remains the legacy exception, and existing records must not be re-pointed.
+- The database guarantees at most one Main Branch per Hostel; the application creation workflow creates one for new Hostels. A tenant-scoped provisioning operation locks an existing Hostel and creates its Main Branch only when none exists, including for inactive Hostels; the new Branch inherits the Hostel's active state. It does not modify existing Branches and is not exposed as an API or rollout runner.
+- Phase 3D adds a tenant-scoped manual deactivation workflow. It locks the parent Hostel and Branch and requires another active Branch in the same Hostel before deactivating an active Main Branch. Other Branches are not subject to this guard, and repeated deactivation of an inactive Branch is a no-op.
+- Hostel cascade deactivation continues through its direct bulk repository path, bypassing the manual guard. Manual deactivation writes an audit entry in the same transaction.
+- No migration was applied to Development or another persistent database. Existing data mapping and Hostel/Branch reactivation remain deferred.
+
+### Hostel → Branch Architecture Status - 2026-12-15 (End of Day)
+
+- Implemented locally and validated (Release build passed; 499/499 integration tests): `Branch.HostelId` with tenant-scoped composite FK, Main Branch identity, transactional Main Branch auto-creation, the manual Main Branch deactivation guard, tenant-scoped HostelCode uniqueness (application validation plus unique index), `HOSTELCODE-MAIN` generation, the 45-character HostelCode limit, and inactive Hostel Main Branch provisioning.
+- Main Branch provisioning for existing Hostels follows the approved rule: link existing Branches and create only where missing; existing records are never re-pointed. The provisioned Main Branch inherits the Hostel's active state.
+- Not applied to Development or any persistent database: `20261214181747_AddHostelBranchFoundation`, `20261215141408_AddMainBranchIdentity`, `20261215170026_AddHostelCodeUniqueness`, `20261215175111_LimitHostelCodeForMainBranchCode`. No mapping or rollout has run.
+- Rollout prerequisite: Development Hostels 1 and 2 share HostelCode `string`; the HostelCode unique index cannot be created there until this is corrected through an approved process.
+- Source control: all of the above is uncommitted on `main`. Commit scope isolation is the next step (see `PROJECT_STATUS.md`).

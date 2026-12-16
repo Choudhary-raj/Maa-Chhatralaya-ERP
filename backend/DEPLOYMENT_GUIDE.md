@@ -717,13 +717,13 @@ Automated Tests:
 
 Verified integration baseline:
 
-- 171 of 171 integration tests passing.
-- 0 failing.
-- 0 skipped.
+- Earlier full-suite baseline: 171/171 passing.
+- Final focused validation of the 13-Dec-2026 Staff/Student package: 91/91 passing, 0 failing, 0 skipped; Release build passed with 0 warnings and 0 errors.
+- Earlier incremental Student milestones: 70/70 and 57/57 passing. These overlapping runs are not additive and do not establish a new full-suite/CI result.
 
 Operational readiness remaining:
 
-- Development database migration alignment
+- Staff Branch migration rollout (generated, not applied); other environments require separate database alignment verification
 - Grafana Cloud deployment
 - Monitoring dashboard deployment
 - Staging environment deployment
@@ -735,7 +735,7 @@ Operational readiness remaining:
 
 Last Updated:
 
-2026-12-10
+2026-12-13
 
 ---
 
@@ -848,7 +848,7 @@ Validation: the solution build passed with no warnings or errors, and all 8 Bran
 
 The foundation provides independent tenant/type number series with the format `{PREFIX}-{TYPE}-{SEQ}`; for example, `MCH-2026-STU-000001`. Prefixes contain 1-20 characters: uppercase ASCII letters or digits, with hyphens only between nonempty alphanumeric segments. Type codes are `STU`, `EMP`, `INV`, `REC`, `CMP`, and `VIS`; the distinct codes and prefix restriction prevent cross-type formatting collisions. Sequence values are padded to at least six digits and never reset by the repository.
 
-Series creation and identifier generation require a valid tenant execution context and an existing database transaction. The caller must commit the number together with its business record and must not expose the generated value before commit. Student creation uses the foundation; the other business workflows do not. PostgreSQL application-table RLS remains separate work; tenant isolation here relies on the fail-closed EF filter and repository checks.
+Series creation and identifier generation require a valid tenant execution context and an existing database transaction. The caller must commit the number together with its business record and must not expose the generated value before commit. Student and Staff creation use the foundation; other identifier workflows remain deferred. PostgreSQL application-table RLS remains separate work; tenant isolation here relies on the fail-closed EF filter and repository checks.
 
 The generated `AddNumberSeries` migration creates only the number-series table, constraints and runtime-role grants. Before any separately approved deployment, verify that `maa_chhatralaya_app` exists and the migration role has `REFERENCES` permission on `tenants."TenantId"`, plus authority to create the table and grant its privileges. It has been applied to the approved local development database and tested in disposable integration-test databases. Direct database writes or restoring an older database backup can undermine non-reuse; controlled writer permissions and recovery reconciliation remain required.
 
@@ -862,7 +862,7 @@ Before any separately approved rollout, verify the migration role owns `Students
 
 `GET` and `PUT /api/number-series/student` require ADMIN or SUPER_ADMIN and use the authenticated tenant. The response contains `prefix` and `configurationVersion` (a decimal string). A PUT supplies both values; stale versions receive HTTP 409. An unchanged prefix is a no-op. A successful change is audited transactionally, does not reset the counter or alter existing StudentCodes, and affects future identifiers only. A missing Student series returns 404; this API does not provision series.
 
-Before deploying this API, separately approve and apply `AddNumberSeriesConfigurationVersion` after its prerequisites. It adds a positive `bigint` version initialized to 1 without rewriting prefixes, counters or codes. The migration role must own `number_series` or have equivalent PostgreSQL owner privileges; plan for its table lock and take a verified backup. Coordinate application rollout before using the endpoints. This migration has been tested in disposable databases only; it has not been applied to a persistent database. Rolling it back drops configuration versions, so older settings requests must not be reused after a rollback and reapplication.
+Before deploying this API in an unverified environment, separately approve and apply `AddNumberSeriesConfigurationVersion` after its prerequisites. It adds a positive `bigint` version initialized to 1 without rewriting prefixes, counters or codes. The migration role must own `number_series` or have equivalent PostgreSQL owner privileges; plan for its table lock and take a verified backup. Coordinate application rollout before using the endpoints. The migration was applied and verified in the isolated Development database during admission validation; this does not establish its state elsewhere. Rolling it back drops configuration versions, so older settings requests must not be reused after a rollback and reapplication.
 
 ### StudentCode Lookup
 
@@ -874,8 +874,8 @@ The existing `(TenantId, StudentCode)` unique index is case-sensitive; the looku
 
 - The approved local Development rollout applied `AddNumberSeries` and `AddStudentCode`; its existing student was backfilled as `MCH-STU-000001`. Do not infer the migration state of other environments from this result.
 - Before applying `AddStudentCode` elsewhere, separately approve provisioning a Student series for every tenant with existing students. Record and verify each tenant, prefix and starting counter; the backfill advances counters and fails if a series is missing or exhausted. Student creation and settings also require an existing series.
-- The current NumberSeries model reads `ConfigurationVersion` as part of series operations, including StudentCode generation. Apply the separately approved `AddNumberSeriesConfigurationVersion` migration before deploying code that reads the updated model, not only before using the settings endpoints. At the last verified checkpoint this migration was tested only against disposable databases, not applied to a persistent database.
-- Latest local build: 0 warnings and 0 errors; 290 tests passed. The user reported Swagger `GET /api/Student/by-code/MCH-STU-000001` returned HTTP 200; it was not independently rerun during the documentation update.
+- The current NumberSeries model reads `ConfigurationVersion` as part of series operations, including StudentCode generation. `AddNumberSeriesConfigurationVersion` was applied and verified in the isolated Development database. For other environments, separately approve rollout before deploying code that reads this model, not only before using the settings endpoints.
+- Earlier Student Identifier validation: build with 0 warnings/errors and 290 passing tests. The user reported Swagger `GET /api/Student/by-code/MCH-STU-000001` returned HTTP 200; it was not independently rerun during documentation updates.
 
 ### Employee NumberSeries Provisioning
 
@@ -890,9 +890,15 @@ dotnet run --project MaaChhatralaya.API\MaaChhatralaya.API.csproj --configuratio
 
 The command rejects other environments and any database except `127.0.0.1:5433/maa_chhatralaya_ef_development`. It uses the application tenant context, repository, and transaction; no direct SQL provisioning is required. The approved Development run created Tenant 1's `MCH` Employee series at counter 0, and a repeat run confirmed it remained unchanged. This does not provision tenants created later or configure Staging/Production.
 
+Completed and validated: Staff Foundation, EmployeeCode Platform/provisioning, and tenant-scoped `POST /api/staff` and `GET /api/staff` for `SUPER_ADMIN` and `ADMIN`. `20261213104045_AddStaffFoundation` was applied and verified in the isolated Development database. Subsequent generation produced `MCH-EMP-000001`, `MCH-EMP-000002`, and `MCH-EMP-000003`; counter 0 above describes the provisioning checkpoint, not the current counter. Staff Create/Read Swagger validation was reported successful by the user.
+
+Business decisions: Staff and User are separate entities. EmployeeCode format is `{TenantPrefix}-EMP-{Sequence}`, maximum length 44, and never changes after future transfers.
+
 ### Staff-Branch Foundation Migration
 
 `20261213163608_AddStaffBranchAssignment` is generated only. It adds nullable `staff.BranchId`, a unique Branch alternate key on `(TenantId, BranchId)`, a Staff lookup index, and a restrictive composite foreign key. Existing Staff remain unassigned; EmployeeCodes are unchanged.
+
+Completed: Staff Branch Foundation implementation and disposable-database validation. Deferred: persistent migration rollout; it is not applied to Development. One Staff has at most one current Branch, and future transfers may change the assignment without changing EmployeeCode.
 
 Before a separately approved rollout, ensure the migration role owns both `staff` and `branches` (or has equivalent owner privileges), plan for schema locks, and coordinate application deployment: the updated Staff model reads BranchId even for unassigned records. This migration was validated only in disposable PostgreSQL; no persistent database was updated. Rolling it back removes stored branch assignments.
 
@@ -900,10 +906,75 @@ Before a separately approved rollout, ensure the migration role owns both `staff
 
 `POST /api/students/{id}/transfer` requires a session-backed JWT with `SUPER_ADMIN`, `ADMIN`, or `WARDEN`. The request is `{ "destinationBedId": 8 }` (replace 8 with a vacant active bed belonging to the same tenant). The Student must have a consistent active source allocation. The destination Room and Branch must also exist within that tenant and be active.
 
-Success returns HTTP 200 with unchanged StudentCode and old/new BranchId, RoomId, and BedId. Verify source release, destination allocation/occupancy, updated Student references, and audit logging. Invalid input returns 400, unavailable/foreign references return 404, and occupied or inconsistent state returns 409. The endpoint does not require a new migration; persistent execution requires separate approval. API integration tests passed in disposable PostgreSQL; live Swagger validation was not performed.
+Success returns HTTP 200 with unchanged StudentCode and old/new BranchId, RoomId, and BedId. Verify source release, destination allocation/occupancy, updated Student references, and audit logging. Invalid input returns 400, unavailable/foreign references return 404, and occupied or inconsistent state returns 409. The endpoint does not require a new migration; future persistent execution requires separate approval.
+
+Completed and validated: Student Transfer Foundation and API; successful transfer preserved StudentCode and captured allocation history. Swagger validation was reported successful by the user. Same-branch and cross-branch transfers are allowed; Branch/Room/Bed move atomically and StudentCode never changes. Existing BedAllocation records remain the placement-history foundation, with no StudentTransferHistory table at this stage.
 
 ### Student Allocation History API
 
 `GET /api/students/{id}/allocation-history` requires a session-backed JWT with `SUPER_ADMIN` or `ADMIN` and returns only the authenticated tenant's Student and allocation records. Success returns HTTP 200 with StudentCode and an `allocations` array ordered by AllocatedDate and AllocationId, including active and released records. A Student without allocations receives an empty array; a missing/foreign Student receives 404.
 
-BedNumber, RoomId/RoomNumber, and BranchId/BranchName are nullable when their tenant-scoped references are unavailable. Available display details reflect current entities, not historical snapshots. Inactive entities are not excluded from history. This is a read-only endpoint using existing allocation data; no new migration is required. Disposable integration validation passed; live Swagger validation was not performed.
+BedNumber, RoomId/RoomNumber, and BranchId/BranchName are nullable when their tenant-scoped references are unavailable. Available display details reflect current entities, not historical snapshots. Inactive entities are not excluded from history. This is a read-only endpoint using existing allocation data; no new migration is required.
+
+Completed and validated: Student Allocation History API, correct active/released allocation readback, and successful live Swagger validation explicitly confirmed by the user during documentation reconciliation. Staff Create, Staff Read, Student Transfer, and Student Allocation History Swagger checks are user-reported, not independently rerun during this documentation update.
+
+Validation evidence for the 13-Dec-2026 package: Release build passed with 0 warnings/errors; final combined focused tests passed 91/91, following overlapping 70/70 and 57/57 Student milestones. Full-suite/CI validation remains deferred.
+
+Future Backlog: Staff transfer API, Staff transfer history, Student transfer history beyond allocation records, and additional ownership/operational workflows. Staff Branch migration rollout remains open; Allocation History Swagger validation is complete on the user's confirmation. No Staging/Production deployment is established by these Development results.
+
+### Staff Branch Assignment Update - 2026-12-14
+
+The existing `20261213163608_AddStaffBranchAssignment` migration was applied and verified in the isolated Development database. The Staff branch column, composite unique constraint, foreign key, and index were verified; the three existing Staff records remained unassigned. Earlier Development rollout deferrals in this guide are historical. Staging and Production remain unverified and require separate approval before migration or deployment.
+
+`POST /api/staff` accepts an optional BranchId. `PUT /api/staff/{id}` accepts FullName and optional BranchId; null or omitted BranchId clears the assignment. `GET /api/staff?branchId={id}` filters within the authenticated tenant and returns an empty list for foreign or missing branches. Responses include BranchId, BranchCode, and BranchName; these are null when unassigned. ADMIN and SUPER_ADMIN are permitted. Assigned branches must exist in the same tenant.
+
+No new schema change or migration was created for this workflow. The Release build passed with 0 warnings/errors, and the full local suite passed 360/360; this is not CI or deployment evidence.
+
+### Staff Deactivation - 2026-12-14
+
+`20261214042430_AddStaffDeactivation` adds non-null `staff.IsActive` with a true default, retaining existing Staff as active. It was applied and verified in the isolated Development database on 14-Dec-2026; all 3 existing Staff records were active. Staging and Production remain unverified. Apply it there only through a separately approved migration rollout before deploying code that reads the new column. Coordinate application versions: older code does not enforce the inactive-assignment restriction. Rolling back the migration removes recorded status values.
+
+`PATCH /api/staff/{id}/deactivate` permits ADMIN and SUPER_ADMIN, preserves the current branch and EmployeeCode, and records the first change in the audit trail. The Staff list supports `isActive=true` and `isActive=false`; omission returns all statuses. Inactive Staff cannot receive a new branch assignment. Full local validation: Release build with 0 warnings/errors; 370 tests passed, none failed or skipped.
+
+### FIFO Payment Allocation Foundation - 2026-12-14
+
+`AddPaymentAllocationFoundation` is generated and tested only in disposable PostgreSQL databases; it has not been applied to a persistent database. Before any separately approved rollout, verify the migration role owns `FeeTransactions` and `StudentFeeAssignments` or has equivalent ALTER privileges, has REFERENCES privileges on their IDs, and can create and grant access to the new table and sequence. The existing `maa_chhatralaya_app` role must be present. Coordinate all payment writers: older versions bypass the Student lock and allocation-version marker.
+
+Existing assignments become Unknown and cannot receive automatic allocations until separately reconciled; existing payments remain unmarked and unallocated. New assignments default to Payable. New payments allocate only against Payable assignments, with excess retained unallocated. Allocation-only balances do not account for legacy payments and must not be presented as verified debt. At foundation delivery, ledger, dashboard and report formulas remained unchanged; subsequent unified balance work separates legacy amounts.
+
+Rolling back removes allocation records and status/version markers; assess financial data loss before any rollback. Release build passed with 0 warnings/errors; full local suite passed 397 tests, 0 failed, 0 skipped. Deployment and CI remain unverified.
+
+### Branch Financial Ownership Foundation - 2026-12-14
+
+`20261214090017_AddAssignmentOwnershipFoundation` adds an ownership table, tenant-aware foreign keys and an alternate key on `StudentFeeAssignments`. Existing assignments are not backfilled. The migration has been tested only in disposable PostgreSQL databases and has not been applied to a persistent database.
+
+Before any separately approved rollout, apply prerequisite migrations in order, verify the migration role owns `StudentFeeAssignments`, has REFERENCES privileges on the branch tenant/ID key, and can create and grant access to the ownership table and sequence. The `maa_chhatralaya_app` role must exist. Plan for table locks and a verified backup. The runtime role also needs its existing assignment, audit and Student row-lock privileges.
+
+Coordinate all assignment writers: older versions do not create ownership records, and new clients must provide an explicit active same-tenant BranchId. The owner may differ from Student placement. Rollback drops ownership records and requires a separate data-loss assessment. Financial transfer execution was not included at this foundation milestone. Release build passed with 0 warnings/errors; the full local suite passed 409 tests, 0 failed, 0 skipped. CI and deployment remain unverified.
+
+### Transfer Balance Workflow Foundation - 2026-12-14
+
+`20261214092453_AddBalanceTransferFoundation` is generated and tested only in disposable PostgreSQL databases; no persistent migration was applied. Before separately approved rollout, apply prerequisites in order, verify the migration role has SELECT on `system_roles` and REFERENCES on `system_roles."RoleId"`, REFERENCES on the existing Student, tenant, branch and assignment keys, and authority to create tables and grant their privileges. The `maa_chhatralaya_app` role must exist. Plan a verified backup and account for table locks.
+
+The migration grants `finance.balance-transfer` only to existing global ADMIN and SUPER_ADMIN system roles. Roles created later, including a newly created Development SUPER_ADMIN, do not automatically receive it. There is no grant-management API; any additional tenant-scoped delegation or role provisioning needs a separately approved, controlled and audited process. Runtime receives read-only access to grants and select/insert access to transfer records, not permission-management or transfer update/delete privileges.
+
+Deploy compatible payment, fee-assignment and transfer writers together: older application versions or direct database writers bypass the Student lock and may invalidate transfer integrity. The permission is checked again after acquiring the Student lock; requests already past their final permission check can still finish after a concurrent revocation. The ledger does not provide PostgreSQL RLS; branch reporting was added in the subsequent milestone. Rolling back removes transfer history and grants and requires a separate financial data-loss assessment.
+
+Release build passed with 0 warnings/errors; the full local suite passed 425 tests, 0 failed, 0 skipped. EF reports no pending model changes. CI and deployment remain unverified.
+
+### Financial Reporting Integrity - 2026-12-14
+
+`20261214095108_GrantFinancialReportPermission` is a data-only migration with no schema changes; it has been tested in disposable PostgreSQL only. No persistent migration was applied. Before separately approved rollout, apply prerequisite migrations in order and verify the migrator can read `system_roles` and insert into `RolePermissionGrants`. It grants `finance.reporting.read` only to existing global ADMIN and SUPER_ADMIN system roles. Roles created later require separately approved provisioning. There is no permission-management API.
+
+The permission is required for the existing ledger, dashboard, collection and defaulter endpoints and the new branch snapshot. ACCOUNTANT loses default ledger access; ADMIN gains dashboard summary access, including operational metrics. Provision approved tenant-scoped grants before rollout for other intended readers, and coordinate application instances because old versions continue to use role checks. Permission changes after an in-flight authorization check do not cancel that request.
+
+The branch snapshot uses repeatable-read balances and current financial ownership; Unknown amounts, legacy payments, unallocated credit and unattributed Payable outstanding are not assigned to a branch. Transfer-history reports and historical payment ownership are not implemented. Migration downgrade is deliberately blocked because automatically deleting grants could remove separately provisioned access; rollback requires a separately approved access review.
+
+Release build passed with 0 warnings/errors; full local suite passed 428 tests, 0 failed, 0 skipped. EF reports no pending model changes. CI and deployment remain unverified.
+## RBAC Administration Rollout
+
+`20261214113141_AddRbacAdministrationFoundation` has only been exercised against disposable PostgreSQL databases; persistent execution needs separate approval. Before rollout, check for duplicate `(TenantId, RoleCode)` values among tenant roles and resolve any issues through an approved process. The migrator must own `system_roles` and `RolePermissionGrants`, be able to create policies and grant privileges to `maa_chhatralaya_app`, and have the usual migration privileges. The migration deliberately has no automatic destructive rollback.
+
+The migration grants the runtime role INSERT/DELETE on role grants, INSERT and RoleName UPDATE on roles, and INSERT on permission definitions. DELETE is an explicit exception to the former no-DELETE baseline and is restricted by row-level policy to the current tenant's custom-role grants. Role and grant policies require transaction-local `app.tenant_id` for writes, preserve unrestricted grant/role reads for authorization, and prevent runtime mutation of shared roles and global grants. Other non-owner database roles may need separately reviewed policies. This tenant context is application-supplied and is not a boundary against stolen runtime credentials.
+
+Coordinate all application writers: older versions or privileged SQL can bypass application authority checks and the last-admin invariant. Existing tenants without an active ADMIN need controlled SUPER_ADMIN bootstrap; catalog grants are seeded only for system ADMIN/SUPER_ADMIN roles present at migration time. Legacy role-gated endpoints are not automatically available to custom roles.
