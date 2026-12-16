@@ -126,6 +126,14 @@ public static class DependencyInjection
             HostelRepository>();
 
         services.AddScoped<
+            IWingRepository,
+            WingRepository>();
+
+        services.AddScoped<
+            IFloorRepository,
+            FloorRepository>();
+
+        services.AddScoped<
             IAttendanceRepository,
             AttendanceRepository>();
 

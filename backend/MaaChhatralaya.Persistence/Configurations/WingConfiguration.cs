@@ -21,10 +21,7 @@ public sealed class WingConfiguration : IEntityTypeConfiguration<Wing>
 
         builder.Property<string>("NormalizedWingName")
             .HasComputedColumnSql(
-                HostelNameNormalizer.PostgresComputedColumnSql.Replace(
-                    "\"HostelName\"",
-                    "\"WingName\"",
-                    StringComparison.Ordinal),
+                WingNameNormalizer.PostgresComputedColumnSql,
                 stored: true);
 
         builder.Property(x => x.WingCode)
