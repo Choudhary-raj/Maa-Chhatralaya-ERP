@@ -226,7 +226,7 @@ public sealed class HostelBranchFoundationMigrationTests
         var migrations = context.Database.GetMigrations().ToArray();
         Assert.Contains(MainBranchMigration, migrations);
         Assert.Contains(HostelCodeUniquenessMigration, migrations);
-        Assert.Equal(HostelCodeLengthMigration, migrations.Last());
+        Assert.Contains(HostelCodeLengthMigration, migrations);
     }
 
     private async Task<long> AddHostelAsync(long tenantId, string name)

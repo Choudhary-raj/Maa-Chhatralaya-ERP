@@ -311,6 +311,13 @@ builder.Services
             PermissionCodes.ManageRoles,
             policy => policy.RequireAuthenticatedUser().AddRequirements(
                 new MaaChhatralaya.API.Authorization.PermissionRequirement(PermissionCodes.ManageRoles)));
+        foreach (var permission in PermissionCodes.StructurePermissions)
+        {
+            options.AddPolicy(
+                permission,
+                policy => policy.RequireAuthenticatedUser().AddRequirements(
+                    new MaaChhatralaya.API.Authorization.PermissionRequirement(permission)));
+        }
     });
 
     var backgroundWorkersEnabled =

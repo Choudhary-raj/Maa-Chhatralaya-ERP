@@ -240,7 +240,7 @@ public sealed class WingFloorFoundationMigrationTests
         await using var context = _fixture.CreateDbContext();
 
         Assert.False(context.Database.HasPendingModelChanges());
-        Assert.Equal(Migration, context.Database.GetMigrations().Last());
+        Assert.Contains(Migration, context.Database.GetMigrations());
     }
 
     private static HostelDbContext CreateContext(string connectionString) =>
