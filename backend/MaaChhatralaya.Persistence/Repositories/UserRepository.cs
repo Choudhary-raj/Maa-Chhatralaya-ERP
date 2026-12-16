@@ -139,9 +139,24 @@ public class UserRepository : IUserRepository
             "User not found");
     }
 
+    await AssignRoleInTransactionAsync(user.UserId, user.TenantId, roleId);
+    await transaction.CommitAsync();
+ }
+
+ public async Task AssignRoleInTransactionAsync(long userId, long tenantId, long roleId)
+ {
+    var user = await _context.Users
+        .FromSqlInterpolated(
+            $"SELECT * FROM users WHERE \"UserId\" = {userId} AND \"TenantId\" = {tenantId} FOR UPDATE")
+        .AsNoTracking()
+        .SingleOrDefaultAsync();
+    if (user is null)
+    {
+        throw new InvalidOperationException("User no longer exists.");
+    }
+
     if (user.RoleId == roleId)
     {
-        await transaction.CommitAsync();
         return;
     }
 
@@ -169,12 +184,12 @@ public class UserRepository : IUserRepository
         .ExecuteUpdateAsync(setters => setters
             .SetProperty(session => session.RevokedAtUtc, nowUtc));
 
-    await transaction.CommitAsync();
 }
 
-public async Task<List<User>> GetAllAsync()
+public async Task<List<User>> GetAllAsync(long tenantId)
 {
     return await _context.Users
+        .Where(user => user.TenantId == tenantId)
         .OrderBy(x => x.UserId)
         .ToListAsync();
 }

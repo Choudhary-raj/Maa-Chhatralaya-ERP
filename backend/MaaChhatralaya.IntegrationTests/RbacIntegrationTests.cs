@@ -39,11 +39,11 @@ public sealed class RbacIntegrationTests
 
     [Theory]
     [InlineData("superadmin-a", HttpStatusCode.OK)]
-    [InlineData("admin-a", HttpStatusCode.Forbidden)]
+    [InlineData("admin-a", HttpStatusCode.OK)]
     [InlineData("accountant-a", HttpStatusCode.Forbidden)]
     [InlineData("warden-a", HttpStatusCode.Forbidden)]
     [InlineData("student-a", HttpStatusCode.Forbidden)]
-    public async Task Dashboard_requires_super_admin_role(
+    public async Task Dashboard_requires_financial_reporting_permission(
         string username,
         HttpStatusCode expectedStatus)
     {
@@ -95,6 +95,7 @@ public sealed class RbacIntegrationTests
         {
             StudentId = studentId,
             FeeStructureId = _fixture.Data.FeeStructureA.Id,
+            BranchId = _fixture.Data.StudentA.BranchId,
             AssignedAmount = 250m,
             DueDate = DateTime.UtcNow.AddDays(30)
         });
@@ -110,7 +111,8 @@ public sealed class RbacIntegrationTests
         Assert.Equal(financeStatus, payment.StatusCode);
         Assert.Equal(financeStatus,
             (await client.GetAsync($"/api/FeeCollection/student/{studentId}")).StatusCode);
-        Assert.Equal(financeStatus,
+        var reportingStatus = username == "accountant-a" ? HttpStatusCode.Forbidden : financeStatus;
+        Assert.Equal(reportingStatus,
             (await client.GetAsync($"/api/Finance/student/{studentId}")).StatusCode);
 
         var createRecovery = await client.PostAsJsonAsync("/api/RecoveryCase", new
@@ -141,6 +143,36 @@ public sealed class RbacIntegrationTests
         var updatedCase = await verifyContext.RecoveryCases.SingleAsync(
             item => item.Id == recoveryCaseId);
         Assert.Equal(allowed ? "Contacted" : "Pending", updatedCase.Status);
+    }
+
+    [Theory]
+    [InlineData("superadmin-a", HttpStatusCode.OK)]
+    [InlineData("admin-a", HttpStatusCode.OK)]
+    [InlineData("warden-a", HttpStatusCode.Forbidden)]
+    [InlineData("accountant-a", HttpStatusCode.Forbidden)]
+    [InlineData("student-a", HttpStatusCode.Forbidden)]
+    public async Task Student_reactivation_enforces_role_matrix(
+        string username, HttpStatusCode expectedStatus)
+    {
+        await _fixture.ResetAndSeedAsync();
+        await using (var context = _fixture.CreateDbContext())
+        {
+            var student = await context.Students.SingleAsync();
+            student.IsActive = false;
+            await context.SaveChangesAsync();
+        }
+
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users[username]);
+        var response = await client.PatchAsync(
+            $"/api/Student/{_fixture.Data.StudentA.StudentId}/reactivate", null);
+
+        Assert.Equal(expectedStatus, response.StatusCode);
+        await using var verify = _fixture.CreateDbContext();
+        Assert.Equal(expectedStatus == HttpStatusCode.OK, (await verify.Students.SingleAsync()).IsActive);
+        Assert.Equal(expectedStatus == HttpStatusCode.OK ? 1 : 0,
+            await verify.AuditLogs.CountAsync(log =>
+                log.ModuleName == "Student" && log.ActionName == "Reactivate"));
     }
 
     [Theory]
@@ -732,7 +764,7 @@ public sealed class RbacIntegrationTests
         Assert.Equal(adminStatus, list.StatusCode);
         if (adminStatus == HttpStatusCode.OK)
         {
-            Assert.Contains(foreign.Username, await list.Content.ReadAsStringAsync());
+            Assert.DoesNotContain(foreign.Username, await list.Content.ReadAsStringAsync());
         }
 
         Assert.Equal(adminStatus, (await client.PostAsJsonAsync("/api/User", new
@@ -745,7 +777,8 @@ public sealed class RbacIntegrationTests
             Phone = "9000000099",
             RoleId = caller.RoleId
         })).StatusCode);
-        Assert.Equal(adminStatus, (await client.PutAsJsonAsync("/api/User/assign-role", new
+        var assignmentStatus = username == "admin-a" ? HttpStatusCode.Forbidden : adminStatus;
+        Assert.Equal(assignmentStatus, (await client.PutAsJsonAsync("/api/User/assign-role", new
         {
             UserId = roleTarget.UserId,
             RoleId = _fixture.Data.Users["warden-a"].RoleId
@@ -904,6 +937,8 @@ public sealed class RbacIntegrationTests
             (await client.PutAsJsonAsync("/api/Student/1", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await client.PatchAsync("/api/Student/1/deactivate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.PatchAsync("/api/Student/1/reactivate", null)).StatusCode);
     }
 
     [Fact]

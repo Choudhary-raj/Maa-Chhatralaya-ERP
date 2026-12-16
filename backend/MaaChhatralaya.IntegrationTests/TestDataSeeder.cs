@@ -111,6 +111,35 @@ public static class TestDataSeeder
         context.SystemRoles.AddRange(roles);
         await context.SaveChangesAsync();
 
+        context.PermissionDefinitions.AddRange(
+            new PermissionDefinition { Code = PermissionCodes.TransferBalance, Description = "Transfer balances", CreatedAt = now },
+            new PermissionDefinition { Code = PermissionCodes.ReadFinancialReports, Description = "Read financial reports", CreatedAt = now },
+            new PermissionDefinition { Code = PermissionCodes.ManageRoles, Description = "Manage tenant roles", CreatedAt = now });
+        await context.SaveChangesAsync();
+
+        context.RolePermissionGrants.AddRange(
+            roles.Where(role => role.RoleCode is "ADMIN" or "SUPER_ADMIN")
+                .Select(role => new RolePermissionGrant
+                {
+                    RoleId = role.RoleId,
+                    PermissionCode = PermissionCodes.TransferBalance
+                }));
+        context.RolePermissionGrants.AddRange(
+            roles.Where(role => role.RoleCode is "ADMIN" or "SUPER_ADMIN")
+                .Select(role => new RolePermissionGrant
+                {
+                    RoleId = role.RoleId,
+                    PermissionCode = PermissionCodes.ReadFinancialReports
+                }));
+        context.RolePermissionGrants.AddRange(
+            roles.Where(role => role.RoleCode is "ADMIN" or "SUPER_ADMIN")
+                .Select(role => new RolePermissionGrant
+                {
+                    RoleId = role.RoleId,
+                    PermissionCode = PermissionCodes.ManageRoles
+                }));
+        await context.SaveChangesAsync();
+
         var rolesByCode = roles.ToDictionary(role => role.RoleCode);
         var users = new Dictionary<string, User>
         {

@@ -19,5 +19,9 @@ public class SystemRoleConfiguration : IEntityTypeConfiguration<SystemRole>
         builder.Property(x => x.RoleName)
             .HasMaxLength(100)
             .IsRequired();
+
+        builder.HasIndex(x => new { x.TenantId, x.RoleCode })
+            .IsUnique()
+            .HasFilter("\"TenantId\" IS NOT NULL");
     }
 }

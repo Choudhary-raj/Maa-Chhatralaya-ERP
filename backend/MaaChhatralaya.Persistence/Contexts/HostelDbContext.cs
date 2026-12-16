@@ -91,7 +91,23 @@ public class HostelDbContext : DbContext
             .HasQueryFilter(entity =>
                 CurrentTenantId > 0 &&
                 entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<AssignmentOwnership>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<BalanceTransfer>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<BalanceTransferLine>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<FeeTransaction>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<PaymentAllocation>()
             .HasQueryFilter(entity =>
                 CurrentTenantId > 0 &&
                 entity.TenantId == CurrentTenantId);
@@ -143,6 +159,18 @@ public DbSet<Student> Students { get; set; }
 public DbSet<BedAllocation> BedAllocations { get; set; }
 
 public DbSet<FeeTransaction> FeeTransactions { get; set; }
+
+public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
+
+public DbSet<AssignmentOwnership> AssignmentOwnerships => Set<AssignmentOwnership>();
+
+public DbSet<BalanceTransfer> BalanceTransfers => Set<BalanceTransfer>();
+
+public DbSet<BalanceTransferLine> BalanceTransferLines => Set<BalanceTransferLine>();
+
+public DbSet<RolePermissionGrant> RolePermissionGrants => Set<RolePermissionGrant>();
+
+public DbSet<PermissionDefinition> PermissionDefinitions => Set<PermissionDefinition>();
 
 public DbSet<StudentFeeAssignment>
     StudentFeeAssignments { get; set; }

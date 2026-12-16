@@ -8,7 +8,8 @@ public interface ISubscriptionService
     Task ExecuteCreateWithinQuotaAsync(
         long tenantId,
         SubscriptionQuota quota,
-        Func<Task> createOperation);
+        Func<Task> createOperation,
+        long? additionalTenantLockId = null);
 
     Task CreateInitialTrialAsync(
         long tenantId,

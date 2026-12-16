@@ -30,7 +30,9 @@ public interface IUserRepository
     long userId,
     long roleId);
 
-Task<List<User>> GetAllAsync();
+    Task AssignRoleInTransactionAsync(long userId, long tenantId, long roleId);
+
+Task<List<User>> GetAllAsync(long tenantId);
 Task UpdateAsync(User user);
 
 Task DeactivateAsync(User user);

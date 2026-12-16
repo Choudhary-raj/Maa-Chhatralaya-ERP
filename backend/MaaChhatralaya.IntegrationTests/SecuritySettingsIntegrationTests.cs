@@ -7,6 +7,7 @@ using System.Security.Claims;
 using MaaChhatralaya.Application.DTOs;
 using MaaChhatralaya.Application.DTOs.Auth;
 using MaaChhatralaya.Application.DTOs.Security;
+using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Persistence.Contexts;
 using MaaChhatralaya.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -312,6 +313,22 @@ public sealed class SecuritySettingsIntegrationTests
         string newRoleUsername)
     {
         await _fixture.ResetAndSeedAsync();
+        if (targetUsername == "admin-a")
+        {
+            await using var setup = _fixture.CreateDbContext();
+            var admin = _fixture.Data.Users["admin-a"];
+            setup.Users.Add(new User
+            {
+                TenantId = admin.TenantId,
+                RoleId = admin.RoleId,
+                Username = "second-role-change-admin",
+                FullName = "Second Admin",
+                PasswordHash = admin.PasswordHash,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow
+            });
+            await setup.SaveChangesAsync();
+        }
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var actor = await LoginAsync(factory, "superadmin-a", "RoleChange/Actor");
         using var first = await LoginAsync(factory, targetUsername, "RoleChange/First");

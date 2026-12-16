@@ -10,6 +10,7 @@ public interface IUserService
     Task<User?> GetByUsernameAsync(string username);
 
     Task CreateAsync(User user);
+    Task CreateManagedAsync(User user);
 
     Task<User?> LoginAsync(
         string username,
