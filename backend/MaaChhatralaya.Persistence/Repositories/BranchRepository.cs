@@ -148,4 +148,20 @@ public class BranchRepository : IBranchRepository
 
         return branchIds;
     }
+
+    public async Task<List<long>> LockByHostelAsync(
+        long hostelId,
+        long tenantId)
+    {
+        var branches = await _context.Branches
+            .FromSqlInterpolated(
+                $"SELECT * FROM public.branches WHERE \"HostelId\" = {hostelId} AND \"TenantId\" = {tenantId} ORDER BY \"BranchId\" FOR UPDATE")
+            .AsNoTracking()
+            .ToListAsync();
+
+        return branches
+            .Select(branch => branch.BranchId)
+            .OrderBy(branchId => branchId)
+            .ToList();
+    }
 }

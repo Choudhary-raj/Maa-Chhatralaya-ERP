@@ -109,34 +109,38 @@ public class RoomService : IRoomService
                 "The authenticated user does not have a valid tenant context.");
         }
 
-        var room = await _roomRepository.GetByIdAsync(roomId, tenantId)
-            ?? throw new NotFoundException("Room not found.");
-
-        if (floorId is long requestedFloorId)
-        {
-            var floor = await _floorRepository.GetByIdAsync(
-                requestedFloorId,
-                tenantId);
-
-            if (floor is null || floor.BranchId != room.BranchId)
-            {
-                throw new NotFoundException("Floor not found.");
-            }
-
-            if (!floor.IsActive)
-            {
-                throw new BusinessRuleException("Floor is inactive.");
-            }
-        }
-
-        if (room.FloorId == floorId)
-        {
-            return;
-        }
-
-        var previousFloorId = room.FloorId;
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
+            var room = await _roomRepository.GetByIdAsync(roomId, tenantId)
+                ?? throw new NotFoundException("Room not found.");
+
+            if (floorId is long requestedFloorId)
+            {
+                // Lock the target floor row (order Floor -> Room, a suffix of
+                // Branch -> Wing -> Floor -> Room). Floor deactivation holds the
+                // same lock while it counts active rooms, so a room cannot be
+                // placed on a floor that is being deactivated.
+                var floor = await _floorRepository.GetByIdForUpdateAsync(
+                    requestedFloorId,
+                    tenantId);
+
+                if (floor is null || floor.BranchId != room.BranchId)
+                {
+                    throw new NotFoundException("Floor not found.");
+                }
+
+                if (!floor.IsActive)
+                {
+                    throw new BusinessRuleException("Floor is inactive.");
+                }
+            }
+
+            if (room.FloorId == floorId)
+            {
+                return;
+            }
+
+            var previousFloorId = room.FloorId;
             if (!await _roomRepository.AssignFloorAsync(
                     roomId,
                     tenantId,

@@ -16,6 +16,8 @@ public class BranchService : IBranchService
 
     private readonly ICurrentUserService _currentUserService;
     private readonly ISubscriptionService _subscriptionService;
+    private readonly IWingRepository _wingRepository;
+    private readonly IFloorRepository _floorRepository;
 
     public BranchService(
         IBranchRepository branchRepository,
@@ -23,7 +25,9 @@ public class BranchService : IBranchService
         IAuditLogService auditLogService,
         IUnitOfWork unitOfWork,
         ICurrentUserService currentUserService,
-        ISubscriptionService subscriptionService)
+        ISubscriptionService subscriptionService,
+        IWingRepository wingRepository,
+        IFloorRepository floorRepository)
     {
         _branchRepository = branchRepository;
         _hostelRepository = hostelRepository;
@@ -31,6 +35,8 @@ public class BranchService : IBranchService
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
         _subscriptionService = subscriptionService;
+        _wingRepository = wingRepository;
+        _floorRepository = floorRepository;
     }
 
     public async Task CreateAsync(
@@ -122,6 +128,21 @@ public class BranchService : IBranchService
                     throw new BusinessRuleException(
                         "A Main Branch can be deactivated only when another active branch exists in the same hostel.");
                 }
+            }
+
+            // Active Wings or Floors block deactivation; inactive ones do not.
+            // Wing/Floor create and reactivate lock this branch row first
+            // (Branch -> Wing -> Floor), so the counts cannot change before commit.
+            var activeWings = await _wingRepository.CountActiveByBranchAsync(
+                branch.BranchId,
+                tenantId);
+            var activeFloors = await _floorRepository.CountActiveByBranchAsync(
+                branch.BranchId,
+                tenantId);
+            if (activeWings > 0 || activeFloors > 0)
+            {
+                throw new BusinessRuleException(
+                    $"Branch cannot be deactivated while it has active wings ({activeWings}) or floors ({activeFloors}).");
             }
 
             if (!await _branchRepository.DeactivateAsync(

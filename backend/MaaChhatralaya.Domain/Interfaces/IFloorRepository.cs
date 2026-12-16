@@ -69,4 +69,10 @@ public interface IFloorRepository
     Task<int> CountActiveRoomsAsync(
         long floorId,
         long tenantId);
+
+    /// <summary>Number of active floors in the branch, with or without a wing
+    /// (branch deactivation block).</summary>
+    Task<int> CountActiveByBranchAsync(
+        long branchId,
+        long tenantId);
 }

@@ -191,6 +191,17 @@ public class FloorRepository : IFloorRepository
                 room.IsActive);
     }
 
+    public Task<int> CountActiveByBranchAsync(
+        long branchId,
+        long tenantId)
+    {
+        return _context.Floors
+            .CountAsync(floor =>
+                floor.TenantId == tenantId &&
+                floor.BranchId == branchId &&
+                floor.IsActive);
+    }
+
     private static Task<List<Floor>> Ordered(
         IQueryable<Floor> query,
         bool includeInactive)

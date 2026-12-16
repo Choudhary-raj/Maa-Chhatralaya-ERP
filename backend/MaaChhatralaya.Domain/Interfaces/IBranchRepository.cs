@@ -41,4 +41,11 @@ public interface IBranchRepository
     Task<List<long>> DeactivateActiveByHostelAsync(
         long hostelId,
         long tenantId);
+
+    /// <summary>Locks every branch of the hostel (active and inactive) in
+    /// ascending BranchId order and returns their ids. Callers hold the hostel
+    /// row lock first (Hostel -> Branch).</summary>
+    Task<List<long>> LockByHostelAsync(
+        long hostelId,
+        long tenantId);
 }

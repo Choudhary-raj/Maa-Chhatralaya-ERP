@@ -512,8 +512,13 @@ public sealed class WingFloorServiceTests
             () => Branches(b => b.DeactivateAsync(BranchA)));
 
         Assert.All(outcomes, e => Assert.True(e is null or BusinessRuleException, e?.ToString()));
+        // Commit 7: an active wing now blocks branch deactivation, so exactly one of
+        // the two operations wins and no active wing is left under an inactive branch.
+        Assert.Equal(1, outcomes.Count(e => e is null));
         await using var verify = _fixture.CreateDbContext();
-        Assert.False((await verify.Branches.AsNoTracking().SingleAsync(x => x.BranchId == BranchA)).IsActive);
+        var branchActive = (await verify.Branches.AsNoTracking().SingleAsync(x => x.BranchId == BranchA)).IsActive;
+        var activeWings = await verify.Wings.AsNoTracking().CountAsync(x => x.BranchId == BranchA && x.IsActive);
+        Assert.Equal(branchActive, activeWings == 1);
     }
 
     // ---------- helpers ----------
@@ -617,7 +622,9 @@ public sealed class WingFloorServiceTests
             new UnitOfWork(context, new TenantContext(TenantA)),
             currentUser,
             // Only branch creation uses the subscription quota; not called here.
-            null!);
+            null!,
+            new WingRepository(context),
+            new FloorRepository(context));
         await action(service);
     }
 

@@ -65,4 +65,9 @@ public interface IWingRepository
     Task<int> CountActiveFloorsAsync(
         long wingId,
         long tenantId);
+
+    /// <summary>Number of active wings in the branch (branch deactivation block).</summary>
+    Task<int> CountActiveByBranchAsync(
+        long branchId,
+        long tenantId);
 }

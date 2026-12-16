@@ -203,6 +203,17 @@ public class WingRepository : IWingRepository
                 floor.IsActive);
     }
 
+    public Task<int> CountActiveByBranchAsync(
+        long branchId,
+        long tenantId)
+    {
+        return _context.Wings
+            .CountAsync(wing =>
+                wing.TenantId == tenantId &&
+                wing.BranchId == branchId &&
+                wing.IsActive);
+    }
+
     private static Exception? TranslateConflict(Exception exception) =>
         UniqueViolation.GetConstraintName(exception) switch
         {
