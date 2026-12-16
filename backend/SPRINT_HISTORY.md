@@ -740,7 +740,7 @@ No code changed. Validation at `0ade724`: Release build 0 warnings/errors, 499/4
 
 Branch `feature/wing-floor-structure`. Raj, Product Owner, approved the scope and each commit. Decisions: `DECISIONS_LOG.md`, 'Wing and Floor Optional Hierarchy Levels', 'Wing and Floor Foundation Implementation Complete' and 'Branch and Hostel Lifecycle Protection for Active Wings/Floors'.
 
-Status: implementation complete and committed. The local branch matches its remote-tracking ref `origin/feature/wing-floor-structure`, based on local refs without a fetch. No PR, not merged, not deployed.
+Status: implementation complete and committed. The local branch matches its remote-tracking ref `origin/feature/wing-floor-structure`, based on local refs without a fetch. No PR, not merged, not deployed. (Update 2026-12-17: merged through PR #4 `eafdf21` and PR #5 `87da31b`, and rolled out to Development only; see 'Wing/Floor Development Rollout and Lifecycle Validation - 2026-12-17'.)
 
 Commits, in order:
 1. `0b86356` docs: design, implementation plan and the optional Wing/Floor decision.
@@ -766,6 +766,7 @@ Validation (tests only):
 Persistent database deployment: none.
 - `20261216094311_AddWingFloorStructure` and `20261216103129_AddStructurePermissions` are NOT APPLIED to Development or any other persistent database. The Development database was not touched.
 - Development remains at 39 applied migrations (latest `20261215175111_LimitHostelCodeForMainBranchCode`). Staging and Production do not exist.
+- (Update 2026-12-17: superseded for Development. Both migrations are applied; Development is at 41/41 with 0 pending. See the entry below.)
 
 Remaining (each needs Raj's approval):
 - PR and merge.
@@ -776,5 +777,27 @@ Remaining (each needs Raj's approval):
 - Permission-code migration of the Hostel and Branch endpoints.
 - Wing- and Floor-based reports and UI.
 - Commit the `Docs/REFERENCE` → `Docs/WORKING` move.
+- (Update 2026-12-17: PR and merge done (PR #4 `eafdf21`, PR #5 `87da31b`); both migrations applied to Development after a verified backup; the `Docs/REFERENCE` → `Docs/WORKING` move committed as `ff96aa9`. The other items remain open.)
 
 See `PROJECT_STATUS.md`, 'Status Update 2026-12-16 - Wing/Floor Foundation' and 'Wing/Floor Documentation Synchronization - 2026-12-16'.
+
+## Wing/Floor Development Rollout and Lifecycle Validation - 2026-12-17
+
+Development database `maa_chhatralaya_ef_development` only (dummy/test data). Raj approved each step. Not a Production or Staging deployment.
+
+1. Merges: PR #3 `95bd381` (hostel-branch-foundation), PR #4 `eafdf21` (reactivation and Wing/Floor implementation), PR #5 `87da31b` (documentation).
+2. Backup: fresh full dump `maa_chhatralaya_ef_development-before-wing-floor-20261217-000113.dump` (119,303 bytes, SHA-256 `61f11024…c1e8db`), verified with `pg_restore -l`. Not restore-tested.
+3. Migrations: `20261216094311_AddWingFloorStructure`, then `20261216103129_AddStructurePermissions`, one at a time, each exit 0. History 39 → 41; pending 0. Schema, foreign keys, indexes and application-role grants verified; existing row counts unchanged.
+4. Permissions: 10 `structure.*` definitions added (catalog 3 → 13); 10 grants to the existing SUPER_ADMIN role (grants 3 → 13). Development has no ADMIN role, so no ADMIN grants exist there.
+5. Runtime tests through the Development API (existing SUPER_ADMIN; seeding and background workers disabled; each write sent once):
+   - Read-only smoke test: endpoints registered, `GET /api/Wing/branch/1` 200 with an empty list, unauthenticated requests 401.
+   - Wing creation: Wing 1 "Test Wing A" (`TEST-WA`), 200, audit entry 9.
+   - Floor creation: Floor 1 "Test Floor 1" under Wing 1, 200, audit entry 10.
+   - Room 101 first-time floor assignment: `FloorId` NULL → 1, 200, audit entry 11; Beds, BedAllocations and Students unchanged (full-record comparison).
+   - Floor 1 deactivation: 409 `BUSINESS_RULE` "Floor cannot be deactivated while it has active rooms (1)."; no change.
+   - Wing 1 deactivation: 409 `BUSINESS_RULE` "Wing cannot be deactivated while it has active floors (1)."; no change.
+6. Automated lifecycle validation: `WingFloorHardeningTests` 34/34 passed, 0 failed, 0 skipped, on disposable Testcontainers databases (Main Branch guard order, Wing and Floor blocks, Branch and Hostel 409, Hostel cascade, tenant isolation, concurrency). Development was identical before and after the run.
+
+Distinction: items 3-5 changed or exercised the persistent Development database; item 6 ran only on disposable test databases. Branch and Hostel Wing/Floor protection was validated by automated tests, not by live Development requests (Branch 1 is the only and Main Branch, so its Main Branch guard answers first).
+
+Remaining limitations: ADMIN grants untested in persistent Development; moving an occupied Room between Floors is undecided; a full restore drill of the pre-migration backup is not completed; `AddStructurePermissions` can be rolled back only by restoring the backup. Development test data (Wing 1, Floor 1, Room 1 on Floor 1) remains; keeping or deactivating it is open.
