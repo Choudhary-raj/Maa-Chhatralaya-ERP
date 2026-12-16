@@ -886,7 +886,7 @@ Scope: the isolated Development database `maa_chhatralaya_ef_development` only, 
 - Mapping (script v2): a full dump was taken first (`pg_restore -l` lists it; not restore-tested). Branch 1 (`MAIN`, Main Branch) was set to HostelId 3 with `IsMainBranch = true` by one guarded UPDATE in one transaction: a dry run that rolled back, then the committed run. All preconditions and post-checks passed: no unmapped Branch remains, Hostel 3 has exactly one Main Branch, and Branch 1 keeps code `MAIN` (the approved legacy exception to `HOSTELCODE-MAIN`). History was not re-pointed and no other table was touched; the row counts of all 33 tables were identical before and after.
 - Rollback note: the Main Branch trigger now protects Branch 1. Undoing the mapping needs the trigger temporarily disabled or a restore from backup.
 - Backups are kept in the maa-dev-backups folder on Raj's machine, outside the repository.
-- Code and validation: no code changed during the rollout. The stream is committed in 9 stacked commits on `feature/hostel-branch-foundation` over `main` (`30862db`) and pushed (HEAD `71a5419` at the time). Release build (0 warnings/errors) and 499/499 tests were validated at `0ade724`. Raj reports the branch merged to `main`; the merge reference is still to be recorded.
+- Code and validation: no code changed during the rollout. The stream is committed in 9 stacked commits on `feature/hostel-branch-foundation` over `main` (`30862db`) and pushed (HEAD `71a5419` at the time). Release build (0 warnings/errors) and 499/499 tests were validated at `0ade724`. Raj reports the branch merged to `main`; the merge reference is still to be recorded. (Update 2026-12-17: merged through PR #3, merge commit `95bd381`.)
 - Not done: rollout to any other database (legacy `maa_chhatralaya`, Windows PostgreSQL on port 5432, future Staging and Production), none of which has been scanned for duplicate HostelCodes; the `HostelId` NOT NULL migration; Hostel/Branch reactivation; an API or runner that calls Main Branch provisioning; Wing and Floor; a restore test of ownership and grants; restore tests of the before-HostelId-1 backup set and the before-mapping dump. See `TECHNICAL_DEBT.md`. (Update 2026-12-16: Hostel/Branch reactivation is now implemented; see 'Hostel and Branch Reactivation Complete - 2026-12-16'.)
 
 ## Hostel and Branch Reactivation Complete - 2026-12-16
@@ -927,7 +927,7 @@ Not done: push, PR and merge of `b1807fc` (and of `852c09b`); deployment to any 
 
 Approved by Raj, Product Owner, and recorded in `DECISIONS_LOG.md` ('Wing and Floor Foundation Implementation Complete'; 'Branch and Hostel Lifecycle Protection for Active Wings/Floors'). Architecture: `ARCHITECTURE.md`, 'Wing and Floor Structure (as of 2026-12-16)'.
 
-Status: implementation complete and validated locally. Not pushed, no PR, not merged, migrations not applied to any persistent database.
+Status: implementation complete and validated locally. Not pushed, no PR, not merged, migrations not applied to any persistent database. (Update 2026-12-17: superseded. Merged to `main` through PR #4 (`eafdf21`) and PR #5 (`87da31b`); both migrations are applied to Development (41/41). See 'Wing/Floor Development Rollout and Lifecycle Validation - 2026-12-17'.)
 
 Completed (local commits on `feature/wing-floor-structure`, in order):
 
@@ -960,6 +960,7 @@ Known issue (open):
 Migration state:
 - `20261216094311_AddWingFloorStructure` and `20261216103129_AddStructurePermissions` exist in code and are not applied to any persistent database.
 - Development remains at 39 applied migrations (latest `20261215175111_LimitHostelCodeForMainBranchCode`). Staging and Production do not exist.
+- (Update 2026-12-17: superseded for Development. Both migrations are applied; Development is at 41/41 with 0 pending. Staging and Production still do not exist.)
 - Applying the two migrations to Development needs separate approval and a `pg_dump` backup first. No data backfill: existing Rooms keep `FloorId` NULL.
 
 Source control:
@@ -973,7 +974,7 @@ Superseded statements (kept above as history):
 
 Open streams (each needs Raj's approval):
 1. Commit the `RoomRepository.cs` fix and re-run the full suite on the final commit before any push. (Update 2026-12-16: the fix is committed as `21f3fe4`, and the branch matches its remote-tracking ref. The commit message reports a full-suite pass; this documentation sync did not re-run the suite.)
-2. Push, PR and merge of `feature/hostel-branch-reactivation` and `feature/wing-floor-structure` (Raj opens PRs in the browser); the merge reference for `feature/hostel-branch-foundation` is still unrecorded.
+2. Push, PR and merge of `feature/hostel-branch-reactivation` and `feature/wing-floor-structure` (Raj opens PRs in the browser); the merge reference for `feature/hostel-branch-foundation` is still unrecorded. (Update 2026-12-17: done. PR #3 `95bd381` (hostel-branch-foundation), PR #4 `eafdf21` (reactivation and Wing/Floor implementation), PR #5 `87da31b` (documentation).)
 3. Apply the two new migrations to Development (approval and `pg_dump` first).
 4. Room → Branch and Bed → Room database foreign-key hardening (D3, separate stream); open questions on moving Rooms with occupied beds and on deactivating a Floor whose Rooms are all inactive.
 5. Runtime-role validation and RLS extension: the application role is NOLOGIN with grants on only some tables, and the API runs as `postgres` in Development.
@@ -995,7 +996,7 @@ Source control (verified from local Git):
 - `21f3fe4` changes only `backend/MaaChhatralaya.Persistence/Repositories/RoomRepository.cs`. It moves the ordering before the `RoomStructureView` projection and fixes the HTTP 500 on `GET /api/Room` introduced by `92948ee`.
 - Between `349c14b` (Commit 7) and `21f3fe4`, `RoomRepository.cs` is the only non-documentation file that changed.
 - Local `feature/wing-floor-structure` matches its remote-tracking ref `origin/feature/wing-floor-structure` (no commits ahead or behind). This comes from local refs only; no `git fetch` was run for this check.
-- No PR has been opened and nothing is merged.
+- No PR has been opened and nothing is merged. (Update 2026-12-17: superseded; merged through PR #4 `eafdf21` and PR #5 `87da31b`.)
 - The `Docs/REFERENCE` → `Docs/WORKING` move remains uncommitted by design.
 
 Corrections to the section above:
@@ -1013,5 +1014,50 @@ Migrations (unchanged, NOT APPLIED):
 - `20261216094311_AddWingFloorStructure` and `20261216103129_AddStructurePermissions` are NOT APPLIED to Development or any other persistent database.
 - Development remains at 39 applied migrations (latest `20261215175111_LimitHostelCodeForMainBranchCode`).
 - Applying the two migrations needs Raj's approval and a `pg_dump` backup first.
+- (Update 2026-12-17: superseded for Development. Both migrations were applied after approval and a verified backup; Development is at 41/41. See the section below.)
 
 The remaining open streams are 2-11 in the list above.
+
+## Wing/Floor Development Rollout and Lifecycle Validation - 2026-12-17
+
+Scope: the isolated Development database `maa_chhatralaya_ef_development` only (dummy/test data). Raj approved each step before it ran. Staging and Production do not exist; nothing was deployed. This is not evidence of Production readiness.
+
+Source control:
+- PR #3 merged as `95bd381` (`feature/hostel-branch-foundation`).
+- PR #4 merged as `eafdf21` (`feature/wing-floor-structure` up to `21f3fe4`: reactivation and the Wing/Floor implementation).
+- PR #5 merged as `87da31b` (documentation commits `188871f` and `ff96aa9`).
+- The backend source used for the runtime tests was identical to `origin/main` at `87da31b`.
+
+Pre-migration backup:
+- Full custom-format dump `maa_chhatralaya_ef_development-before-wing-floor-20261217-000113.dump` (119,303 bytes), kept in the maa-dev-backups folder on Raj's machine, outside the repository.
+- SHA-256 `61f11024b9b80cdd7ee5054ef15bb0655656272911f2d9a02c68452d4fc1e8db`.
+- Verified with `pg_restore -l`: 303 TOC entries, all 33 tables with data, 6 RLS policies, 1 trigger. A restore of this dump into a scratch database was not performed.
+
+Migrations (Development only):
+- `20261216094311_AddWingFloorStructure` and `20261216103129_AddStructurePermissions` were applied one at a time with `dotnet ef database update`; each exited 0.
+- `__EFMigrationsHistory`: 39 → 40 → 41. Applied 41/41; pending 0.
+- Schema verified: `Wings` and `Floors` tables, nullable `Rooms.FloorId`, 10 indexes, 4 composite foreign keys (ON DELETE RESTRICT), and SELECT/INSERT/UPDATE plus sequence USAGE for `maa_chhatralaya_app`. Existing rows were unchanged; the existing Room kept `FloorId` NULL until the assignment test below.
+- Permission catalog: 3 → 13 definitions (the 10 `structure.*` codes). Grants: 3 → 13. All 10 new grants belong to the existing global SUPER_ADMIN system role. Development has no ADMIN role, so no ADMIN grants were created there (the migration grants ADMIN only where that role exists). No role was created and the permission model was not changed.
+
+Runtime tests (Development API, `http` launch profile, seeding and background workers disabled, existing SUPER_ADMIN `dev-admin`; each write approved and sent once):
+- Read-only smoke test: Wing/Floor endpoints registered; `GET /api/Wing/branch/1` returned 200 with an empty list; unauthenticated and invalid-token requests returned 401; no HTTP 500.
+- Wing creation: `POST /api/Wing` returned 200 and created Wing 1 "Test Wing A" (`TEST-WA`) in Branch 1, active, with audit entry 9.
+- Floor creation: `POST /api/Floor` returned 200 and created Floor 1 "Test Floor 1" (number 1) under Wing 1, active, with audit entry 10.
+- Room 101 first-time floor assignment: `PATCH /api/Room/1/floor` returned 200; Room 1 `FloorId` NULL → 1, with audit entry 11. Full-record comparison showed Beds, BedAllocations and Students unchanged.
+- Floor deactivation guard: `PATCH /api/Floor/1/deactivate` returned 409 `BUSINESS_RULE` "Floor cannot be deactivated while it has active rooms (1)."; no data or audit change.
+- Wing deactivation guard: `PATCH /api/Wing/1/deactivate` returned 409 `BUSINESS_RULE` "Wing cannot be deactivated while it has active floors (1)."; no data or audit change.
+- Each login added one `user_sessions` row and one `refresh_tokens` row; no other unexpected changes.
+
+Automated Branch/Hostel lifecycle tests:
+- `WingFloorHardeningTests`: 34/34 passed, 0 failed, 0 skipped, on disposable Testcontainers PostgreSQL (`Testing` environment).
+- Coverage: Main Branch guard order, active Wing and active Floor blocks, Branch and Hostel HTTP 409, Hostel cascade after structure is deactivated, tenant isolation, and concurrency without deadlock.
+- A full-record snapshot of Development before and after the run was identical: the tests did not touch Development.
+- Branch 1 is the only Branch and the Main Branch, so its Main Branch guard answers before the Wing/Floor check; the Branch and Hostel Wing/Floor guards were therefore validated by these automated tests, not by live Development requests.
+
+Development test data now present: Wing 1 (active), Floor 1 (active, under Wing 1), Room 1 assigned to Floor 1, audit entries 9-11. These rows cannot be deleted through the API; whether to keep or deactivate them is open.
+
+Remaining limitations:
+- ADMIN permission grants are untested in persistent Development (no ADMIN role exists there).
+- The business rule for moving an occupied Room from one Floor to another is undecided (first-time assignment of occupied Room 101 was approved separately).
+- A full restore drill of the pre-migration backup has not been completed.
+- `20261216103129_AddStructurePermissions` cannot be rolled back through EF (its Down throws); rollback requires restoring the backup.
