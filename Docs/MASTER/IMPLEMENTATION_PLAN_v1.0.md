@@ -120,7 +120,7 @@ Sprint 5: Meals (PRD Sprint 5)
 
 - Tables: meal_plans, meal_plan_slots, customer_meal_plans, meal_eligibility.
 - API: Section 6.2 and 6.3; the daily generation job and the kitchen cut-off job; the leave integration of Sprint 4 is switched on.
-- Exit check: the Stay Plan gives four meals a day, a leave removes meals, an early return restores them, and a return after the cut-off needs an extra plate.
+- Exit check: Full Day Meal (PRD Amendment 5) gives four meals a day, a leave removes meals, an early return restores them, and a return after the cut-off needs an extra plate.
 
 Sprint 7: Fees and Deposits (PRD Sprint 7)
 
@@ -233,8 +233,8 @@ Sprint 0 delivers no feature for users. It delivers a place to build in where th
 11.1 Target Repository Layout
 
 | Folder | Holds |
-| docs/master | The frozen documents exactly as approved: PRD, DDS, AAS, API Specification, Implementation Plan, exported as Markdown. They change only through a recorded amendment |
-| docs/reference | Working papers: the gap analysis report (S0-10), decision records, glossary, meeting notes, old drafts |
+| Docs/MASTER | The frozen documents exactly as approved: PRD, DDS, AAS, API Specification, Implementation Plan, exported as Markdown. They change only through a recorded amendment |
+| Docs/REFERENCE | Working papers: the gap analysis report (S0-10), decision records, glossary, meeting notes, old drafts |
 | db/scripts | SQL that is not a migration: role creation, row-level-security templates, seed data, restore-drill scripts |
 | src/ | The six projects of AAS 1.3: Api, Application, Domain, Infrastructure, Persistence, Shared |
 | tests/ | Domain.Tests, Application.Tests, Persistence.IntegrationTests, Api.Tests, Architecture.Tests |
@@ -245,7 +245,7 @@ The exact folder names of the existing repository are mapped in S0-10; this layo
 11.2 Stories
 
 | ID | Story | Acceptance criteria |
-| S0-01 | Repository layout and documents | The folders above exist. The frozen documents are in docs/master. AI_CONTEXT.md tells coding assistants to read them first and never to change a rule without an amendment. DECISIONS_LOG.md records the decisions made so far (A3, A5, A7, A11, PDC Lite, Azure as working choice) |
+| S0-01 | Repository layout and documents | The folders above exist. The frozen documents are in Docs/MASTER. AI_CONTEXT.md tells coding assistants to read them first and never to change a rule without an amendment. DECISIONS_LOG.md records the decisions made so far (A3, A5, A7, A11, PDC Lite, Azure as working choice) |
 | S0-02 | Solution structure matches AAS 1.3 | The six projects reference each other only in the allowed direction (API to Application to Domain; Persistence and Infrastructure implement Application's interfaces). Test projects exist. The solution builds |
 | S0-03 | One-command local environment | A single Docker Compose command starts PostgreSQL, Redis, a storage emulator, a fake notification gateway that only logs messages, and the API. A new developer follows DEPLOYMENT_GUIDE.md and has it running. Seed data creates one test tenant |
 | S0-04 | Database baseline migration | Creates the extensions needed (btree_gist among them), the application role (no DELETE, no superuser, no BYPASSRLS) and the separate migration role, the 35 enum types of Appendix K, the row-version trigger, the append-only trigger function, the tenant-context setting app.tenant_id and a row-level-security policy template. Naming follows DDS 1.1 |

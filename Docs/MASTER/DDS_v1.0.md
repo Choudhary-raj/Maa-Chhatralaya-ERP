@@ -147,11 +147,30 @@ Class: Platform. Purpose: one subscribing organisation; the root of all data iso
 - Business rules: changing business_mode never deletes data; only Super Admin changes tenant_status; a tenant is suspended, never deleted.
 - Retention: Platform; kept for the life of the contract. Archival after contract end is pending #10.
 
+2.1a hostels (Amendment 8)
+
+Class: Standard. Purpose: parent organisational unit within a tenant; owns branches. Entity: Hostel. Hierarchy: Tenant → Hostel → Branch. Implemented in the backend as table "Hostels"; this entry follows the naming of this document.
+
+| Column | Type | Null | Notes |
+| hostel_code | varchar(45) | No |  |
+| hostel_name | varchar(200) | No | Unique per tenant after trimming, collapsing whitespace and ignoring case; inactive hostels count |
+| address | varchar(500) | No |  |
+| time_zone | varchar(64) | No | IANA name; default Asia/Kolkata; used to derive business dates (Amendment 12). Implemented as "Hostels"."TimeZone" |
+| is_active | boolean | No | Default true |
+
+- Primary key: id.
+- Foreign keys: tenant_id → tenants(id).
+- Unique: (tenant_id, hostel_code), normalised hostel name per tenant, (tenant_id, id).
+- RLS scope: tenant.
+- Business rules: each hostel has one Main Branch; deactivating a hostel deactivates its branches, and is blocked while any of them has active wings or floors.
+- Retention: Operational; historical data is preserved.
+
 2.2 branches
 
 Class: Standard. Purpose: one physical location of a tenant; the unit for transfer, voucher numbering and reporting. Entity: Branch.
 
 | Column | Type | Null | Notes |
+| hostel_id | bigint | No | Owning hostel (Amendment 8). The implemented column is still nullable until every environment maps its existing branches |
 | branch_code | varchar(30) | No |  |
 | branch_name | varchar(200) | No |  |
 | address | varchar(500) | Yes |  |
@@ -161,9 +180,9 @@ Class: Standard. Purpose: one physical location of a tenant; the unit for transf
 | is_flat_mode_enabled | boolean | No | Default false; true for Maa Chhatralaya (PRD M2.1). Structural branch-level setting; the other settings are in branch_settings (7.1.15) |
 
 - Primary key: id.
-- Foreign keys: tenant_id → tenants(id).
+- Foreign keys: tenant_id → tenants(id); (tenant_id, hostel_id) → hostels(tenant_id, id) (Amendment 8).
 - Unique: (tenant_id, branch_code), (tenant_id, id).
-- Indexes: (tenant_id).
+- Indexes: (tenant_id), (tenant_id, hostel_id).
 - RLS scope: tenant.
 - Business rules: every tenant has at least one branch; branch is mandatory in the hierarchy; voucher numbers are unique per tenant and branch.
 - Retention: Operational; kept for the life of the tenant.
@@ -1161,9 +1180,10 @@ Effect of each type on quantity_effect:
 
 7.1.10 meal_plans
 
-Class: Standard. Purpose: named meal plans such as the Stay Plan, with the slots each includes. Entity: MealPlan.
+Class: Standard. Purpose: named meal plans such as Full Day Meal, with the slots each includes. Entity: MealPlan.
 
 | Column | Type | Null | Notes |
+| hostel_id | bigint | No | Owning hostel (Amendments 7 and 8). NOT IMPLEMENTED |
 | plan_code | varchar(30) | No |  |
 | plan_name | varchar(100) | No |  |
 | monthly_price_amount | numeric(18,2) | Yes | For mess and tiffin customers |
@@ -1171,7 +1191,13 @@ Class: Standard. Purpose: named meal plans such as the Stay Plan, with the slots
 - Primary key: id.
 - Unique: (tenant_id, plan_code), (tenant_id, id).
 - RLS scope: tenant.
-- Business rules: a plan includes one or more of the four meal slots; the Stay Plan includes all four; plan changes apply to future dates only.
+- Business rules: a plan includes one or more of the four meal slots; Full Day Meal includes all four and is a plan, not a fifth slot; plan changes apply to future dates only. Meal prices are separate from accommodation prices. The service categories of PRD Amendment 5 (Full Hostel, Only Stay, Only Food) are NOT IMPLEMENTED and have no table or column in this version. (Amendment 5)
+- Amendment 6 (NOT IMPLEMENTED): the Hostel Owner controls the available plans and their slot combinations and prices; a price has a Hostel-level default and may be overridden by a Branch; a plan can be activated or deactivated; historical student pricing is preserved; authorization is permission-first. This table's single monthly_price_amount does not yet model Hostel defaults, Branch overrides or price history; that design is open.
+- Amendment 7 (NOT IMPLEMENTED): Meal Plans belong to a Hostel; the Hostel Owner controls plans, combinations, default prices and activation; a Branch may override prices and control availability locally, never for another Hostel; historical student fees are preserved; authorization is permission-first with Tenant and Hostel isolation. This version does not model it: it has no hostels table, meal_plans is tenant-scoped with plan_code unique per tenant, and there is no Branch override or availability table.
+- Amendment 8: adds the hostels table (2.1a) and meal_plans.hostel_id → hostels, superseding the "no hostels table" and "tenant-scoped" remarks above; tenant_id remains the RLS scope. Still open: whether plan_code is unique per hostel or per tenant, the Branch price override and availability tables, and how Hostel isolation is enforced below tenant RLS. Meal Plans are NOT IMPLEMENTED.
+- Amendment 9 (NOT IMPLEMENTED): only Hostel-level authorized users create Meal Plans; a Branch cannot create plans or modify meal_plan_slots, and can only override prices and control availability locally; historical student pricing is preserved; authorization is permission-first with Tenant and Hostel isolation.
+- Amendment 10 (NOT IMPLEMENTED): a plan the Hostel has deactivated cannot be reactivated or offered by any Branch; a Branch can deactivate an active Hostel plan locally; a deactivated plan cannot be selected for a new admission or subscription, while enrolled students retain their agreed meals and fees; authorization is permission-first with Tenant, Hostel and Branch isolation. This version has no Branch availability table and customer_meal_plans holds no agreed price, so neither rule is modelled yet.
+- Amendment 11 (NOT IMPLEMENTED): a change to an active plan's meal combination creates a new version; existing students retain their originally agreed meals and fees and their agreements are never modified automatically; new students receive the new version; all versions are preserved; Tenant, Hostel and Branch isolation apply. "Plan changes apply to future dates only" above does not permit a combination change to alter an existing agreement. This version has no plan version table: meal_plan_slots and customer_meal_plans reference the plan itself.
 - Retention: Operational.
 
 Two tables complete the meal plan model. Both carry the standard columns and tenant RLS.
@@ -1306,7 +1332,7 @@ Index (fee_installment_id). A waiver is never edited; an error is corrected by a
 Class: Standard, branch-scoped, one row per branch. Purpose: operational settings that can differ between branches of one tenant, so the branches table stays small. Entity: BranchSetting. The structural flat-mode switch stays on branches because it shapes the property hierarchy.
 
 | Column | Type | Null | Notes |
-| time_zone | varchar(50) | No | Default Asia/Kolkata; used to derive business dates |
+| time_zone | varchar(50) | No | Superseded by Amendment 12: the time zone is held on hostels (2.1a), not on branch_settings. Not implemented here |
 | enabled_attendance_sources | attendance_source_enum[] | No | Which scan methods the branch uses |
 | is_night_roll_call_enabled | boolean | No |  |
 | late_return_grace_minutes | smallint | No | Default 0 |
@@ -1560,6 +1586,14 @@ Partition-ready rules for audit_logs, attendance_logs and meal_eligibility (and 
 | v1.0 plus the four architecture tables | Amendment 1 (December 2026): table password_reset_tokens (7.1.20); built-in system ledgers and ledgers.system_role (7.1.21, 4.6); leave_requests.approval_status and a leave_status that is empty until Approved (3.2); vouchers.payment_mode (4.4); branch_settings.evening_return_cutoff_time (7.1.15); three new enums | Gaps found while writing the API Specification; nothing else in the frozen baseline changes |
 | Amendment 1 baseline | Amendment 2 (December 2026): support_access_requests gains requested_minutes and approval_deadline_at (5.2); subscription_plans gains grace_days and read_only_days (6.1) | Gaps found while writing API Sections 13 and 14 (G-10 needed no table change; the event is in Appendix M and N) |
 | Amendment 2 baseline | Amendment 4 (December 2026): customers gain education_institution_name, education_level and class_or_batch (2.8); container_deliveries gains delivered_quantity and returned_quantity (3.4); stock_items gains average_cost_amount (7.1.8); the system ledgers gain StockInHand, RationExpense and VendorPayable (7.1.21); education_level_enum added | Gaps found while writing API Section 6; the meal-state change and the new event are in the PRD appendices |
+| Amendment 4 baseline | Amendment 5 (December 2026): the "Stay Plan" is named Full Day Meal (7.1.10); wording only, with no table, column or enum change. Service categories are defined in the PRD and are NOT IMPLEMENTED | Business decision approved by Raj |
+| Amendment 5 baseline | Amendment 6 (December 2026): Owner-controlled Meal Plans with Hostel default and Branch override pricing (7.1.10); NOT IMPLEMENTED, with no table, column or enum change yet | Business decision approved by Raj |
+| Amendment 6 baseline | Amendment 7 (December 2026): Meal Plans are scoped to a Hostel, with Branch price override and local availability (7.1.10); NOT IMPLEMENTED, with no table, column or enum change yet | Business decision approved by Raj |
+| Amendment 7 baseline | Amendment 8 (December 2026): hostels table added (2.1a); branches.hostel_id (2.2); meal_plans.hostel_id (7.1.10, NOT IMPLEMENTED) | Alignment with the approved Tenant → Hostel → Branch hierarchy; no new business rule |
+| Amendment 8 baseline | Amendment 9 (December 2026): Branch restrictions on Meal Plans (7.1.10): no plan creation or combination changes; price override and availability only. NOT IMPLEMENTED, with no table, column or enum change | Business decision approved by Raj |
+| Amendment 9 baseline | Amendment 10 (December 2026): Meal Plan activation rules for Hostel and Branch, and retention for enrolled students (7.1.10). NOT IMPLEMENTED, with no table, column or enum change yet | Business decision approved by Raj |
+| Amendment 10 baseline | Amendment 11 (December 2026): Meal Plan versioning for combination changes (7.1.10). NOT IMPLEMENTED, with no table, column or enum change yet | Business decision approved by Raj |
+| Amendment 11 baseline | Amendment 12 (December 2026): the time zone is a Hostel property, hostels.time_zone varchar(64), default Asia/Kolkata (2.1a); branch_settings.time_zone is superseded (7.1.15). Implemented | Business decision approved by Raj |
 
 7.5 Future Design Considerations
 

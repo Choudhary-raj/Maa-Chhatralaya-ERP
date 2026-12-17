@@ -445,7 +445,7 @@ Module: Property. Tables: branches, branch_settings, buildings, floors, flats, r
 
 | DTO | Fields |
 | BranchDto | branchCode, branchName, address?, city?, state?, contactNumber?, isFlatModeEnabled, isActive |
-| BranchSettingsDto | branchId, timeZone, enabledAttendanceSources[], isNightRollCallEnabled, lateReturnGraceMinutes, alertParentOnOut, alertParentOnIn, alertParentOnLate, breakfastCutoffTime?, lunchCutoffTime?, eveningSnacksCutoffTime?, dinnerCutoffTime?, schoolStartTime?, schoolEndTime?, visitingHoursStart?, visitingHoursEnd?, eveningReturnCutoffTime?, tokenHoldDays?, staffAutoLockDays?, extraSettings? |
+| BranchSettingsDto | branchId, enabledAttendanceSources[], isNightRollCallEnabled, lateReturnGraceMinutes, alertParentOnOut, alertParentOnIn, alertParentOnLate, breakfastCutoffTime?, lunchCutoffTime?, eveningSnacksCutoffTime?, dinnerCutoffTime?, schoolStartTime?, schoolEndTime?, visitingHoursStart?, visitingHoursEnd?, eveningReturnCutoffTime?, tokenHoldDays?, staffAutoLockDays?, extraSettings? |
 | BuildingDto | branchId, buildingCode, buildingName, genderLock?, isActive |
 | FloorDto | branchId, buildingId, floorNumber, floorName?, genderLock?, isActive |
 | FlatDto | branchId, floorId, flatNumber, isActive |
@@ -465,7 +465,7 @@ The occupant details appear only for callers who hold the matching view policy (
 | POST /api/v1/branches/{id}/deactivate | property.manage-branches | reason* | BranchDto | Refused while any bed is Reserved, Occupied or in notice (PRP-010) | audit No |
 | POST /api/v1/branches/{id}/activate | property.manage-branches | none | BranchDto | none | audit No |
 | GET /api/v1/branch-settings/{branchId} | property.view | none | BranchSettingsDto | One row per branch | none |
-| PUT /api/v1/branch-settings/{branchId} | property.settings (Owner) | The full BranchSettingsDto | BranchSettingsDto plus effectiveFrom | If-Match. Valid time zone; cut-off and visiting-hour times in pairs where a pair applies; day counts positive. A changed kitchen cut-off applies from the next day only | audit Update, retention Operational |
+| PUT /api/v1/branch-settings/{branchId} | property.settings (Owner) | The full BranchSettingsDto | BranchSettingsDto plus effectiveFrom | If-Match. The time zone is not a branch setting (Amendment 12); cut-off and visiting-hour times in pairs where a pair applies; day counts positive. A changed kitchen cut-off applies from the next day only | audit Update, retention Operational |
 
 4.3 Buildings, Floors, Flats and Rooms
 
@@ -662,7 +662,7 @@ Rules specific to this section
 | Endpoint | Policy | Request | Response | Validation and rules | Events and audit |
 | GET /api/v1/meal-plans | meals.view | isActive? | MealPlanDto[] | none | none |
 | GET /api/v1/meal-plans/{id} | meals.view | none | MealPlanDto | none | none |
-| POST /api/v1/meal-plans | meals.manage-plans | planCode*, planName*, monthlyPriceAmount?, slots[]* | MealPlanDto | Unique code. At least one slot and no repeats (MEL-002). A Stay Plan lists all four slots | audit No |
+| POST /api/v1/meal-plans | meals.manage-plans | planCode*, planName*, monthlyPriceAmount?, slots[]* | MealPlanDto | Unique code. At least one slot and no repeats (MEL-002). Full Day Meal lists all four slots. Service categories (PRD Amendment 5) are NOT IMPLEMENTED and have no API yet | audit No |
 | PATCH /api/v1/meal-plans/{id} | meals.manage-plans | planName?, monthlyPriceAmount?, slots[]? | MealPlanDto | If-Match. A slot change applies from the next day for everyone on the plan | audit No |
 | POST /api/v1/meal-plans/{id}/deactivate | meals.manage-plans | reason* | MealPlanDto | Refused while a customer's current plan period uses it (MEL-003) | audit No |
 | GET /api/v1/customer-meal-plans | meals.view or meals.view-own | Filters: customerId, mealPlanId, activeOn, branchId, paging | Paged CustomerMealPlanDto | A parent or student sees only their own | none |
@@ -1424,3 +1424,26 @@ The outline was approved. These points were approved with one clarification each
 - Sprint 7 is redefined as Fees plus a minimal Accounting foundation (Part 6.2 and Section 8).
 
 P1 to P3 and P5 to P8 stand as proposed.
+
+11. Amendment 12: Hostel Time Zone (December 2026)
+
+Status: implemented and merged (PR #7). Business decision approved by Raj. This section describes the APIs as implemented, under /api. The /api/v1 paths and policy names elsewhere in this document remain the target design and are not implemented by this amendment.
+
+The time zone belongs to the Hostel. timeZone is removed from BranchSettingsDto.
+
+| Endpoint | Roles | Time zone behaviour |
+| POST /api/Hostel | SUPER_ADMIN | timeZone? ; omitted means Asia/Kolkata |
+| PUT /api/Hostel/{id} | SUPER_ADMIN, ADMIN | timeZone? ; omitted keeps the stored value; a change is audited and affects new records only |
+| GET /api/Hostel, GET /api/Hostel/{id} | SUPER_ADMIN, ADMIN, ACCOUNTANT, WARDEN | Response includes timeZone |
+
+Validation: timeZone is an exact IANA name of at most 64 characters. An invalid value returns 400.
+
+Attendance dates (roles SUPER_ADMIN, ADMIN, WARDEN):
+
+| Endpoint | Behaviour |
+| POST /api/Attendance/mark | The server sets the date to today in the student's Hostel time zone. 409 if the Branch has no active Hostel, or if the student already has a record for that date |
+| GET /api/Attendance/date/{date} | Accepts a date with or without a time or offset and uses the calendar date as written; 400 if invalid |
+| GET /api/Attendance/analytics/range | fromDate and toDate are required, read the same way; 400 if fromDate is after toDate |
+| GET /api/Attendance/analytics/monthly | month? and year? ; defaults come from the tenant's single active Hostel zone, otherwise Asia/Kolkata |
+
+No endpoint corrects or deletes an attendance record (pending).

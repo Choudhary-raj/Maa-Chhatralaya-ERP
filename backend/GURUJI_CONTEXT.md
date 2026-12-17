@@ -8,6 +8,90 @@ Development rollout earlier the same day. This is a concise
 onboarding snapshot for Claude, Copilot, Cursor, AntiGravity, and future AI
 systems. It does not replace the source documents.
 
+(Update 2026-12-17: the 2026-12-16 snapshot below is partly superseded. See
+'Current State - 2026-12-17' directly below; older blocks are kept as history.)
+
+(Update 2026-12-17, later: synchronized with the E1/D1 completion and the
+Annual Fee Structure principles; see the two sections directly below.)
+
+## Current State - PR #7 (2026-12-17)
+
+Supersedes the source-control, migration-count and test-count lines in the two
+sections below and in 'Current State - 2026-12-17'.
+
+- `main` is at `68b0f28` (PR #7 merged, including the E1/D1 work).
+- Development database: 44 migrations applied.
+- Integration tests: 801/801 (local, disposable databases). CI results not
+  verified.
+- Implemented: fee assignment amount validation, SUPER_ADMIN protection, Hostel
+  time zones, attendance date fix, one attendance per day, dashboard attendance
+  figures.
+- Pending: attendance correction.
+- Details: `PROJECT_STATUS.md`, 'PR #7 Implementation Record - 2026-12-17'.
+
+## E1/D1 Completion - 2026-12-17
+
+Source: `PROJECT_STATUS.md`, 'E1/D1 Negative Fee Assignment Amount -
+Completion (Development) - 2026-12-17', and `DECISIONS_LOG.md`,
+'Non-Negative Fee Assignment Amount (E1/D1)'.
+
+- **Approved rule:** `AssignedAmount >= 0`. Zero remains accepted; whether it
+  should be is not decided.
+- **Application fix:** `FeeAssignmentService.AssignAsync` rejects a negative
+  amount with HTTP 409 `BUSINESS_RULE` before any write.
+- **Database CHECK:** `CK_StudentFeeAssignments_AssignedAmount`, migration
+  `20261217055901_AddAssignedAmountCheckConstraint`. Upgrade, rejection,
+  rollback and dirty-data behaviour were tested on disposable databases.
+- **Tests:** full integration suite 675/675; Release build 0 warnings/errors;
+  no pending EF model changes. CI has not run these changes.
+- **Development:** applied after Raj's authorization; 42/42 migrations,
+  constraint validated. The pre-migration backup was verified by an isolated
+  restore.
+- **Production:** deployment is NOT completed or validated. Staging and
+  Production do not exist. Everything above concerns Development
+  (`maa_chhatralaya_ef_development`) and disposable test databases only.
+- **Source control:** the E1/D1 code, tests and migration are NOT committed or
+  pushed, although Development already has the migration.
+
+## Annual Fee Structure - Approved Principles (NOT implemented)
+
+Source: `DECISIONS_LOG.md`, 'Annual Fee Structure Principles'.
+
+- Defined at Hostel level; a Branch may override Hostel-level fees.
+- Historical fees are preserved.
+- The Security Deposit is accounted for separately.
+- Negative amounts are rejected (implemented so far only for the fee
+  assignment amount).
+- **Not decided:** fee year or academic session; pricing dimensions (AC /
+  Non-AC, single / bunk bed, room or seater); stay, meal and optional
+  services; deposit collection, refund, deduction and relation to Unified
+  Balance; custom fees and mid-year admission; versioning mechanism;
+  instalments; zero amounts; permission codes for fee endpoints.
+
+## Current State - 2026-12-17
+
+- **GitHub:** PR #3 `95bd381` (Hostel → Branch foundation), PR #4 `eafdf21`
+  (Wing/Floor implementation), PR #5 `87da31b` (documentation), PR #6
+  `aac49c8` (Wing/Floor Development rollout documentation). Local `main` is
+  synchronized with `origin/main` at `aac49c8`.
+- **Development database:** 42/42 migrations applied, 0 pending (41/41 at the
+  Wing/Floor milestone; migration 42 is the E1/D1 CHECK above); Wing/Floor
+  tables and `Rooms.FloorId` applied; 13 permission definitions and 13 grants
+  (the 10 `structure.*` codes granted to the existing SUPER_ADMIN; no ADMIN
+  role exists in Development).
+- **Backup:** fresh pre-migration dump, archive verified with `pg_restore -l`;
+  a restore drill of this backup was NOT performed.
+- **Wing/Floor lifecycle: CLOSED.** Development API runtime checks passed
+  (Wing and Floor creation, Room 101 floor assignment, Floor and Wing
+  deactivation 409, audit entries; Beds, allocations and Students unchanged).
+  Separately, automated `WingFloorHardeningTests` passed 34/34 on disposable
+  Testcontainers databases; Development was unchanged by them.
+- **Governance:** the Guruji-Raj Continuity Protocol in `AI_CONTEXT.md`
+  defines roles, workflow (Verify → Implement → Build → Test → Validate →
+  Close), anti-loop rules, document authority and Git rules.
+- **Open:** see `PROJECT_STATUS.md`, 'Documentation and Governance
+  Reconciliation - 2026-12-17'. No Production readiness is claimed.
+
 ## Project Identity
 
 Maa Chhatralaya ERP is a multi-tenant hostel-management SaaS ERP. Its backend
@@ -23,6 +107,14 @@ Project Instructions take precedence for team-role definitions.
 - **GitHub Copilot:** Primary Implementation Agent.
 - **Claude:** Secondary Architect, Reviewer, Analyst, and Documentation
   Assistant. Claude is not the final decision maker.
+
+(Update 2026-12-17: superseded by the Guruji-Raj Continuity Protocol in
+`AI_CONTEXT.md` and the dated clarification of 'Team Role Definitions' in
+`DECISIONS_LOG.md`. Raj: Product Owner and Final Decision Maker. Guruji:
+Chief Architect, Product Strategist, Security Advisor and Mentor. Claude:
+analysis and architecture reviewer and documentation advisor; may implement
+bounded tasks within Raj-approved scope. Copilot: implementation when needed.
+"Claude First, Copilot Later" is the default resource-saving workflow.)
 
 ## Current Project Status
 
@@ -108,7 +200,8 @@ Project Instructions take precedence for team-role definitions.
 - **Migrations:** `20261216094311_AddWingFloorStructure` and
   `20261216103129_AddStructurePermissions` are NOT applied to any persistent
   database. Development stays at 39 migrations (latest
-  `20261215175111_LimitHostelCodeForMainBranchCode`).
+  `20261215175111_LimitHostelCodeForMainBranchCode`). (Update 2026-12-17:
+  superseded; both applied to Development, 41/41.)
 - **Open for Raj to decide:** moving Rooms with occupied beds between Floors;
   whether a Floor whose Rooms are all inactive may be deactivated (today only
   active Rooms block); push/PR/merge sequencing of
@@ -120,6 +213,9 @@ Project Instructions take precedence for team-role definitions.
   `PROJECT_STATUS.md`, 'Status Update 2026-12-16 - Wing/Floor Foundation'
   (Room/Bed FK hardening, runtime-role/RLS, permission codes for role-gated
   endpoints, `HostelId` NOT NULL, stale doc lines, Wing/Floor reports, UI).
+  (Update 2026-12-17: steps 1-3 are done: fix `21f3fe4`, PRs #4-#6 merged,
+  migrations applied to Development. Push/PR/merge sequencing is no longer
+  open. Step 4 items remain open.)
 
 
 ## Completed Streams
@@ -239,7 +335,10 @@ Completed milestones, not claims of production deployment:
   between floors; whether a Floor whose Rooms are all inactive may be
   deactivated; push/PR/merge sequencing of `feature/hostel-branch-reactivation`
   and `feature/wing-floor-structure`; applying the two Wing/Floor migrations
-  to Development (backup first).
+  to Development (backup first). (Update 2026-12-17: merge sequencing and the
+  Development migrations are done. Still open: occupied Room floor-to-floor
+  moves, Floor deactivation when all Rooms are inactive, ADMIN grant coverage,
+  the backup restore drill and Development test-data retention.)
 
 ## Known Technical Debt
 
@@ -292,6 +391,11 @@ blockers were resolved on 2026-12-16 (history in `PROJECT_STATUS.md`):
 (Update 2026-12-16: for the Wing/Floor stream, see 'Next steps' in the
 2026-12-16 block above. The list below remains the Hostel → Branch close-out.)
 
+(Update 2026-12-17: item 1 is done (PR #3 `95bd381`; reactivation merged in
+PR #4 `eafdf21`) and item 3 is done (`ff96aa9`). Items 2 and 4 remain open;
+the Wing and Floor part of item 4 is implemented and closed for
+Development.)
+
 **Owner: Raj** - Post-rollout and post-reactivation close-out (the
 2026-12-16 Pre-Commit Verification and Hostel/Branch reactivation are done):
 
@@ -328,3 +432,8 @@ blockers were resolved on 2026-12-16 (history in `PROJECT_STATUS.md`):
 
 This snapshot is subordinate to those documents and must be reconciled when
 they change.
+
+(Update 2026-12-17: under the Guruji-Raj Continuity Protocol each document is
+authoritative for its own domain: `AI_CONTEXT.md` workflow, `DECISIONS_LOG.md`
+decisions, `ARCHITECTURE.md` architecture, `PROJECT_STATUS.md` current state,
+`SPRINT_HISTORY.md` history. The order above is kept as a reading order.)

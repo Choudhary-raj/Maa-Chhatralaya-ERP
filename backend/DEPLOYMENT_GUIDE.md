@@ -978,3 +978,16 @@ Release build passed with 0 warnings/errors; full local suite passed 428 tests, 
 The migration grants the runtime role INSERT/DELETE on role grants, INSERT and RoleName UPDATE on roles, and INSERT on permission definitions. DELETE is an explicit exception to the former no-DELETE baseline and is restricted by row-level policy to the current tenant's custom-role grants. Role and grant policies require transaction-local `app.tenant_id` for writes, preserve unrestricted grant/role reads for authorization, and prevent runtime mutation of shared roles and global grants. Other non-owner database roles may need separately reviewed policies. This tenant context is application-supplied and is not a boundary against stolen runtime credentials.
 
 Coordinate all application writers: older versions or privileged SQL can bypass application authority checks and the last-admin invariant. Existing tenants without an active ADMIN need controlled SUPER_ADMIN bootstrap; catalog grants are seeded only for system ADMIN/SUPER_ADMIN roles present at migration time. Legacy role-gated endpoints are not automatically available to custom roles.
+
+## PR #7 Migrations - 2026-12-17
+
+Applied to Development only. Apply in this order:
+
+1. `20261217055901_AddAssignedAmountCheckConstraint`
+2. `20261217153503_AddHostelTimeZone`
+3. `20261217155912_AddAttendanceDailyUniqueness`
+
+Before any separately approved rollout:
+- Verify that the migration account owns `StudentFeeAssignments`, `Hostels` and `Attendances`. Without ownership of `Attendances` the index creation fails ("must be owner of table").
+- Check for negative assigned amounts and for duplicate attendance per tenant, student and date. Either makes its migration fail; the migrations change no rows.
+- Take and verify a backup.

@@ -727,7 +727,7 @@ Resolved for Development (`maa_chhatralaya_ef_development`, dummy/test data only
 
 Open:
 
-1. Wing and Floor, the approved future hierarchy levels, are not implemented; neither Hostel creation nor the rollout covers them.
+1. Wing and Floor, the approved future hierarchy levels, are not implemented; neither Hostel creation nor the rollout covers them. (Update 2026-12-17: done. Implemented as optional levels (PR #4 `eafdf21`) and applied to Development (41/41 migrations); see `PROJECT_STATUS.md`, 'Wing/Floor Development Rollout and Lifecycle Validation - 2026-12-17'. Hostel creation still does not create Wings or Floors, by design, since they are optional.)
 2. No API endpoint or runner calls Main Branch provisioning (`ProvisionMissingMainBranchAsync`); only integration tests call it.
 3. Other databases (legacy `maa_chhatralaya`, Windows PostgreSQL on port 5432, future Staging and Production) have not been scanned for duplicate HostelCodes and do not have these migrations or the mapping.
 4. The restore test used `--no-owner --no-privileges`; a disaster-recovery restore must re-apply ownership and grants, which has not been tested. The older before-HostelId-1 backup set and the before-mapping dump (checked only with `pg_restore -l`) were not restore-tested.
@@ -737,3 +737,27 @@ Open:
 8. The `Docs/REFERENCE` → `Docs/WORKING` move is still uncommitted.
 9. The merge of `feature/hostel-branch-foundation` into `main` is reported by Raj; the PR or merge commit is not yet recorded.
 10. `branches.HostelId` stays nullable until every environment is mapped, and Hostel/Branch reactivation remains unimplemented.
+
+## E1/D1 Fee Amount Follow-up - 2026-12-17
+
+Resolved for Development: negative `StudentFeeAssignments.AssignedAmount` is blocked by the application and by a database CHECK (42/42 migrations). See `PROJECT_STATUS.md`.
+
+Open:
+
+1. The E1/D1 code, tests and migration are uncommitted, while the migration is already applied to Development.
+2. Zero `AssignedAmount` is still accepted; the business rule is undecided.
+3. Fee structure amounts: only the JSON create endpoint is validated. `PUT /api/FeeStructure/{id}` and the query-parameter `POST /api/FeeStructure/create` can accept negative values (from code reading, not runtime-tested).
+4. `FeeTransactions.Amount` has no database CHECK; the positive-amount rule is application-only.
+5. A direct SQL write of `'NaN'` would pass the new CHECK; the API cannot send it.
+6. The Development backups are stored only on the machine that hosts the database.
+
+## PR #7 Follow-up - 2026-12-17
+
+Resolved: the E1/D1 code, tests and migration are committed and merged (PR #7, `68b0f28`); item 1 of 'E1/D1 Fee Amount Follow-up' is closed. The other items there remain open.
+
+Open:
+
+1. Attendance correction is pending: no API updates or deletes an attendance record, and the rule is not decided.
+2. Migration ownership: the migrating account must own `StudentFeeAssignments`, `Hostels` and `Attendances`. This is unverified for any future environment.
+3. The CI results of PR #7 are not verified.
+4. The one-record-per-day rule is not reconciled with the `attendance_logs` event design in DDS and the API Specification.
