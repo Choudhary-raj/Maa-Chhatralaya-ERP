@@ -1302,6 +1302,9 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<long?>("PrimaryAdminUserId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("TenantCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -1311,6 +1314,8 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("TenantId");
+
+                    b.HasIndex("TenantId", "PrimaryAdminUserId");
 
                     b.ToTable("tenants", (string)null);
                 });
@@ -1768,6 +1773,15 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "BranchId")
                         .HasPrincipalKey("TenantId", "BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Tenant", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PrimaryAdminUserId")
+                        .HasPrincipalKey("TenantId", "UserId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

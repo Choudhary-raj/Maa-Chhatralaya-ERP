@@ -100,7 +100,7 @@ public sealed class RoleGateParityTests(PostgresFixture fixture)
             .Concat(CoveredElsewhere.Select(item => Key(item.Method, item.Route, item.Roles)))
             .ToList();
 
-        Assert.Equal(101, actual.Count);
+        Assert.Equal(104, actual.Count);
         Assert.Equal(expected.Order(StringComparer.Ordinal), actual.Order(StringComparer.Ordinal));
     }
 
@@ -358,6 +358,13 @@ public sealed class RoleGateParityTests(PostgresFixture fixture)
         yield return new("POST", "/api/Tenant", S,
             "/api/Tenant", new { TenantCode = "GATE-T", OrganizationName = "Gate", BusinessMode = "Hostel" },
             "/api/Tenant", Malformed, Bad);
+        yield return Read("/api/Tenant/{tenantId:long}/primary-admin", S,
+            $"/api/Tenant/{tenantA}/primary-admin", "/api/Tenant/999999/primary-admin", NotFound);
+        yield return Read("/api/Tenant/{tenantId:long}/primary-admin/history", S,
+            $"/api/Tenant/{tenantA}/primary-admin/history", "/api/Tenant/999999/primary-admin/history", NotFound);
+        yield return new("PUT", "/api/Tenant/{tenantId:long}/primary-admin", S,
+            $"/api/Tenant/{tenantA}/primary-admin", new { UserId = 1, Reason = "gate" },
+            $"/api/Tenant/{tenantA}/primary-admin", Malformed, Bad);
         yield return new("POST", "/api/rbac/permissions", S,
             "/api/rbac/permissions", new { Code = "gate.denied", Description = "Gate" },
             "/api/rbac/permissions", Malformed, Bad);

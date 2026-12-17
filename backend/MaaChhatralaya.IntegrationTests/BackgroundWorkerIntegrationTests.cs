@@ -181,6 +181,18 @@ public sealed class BackgroundWorkerIntegrationTests : IDisposable
 
         public Task AddAsync(Tenant tenant) =>
             Task.CompletedTask;
+
+        public Task<bool> LockForPrimaryAdminAsync(long tenantId) =>
+            Task.FromResult(false);
+
+        public Task<List<AuditLog>> GetPrimaryAdminAuditAsync(long tenantId) =>
+            Task.FromResult(new List<AuditLog>());
+
+        public Task<long?> GetPrimaryAdminUserIdAsync(long tenantId) =>
+            Task.FromResult<long?>(null);
+
+        public Task SetPrimaryAdminUserIdAsync(long tenantId, long userId, DateTime nowUtc) =>
+            Task.CompletedTask;
     }
 
     private sealed class FeeDueReminderStub(bool fails) : IFeeDueReminderService

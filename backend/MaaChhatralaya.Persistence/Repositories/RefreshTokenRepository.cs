@@ -214,13 +214,14 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
         long tenantId,
         DateTime nowUtc)
     {
-        await using var transaction =
-            await _context.Database.BeginTransactionAsync();
+        // Joins the caller's transaction when there is one, so the revocation commits with it.
+        await using var transaction = _context.Database.CurrentTransaction is null
+            ? await _context.Database.BeginTransactionAsync()
+            : null;
 
         var user = await LockUserAsync(userId, tenantId);
         if (user is null)
         {
-            await transaction.RollbackAsync();
             return;
         }
 
@@ -240,7 +241,10 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(session => session.RevokedAtUtc, nowUtc));
 
-        await transaction.CommitAsync();
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync();
+        }
     }
 
     public Task<long?> GetActiveSessionIdForRefreshTokenAsync(
