@@ -82,9 +82,71 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
                     b.HasKey("AttendanceId");
 
                     b.ToTable("Attendances");
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.AttendanceCorrection", b =>
+                {
+                    b.Property<long>("AttendanceCorrectionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("AttendanceCorrectionId"));
+
+                    b.Property<long>("AttendanceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CorrectedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("CorrectedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("HostelIdAtCorrection")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("NewIsPresent")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("NewRemarks")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("OldIsPresent")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("OldRemarks")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TimeZoneAtCorrection")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("AttendanceCorrectionId");
+
+                    b.HasIndex("TenantId", "AttendanceId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AttendanceCorrections_TenantId_AttendanceId_Version");
+
+                    b.ToTable("AttendanceCorrections", (string)null);
                 });
 
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.AuditLog", b =>
@@ -1605,6 +1667,16 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "StudentFeeAssignmentId")
                         .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.AttendanceCorrection", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Attendance", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AttendanceId")
+                        .HasPrincipalKey("TenantId", "AttendanceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
