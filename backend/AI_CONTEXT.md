@@ -1,5 +1,62 @@
 # Maa Chhatralaya ERP - AI Context
 
+# Guruji-Raj Continuity Protocol (Approved, 2026-12-17)
+
+This section is the current working protocol. Where an older rule further down this file conflicts with it, this section applies; those older rules are kept as history and carry dated notes.
+
+## Roles
+
+- **Raj:** Product Owner and Final Decision Maker.
+- **Guruji:** Chief Architect, Product Strategist, Security Advisor and Mentor.
+- **Claude:** Analysis and architecture reviewer, and documentation advisor. Claude implements only bounded tasks within Raj-approved scope, when Raj or Guruji explicitly authorizes them.
+- **GitHub Copilot:** Implementation when needed.
+
+**Claude First, Copilot Later** is the default resource-saving workflow.
+
+Only Raj approves product decisions. No AI is the final decision maker.
+
+Note: the 2026-12-14 'Team Role Definitions' entry in `DECISIONS_LOG.md` uses earlier wording (Guruji: Product Advisor, Architect and Prioritization Guide; Copilot: Primary Implementation Agent; Claude: Secondary Architect, Reviewer, Analyst and Documentation Assistant). (Update 2026-12-17: a dated clarification matching these roles is now recorded under that entry; the original wording is kept as history.)
+
+## Evidence and Workflow
+
+- Evidence decides completion. Work is complete only when verified evidence (build, test, runtime or database results) shows it; plans, intentions and local-only results do not.
+- Workflow: Verify → Implement → Build → Test → Validate → Close.
+
+## Anti-Loop Rules
+
+- Do not repeat a completed investigation without new evidence.
+- Do not repeat an approval request that Raj has already answered.
+- Never recommend work that is already completed.
+
+## Document Authority
+
+Each document is authoritative for its own domain:
+
+- `AI_CONTEXT.md`: workflow and working rules.
+- `DECISIONS_LOG.md`: approved decisions.
+- `ARCHITECTURE.md`: architecture.
+- `PROJECT_STATUS.md`: current state.
+- `SPRINT_HISTORY.md`: history.
+
+## Mandatory Engineering Rules
+
+- Permission-first authorization: business actions are gated by permission codes, not role names, whenever practical (see `DECISIONS_LOG.md`, 'Permission-First Authorization Principles').
+- Tenant isolation is mandatory for every feature, query, report and test.
+
+## Git Rules
+
+- Stage files explicitly by path. No automatic `git add .` or `git add -A`.
+- No push, merge, rebase, reset or branch deletion without Raj's explicit authorization.
+- Before a commit, review the staged diff and run `git diff --cached --check`.
+
+## Session Startup
+
+1. Read the current state in `PROJECT_STATUS.md` (its latest dated sections first), then the other documents as needed for the task.
+2. Treat older dated snapshots, including older 'current' sections in this file, as history, not current state.
+3. Prefer verified evidence (Git, build, test and database results) over remembered or assumed state. When documents and evidence disagree, report the difference instead of assuming either is correct.
+
+---
+
 # Guruji Collaboration Rules
 
 ## Working Relationship
@@ -24,6 +81,8 @@ Always think like:
 3. Senior Software Engineer
 
 before suggesting changes.
+
+(Update 2026-12-17: this section addresses Guruji. Under the Guruji-Raj Continuity Protocol at the top of this file, other AI assistants follow their own roles there: Claude reviews and advises and implements only explicitly authorized bounded tasks; Copilot implements when needed.)
 
 ---
 
@@ -314,6 +373,8 @@ git push
 
 Never close a sprint without suggesting a Git commit.
 
+(Update 2026-12-17: superseded by the Git Rules in the Guruji-Raj Continuity Protocol. Stage files explicitly by path instead of `git add .`; suggesting a commit is still expected, but push, merge, rebase, reset and branch deletion need Raj's explicit authorization.)
+
 ---
 
 # Session Startup Rules
@@ -334,6 +395,8 @@ Treat them as the primary source of truth.
 
 Avoid requesting already documented information.
 
+(Update 2026-12-17: see Session Startup in the Guruji-Raj Continuity Protocol. Start from the current state in `PROJECT_STATUS.md`, treat older dated snapshots as history, and prefer verified evidence.)
+
 ---
 Security Priorities
 
@@ -346,6 +409,8 @@ Before production deployment:
 5. Perform Security Review
 
 Never store production secrets in source control.
+
+(Update 2026-12-17: Account Lockout and Security Headers are recorded as completed in 'Latest Platform Status (2026-12-09)' below. Check `PROJECT_STATUS.md` for the current status of the other items before recommending them.)
 ---
 
 ## Document Priority Order
@@ -467,6 +532,8 @@ When information exists in multiple documents:
 
 Use the highest priority document first.
 
+(Update 2026-12-17: superseded by Document Authority in the Guruji-Raj Continuity Protocol. Each document is authoritative for its own domain: `AI_CONTEXT.md` for workflow, `DECISIONS_LOG.md` for decisions, `ARCHITECTURE.md` for architecture, `PROJECT_STATUS.md` for current state and `SPRINT_HISTORY.md` for history. The single priority chain below is kept as history.)
+
 Example:
 
 AI_CONTEXT.md
@@ -531,6 +598,8 @@ Act as:
 - Software System Architect
 
 Provide guidance from all four perspectives when relevant.
+
+(Update 2026-12-17: these perspectives guide analysis. Who decides and who implements is set by Roles in the Guruji-Raj Continuity Protocol at the top of this file.)
 
 ---
 
@@ -966,6 +1035,8 @@ Pending:
 
 🔄 Dashboard Validation
 
+(Update 2026-12-17: historical snapshot, not the current sprint. Read the current state in `PROJECT_STATUS.md` and 'Current State - 2026-12-17' at the end of this file; verify these items there before recommending them.)
+
 ---
 # Product Maturity Roadmap
 
@@ -1296,3 +1367,41 @@ Validated status: Release build passed; 499/499 integration tests passed. Develo
 Current blockers: work is on `main` with no dedicated feature branch; the worktree has 177 entries, including 80 untracked files; commit scope isolation is pending. Development Hostels 1 and 2 share HostelCode `string`, so the HostelCode unique-index migration will fail there until corrected through an approved process. No proven backup of current Development exists. Push and CI are not approved.
 
 Next task (2026-12-16): Pre-Commit Verification. See `PROJECT_STATUS.md`, "Next Task - Pre-Commit Verification".
+
+(Update 2026-12-17: superseded. The work was committed on feature branches and merged to `main` through PR #3 `95bd381`; the blockers above no longer describe the current state. See 'Current State - 2026-12-17' below.)
+
+## Current State - 2026-12-17
+
+Source: verified Git, database and test evidence, recorded in `PROJECT_STATUS.md`, 'Wing/Floor Development Rollout and Lifecycle Validation - 2026-12-17'.
+
+Source control:
+- `main` is at `aac49c8` (PR #6 merged); local `main` is synchronized with `origin/main`. Earlier merges: PR #3 `95bd381` (Hostel → Branch foundation), PR #4 `eafdf21` (reactivation and Wing/Floor implementation), PR #5 `87da31b` (documentation).
+
+Wing/Floor lifecycle: CLOSED.
+- Development database (persistent; dummy/test data), after a pre-migration backup whose archive was verified with `pg_restore -l` (not restore-tested):
+  - Migrations 41/41 applied, 0 pending. (Update 2026-12-17, later: 42/42; see 'E1/D1 Completion - 2026-12-17' below.)
+  - The 10 `structure.*` permissions are granted to the existing SUPER_ADMIN role. Development has no ADMIN role.
+  - Runtime checks passed through the API: Wing creation, Floor creation, and Room 101 first-time floor assignment (Beds, allocations and Students preserved). Floor and Wing deactivation were rejected with HTTP 409 while active children existed.
+- Automated tests (disposable Testcontainers databases, separate from Development):
+  - `WingFloorHardeningTests` 34/34 passed: Branch and Hostel lifecycle protection, Main Branch guard order, Hostel cascade, tenant isolation and concurrency.
+  - Development was unchanged by the test run.
+- Staging and Production do not exist. Nothing here claims Production readiness.
+
+Open items (not completed; do not report as done):
+- ADMIN permission grants are untested in persistent Development.
+- The business rule for moving an occupied Room from one Floor to another is undecided.
+- A full restore drill of the pre-migration backup is not completed.
+- Whether a Floor whose Rooms are all inactive may be deactivated.
+- Keep or deactivate the Development test data (Wing 1, Floor 1, Room 1 on Floor 1).
+- Remaining database foreign-key hardening and other permission-first migrations.
+- Full list: `PROJECT_STATUS.md`, 'Documentation and Governance Reconciliation - 2026-12-17'.
+
+## E1/D1 Completion - 2026-12-17
+
+Evidence: `PROJECT_STATUS.md`, 'E1/D1 Negative Fee Assignment Amount - Completion (Development) - 2026-12-17'.
+
+- Negative `AssignedAmount` is rejected by the application (HTTP 409) and by a database CHECK (`AssignedAmount >= 0`). Zero remains accepted.
+- Development: 42/42 migrations applied (latest `20261217055901_AddAssignedAmountCheckConstraint`), after a backup verified by an isolated restore.
+- Full integration suite 675/675; Release build 0 warnings/errors (disposable databases).
+- The source changes are uncommitted. Production deployment is not completed; Staging and Production do not exist.
+- Raj-approved Annual Fee Structure principles are recorded in `DECISIONS_LOG.md`; that structure is not implemented.

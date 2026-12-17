@@ -801,3 +801,16 @@ Development database `maa_chhatralaya_ef_development` only (dummy/test data). Ra
 Distinction: items 3-5 changed or exercised the persistent Development database; item 6 ran only on disposable test databases. Branch and Hostel Wing/Floor protection was validated by automated tests, not by live Development requests (Branch 1 is the only and Main Branch, so its Main Branch guard answers first).
 
 Remaining limitations: ADMIN grants untested in persistent Development; moving an occupied Room between Floors is undecided; a full restore drill of the pre-migration backup is not completed; `AddStructurePermissions` can be rolled back only by restoring the backup. Development test data (Wing 1, Floor 1, Room 1 on Floor 1) remains; keeping or deactivating it is open.
+
+Later on 2026-12-17:
+- PR #6 merged as `aac49c8` (documentation of this rollout, commit `bfaf145`); local `main` fast-forwarded to `origin/main` at `aac49c8`.
+- Governance: the Guruji-Raj Continuity Protocol was recorded in `AI_CONTEXT.md` (roles, Verify → Implement → Build → Test → Validate → Close, anti-loop, document authority, Git rules, session startup), with a dated clarification of 'Team Role Definitions' in `DECISIONS_LOG.md`.
+- Wing/Floor lifecycle stream: CLOSED. Open items carried forward are listed in `PROJECT_STATUS.md`, 'Documentation and Governance Reconciliation - 2026-12-17'.
+
+## E1/D1 Negative Fee Assignment Amount Fix - 2026-12-17
+
+- Found in a read-only audit and reproduced on a disposable clone: a negative fee assignment was accepted and then broke financial reads.
+- Added the application guard, the `20261217055901_AddAssignedAmountCheckConstraint` migration and regression tests. Release build passed with 0 warnings/errors; full integration suite 675/675.
+- Development backup taken and restore-verified; migration applied after Raj's authorization (42/42). Zero amount remains accepted.
+- Recorded Raj's Annual Fee Structure principles (not implemented).
+- Not committed or pushed. No Production deployment.

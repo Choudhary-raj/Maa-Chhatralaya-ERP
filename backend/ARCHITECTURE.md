@@ -945,7 +945,7 @@ Implementation status is recorded below. Cross-hostel student and balance transf
 
 ## Wing and Floor Structure (as of 2026-12-16)
 
-Status: implemented and validated locally on `feature/wing-floor-structure` (Commits 1-7, `3e5f142` to `349c14b`); not pushed or merged, and its two migrations are not applied to any persistent database. Decisions: 'Wing and Floor Optional Hierarchy Levels', 'Wing and Floor Foundation Implementation Complete' and 'Branch and Hostel Lifecycle Protection for Active Wings/Floors' in `DECISIONS_LOG.md`. This section supersedes the "Wing (Future) / Floor (Future)" wording in 'Hostel Management' and 'Approved ERP Organizational Hierarchy' above, which is kept as history.
+Status: implemented and validated locally on `feature/wing-floor-structure` (Commits 1-7, `3e5f142` to `349c14b`); not pushed or merged, and its two migrations are not applied to any persistent database. (Update 2026-12-17: status only; the architecture below is unchanged. Merged to `main` through PR #4 `eafdf21`; both migrations applied to Development (41/41).) Decisions: 'Wing and Floor Optional Hierarchy Levels', 'Wing and Floor Foundation Implementation Complete' and 'Branch and Hostel Lifecycle Protection for Active Wings/Floors' in `DECISIONS_LOG.md`. This section supersedes the "Wing (Future) / Floor (Future)" wording in 'Hostel Management' and 'Approved ERP Organizational Hierarchy' above, which is kept as history.
 
 ### Hierarchy
 

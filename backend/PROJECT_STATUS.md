@@ -1061,3 +1061,57 @@ Remaining limitations:
 - The business rule for moving an occupied Room from one Floor to another is undecided (first-time assignment of occupied Room 101 was approved separately).
 - A full restore drill of the pre-migration backup has not been completed.
 - `20261216103129_AddStructurePermissions` cannot be rolled back through EF (its Down throws); rollback requires restoring the backup.
+
+## Documentation and Governance Reconciliation - 2026-12-17
+
+Current state (verified; supersedes earlier "current" wording where it differs):
+- GitHub: PR #3 `95bd381` (Hostel → Branch foundation), PR #4 `eafdf21` (Wing/Floor implementation), PR #5 `87da31b` (documentation synchronization), PR #6 `aac49c8` (Wing/Floor Development rollout documentation). Local `main` is synchronized with `origin/main` at `aac49c8`.
+- Development database: 41/41 migrations applied, 0 pending at the verified milestone; 13 permission definitions and 13 role-permission grants. Details: the section above. (Update 2026-12-17, later: 42/42; see the E1/D1 section below.)
+- Wing/Floor lifecycle stream: CLOSED. Development runtime validation and the automated `WingFloorHardeningTests` (34/34, disposable databases) are recorded separately above.
+- Backup: archive verification (`pg_restore -l`) passed. A restore drill of this specific backup was NOT performed.
+- Governance: the Guruji-Raj Continuity Protocol is recorded in `AI_CONTEXT.md`, with a dated clarification of 'Team Role Definitions' in `DECISIONS_LOG.md`. "Claude First, Copilot Later" is the default resource-saving workflow; Claude may implement bounded tasks within Raj-approved scope; Raj remains the final decision maker.
+- No Production or Staging environment exists; nothing here claims Production readiness.
+
+Open (not decided; each needs Raj's decision or approval):
+1. The business rule for moving an occupied Room from one Floor to another.
+2. Whether a Floor whose Rooms are all inactive may be deactivated (today only active Rooms block).
+3. ADMIN permission-grant coverage in Development (no ADMIN role exists there).
+4. A full restore drill of the Wing/Floor pre-migration backup.
+5. Keeping or deactivating the Development test data (Wing 1, Floor 1, Room 1 on Floor 1).
+6. Remaining database foreign-key hardening (D3: Room → Branch and Bed → Room, a separate stream).
+7. Remaining permission-first migrations, including the role-gated Hostel and Branch endpoints.
+
+The other open streams listed in 'Status Update 2026-12-16 - Wing/Floor Foundation' remain open unless marked done above.
+
+## E1/D1 Negative Fee Assignment Amount - Completion (Development) - 2026-12-17
+
+Status: fixed and applied to Development. Source changes are NOT committed or pushed. Production deployment is not completed; Staging and Production do not exist.
+
+Defect (confirmed at runtime on a disposable clone of Development): `POST /api/FeeAssignment` accepted `AssignedAmount = -1` (HTTP 200). Afterwards the dashboard, fee, defaulter and branch-outstanding reads, that student's ledger and payments for that student returned HTTP 409. Development held no fee assignments, so no persisted data was affected.
+
+Implemented:
+- Application guard: `FeeAssignmentService.AssignAsync` rejects a negative amount with HTTP 409 before any write.
+- Database: CHECK `CK_StudentFeeAssignments_AssignedAmount` (`"AssignedAmount" >= 0`), migration `20261217055901_AddAssignedAmountCheckConstraint`.
+- Tests: negative-amount regression tests in `AssignmentOwnershipIntegrationTests`; new `AssignedAmountCheckMigrationTests` (upgrade, rejection, rollback, dirty data); `StructurePermissionMigrationTests` no longer asserts that its migration is the latest.
+- Zero amount remains accepted.
+
+Validation (working tree with the uncommitted changes, disposable PostgreSQL databases):
+- Release build: 0 warnings, 0 errors.
+- Full integration suite: 675/675 passed.
+- No pending EF model changes. CI has not run these changes.
+
+Backup and restore (before applying):
+- `maa_chhatralaya_ef_development-before-assigned-amount-check-20261217-114003.dump` (130,352 bytes), in the maa-dev-backups folder on Raj's machine, outside the repository. State: 41 migrations.
+- SHA-256 `ed9f811c6a5616a3c4c6f7a16edf67307f3a952aa29d899153da07638dc1e2ef`.
+- Restored into an isolated container, with ownership and grants (the runtime role was created first): 35 tables, 171 rows, sequences and schema identical to Development.
+
+Development migration (authorized by Raj):
+- Preflight: 0 negative amounts, no other sessions, no schema drift from the 41 migrations in code.
+- The rehearsed single-transaction SQL for this migration only was applied.
+- Result: 42/42 applied. The constraint exists and is validated. The only data change was the `__EFMigrationsHistory` row; the only schema change was the constraint. No test data was inserted.
+
+Open:
+1. Commit the E1/D1 code, tests and migration (Development depends on a migration that is not in Git).
+2. Whether a zero amount should be accepted.
+3. Production deployment, when an environment exists.
+4. Rollback target, if ever needed: `20261216103129_AddStructurePermissions` (drops only the constraint). Going lower is blocked by that migration.
