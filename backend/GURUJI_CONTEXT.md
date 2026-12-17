@@ -14,6 +14,21 @@ systems. It does not replace the source documents.
 (Update 2026-12-17, later: synchronized with the E1/D1 completion and the
 Annual Fee Structure principles; see the two sections directly below.)
 
+## Current State - PR #7 (2026-12-17)
+
+Supersedes the source-control, migration-count and test-count lines in the two
+sections below and in 'Current State - 2026-12-17'.
+
+- `main` is at `68b0f28` (PR #7 merged, including the E1/D1 work).
+- Development database: 44 migrations applied.
+- Integration tests: 801/801 (local, disposable databases). CI results not
+  verified.
+- Implemented: fee assignment amount validation, SUPER_ADMIN protection, Hostel
+  time zones, attendance date fix, one attendance per day, dashboard attendance
+  figures.
+- Pending: attendance correction.
+- Details: `PROJECT_STATUS.md`, 'PR #7 Implementation Record - 2026-12-17'.
+
 ## E1/D1 Completion - 2026-12-17
 
 Source: `PROJECT_STATUS.md`, 'E1/D1 Negative Fee Assignment Amount -

@@ -1220,6 +1220,8 @@ Decision:
 
 Impact: Applied to Development only, after Raj's explicit authorization. Staging and Production do not exist; Production deployment is not completed or validated. Source changes are uncommitted. No other finance rule changed. Evidence: `PROJECT_STATUS.md`, 'E1/D1 Negative Fee Assignment Amount - Completion (Development) - 2026-12-17'.
 
+(Update 2026-12-17: committed as `ddc2cc7` and merged to `main` through PR #7, `68b0f28`. Development now has 44 migrations.)
+
 ## APPROVED Decision
 
 Date: 2026-12-17 (date recorded here; the date of the original approval is not recorded)
@@ -1410,3 +1412,53 @@ Still open:
 Known conflict: the API Specification applies a slot change from the next day to everyone on the plan (`PATCH /api/v1/meal-plans/{id}`). This decision supersedes that behaviour; the API Specification has not been updated.
 
 Impact: Documentation only (PRD, DDS). NOT IMPLEMENTED: no code, schema, migration or API change.
+
+## APPROVED Decision
+
+Date: 2026-12-17
+
+Title: Hostel-Wise Time Zones for Attendance
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Each Hostel has a configurable IANA time zone; the default is `Asia/Kolkata`.
+- ADMIN (Business Owner) can configure it; SUPER_ADMIN keeps its existing access.
+- Attendance uses the Hostel's local calendar date. Event timestamps remain UTC.
+- New attendance requires the student's Branch to be linked to an active Hostel.
+- A time zone change affects new records only.
+- A Hostel update that omits the time zone keeps the stored value.
+
+Impact: Implemented in `9505df5` (PR #7), migration `20261217153503_AddHostelTimeZone`. The time zone is a Hostel property, not a Branch setting; DDS and API Specification Amendment 12 align those documents.
+
+## APPROVED Decision
+
+Date: 2026-12-17
+
+Title: One Attendance Record per Student per Day
+
+Approved by: Raj, Product Owner
+
+Decision:
+- One student may have only one Attendance record per Hostel-local calendar date.
+
+Impact: Implemented in `1bbc01c` (PR #7), migration `20261217155912_AddAttendanceDailyUniqueness`.
+
+Not decided:
+- How an incorrectly marked record is corrected (pending; no update or delete API exists).
+- How this rule applies to the In/Out event design of `attendance_logs` in DDS and the API Specification, which is not implemented.
+
+## APPROVED Decision
+
+Date: 2026-12-17
+
+Title: SUPER_ADMIN Account Protection
+
+Approved by: Raj, Product Owner (security fix)
+
+Decision:
+- ADMIN and custom-role users cannot reassign, modify or deactivate a SUPER_ADMIN user.
+- The last active SUPER_ADMIN of a tenant cannot be removed or reassigned.
+- Existing last-ADMIN protection and cross-tenant rules are preserved.
+
+Impact: Implemented in the service layer in `656959e` (PR #7). No schema change.

@@ -1086,6 +1086,7 @@ The other open streams listed in 'Status Update 2026-12-16 - Wing/Floor Foundati
 ## E1/D1 Negative Fee Assignment Amount - Completion (Development) - 2026-12-17
 
 Status: fixed and applied to Development. Source changes are NOT committed or pushed. Production deployment is not completed; Staging and Production do not exist.
+(Update 2026-12-17: committed as `ddc2cc7` and merged to `main` through PR #7, `68b0f28`. Open item 1 below is done.)
 
 Defect (confirmed at runtime on a disposable clone of Development): `POST /api/FeeAssignment` accepted `AssignedAmount = -1` (HTTP 200). Afterwards the dashboard, fee, defaulter and branch-outstanding reads, that student's ledger and payments for that student returned HTTP 409. Development held no fee assignments, so no persisted data was affected.
 
@@ -1115,3 +1116,35 @@ Open:
 2. Whether a zero amount should be accepted.
 3. Production deployment, when an environment exists.
 4. Rollback target, if ever needed: `20261216103129_AddStructurePermissions` (drops only the constraint). Going lower is blocked by that migration.
+
+## PR #7 Implementation Record - 2026-12-17
+
+This section supersedes earlier "current" statements about `main`, migration counts, test counts and uncommitted E1/D1 work. Older sections are kept as history.
+
+Current state:
+- `main`: `68b0f28` (merge of PR #7).
+- Development database: 44 migrations applied (latest `20261217155912_AddAttendanceDailyUniqueness`).
+- Integration tests: 801/801 passed, run locally on Windows against disposable databases. Build: 0 warnings, 0 errors. No pending EF model changes.
+- CI: the check results of PR #7 have not been verified.
+- Staging and Production do not exist. Nothing here claims Production readiness.
+
+Implemented and merged (PR #7):
+
+| Change | Commit | Validation |
+| --- | --- | --- |
+| Negative `AssignedAmount` rejected (application and database CHECK) | `ddc2cc7` | Integration tests; CHECK applied to Development |
+| SUPER_ADMIN account protection | `656959e` | Integration tests only; not exercised in Development |
+| Attendance date inputs without a time zone no longer return 500 | `9505df5` | Integration tests |
+| Hostel-wise IANA time zones (`Hostel.TimeZone`, default `Asia/Kolkata`) | `9505df5` | Integration tests; Development migration and API checks |
+| Dashboard returns present, absent and percentage attendance figures (previously always 0) | `9505df5` | Integration tests |
+| One attendance record per student per Hostel-local date (409 on a duplicate) | `1bbc01c` | Integration tests including concurrent requests; Development duplicate request returned 409 with no new record |
+
+Development records:
+- `AddHostelTimeZone` and `AddAttendanceDailyUniqueness` were applied after Raj's approval.
+- Validation left attendance records 1 and 2 (student 2, 17 and 18 December, DEV-VALIDATION remarks) and their audit entries.
+- The leftover validation session 33 was revoked. Other Development sessions remain active.
+
+Pending (not implemented):
+- Attendance correction: no API updates or deletes an attendance record, so a wrong mark cannot be corrected. The rule (who may correct, how history and audit are kept) is not decided.
+
+Migration risk: the account that runs migrations must own `StudentFeeAssignments`, `Hostels` and `Attendances`. See `DEPLOYMENT_GUIDE.md`, 'PR #7 Migrations'.

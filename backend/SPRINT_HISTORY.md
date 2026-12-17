@@ -814,3 +814,10 @@ Later on 2026-12-17:
 - Development backup taken and restore-verified; migration applied after Raj's authorization (42/42). Zero amount remains accepted.
 - Recorded Raj's Annual Fee Structure principles (not implemented).
 - Not committed or pushed. No Production deployment.
+
+## PR #7 - Attendance, Time Zones and RBAC Protection - 2026-12-17
+
+- Merged as `68b0f28`: `ddc2cc7` (negative fee assignment amount), `656959e` (SUPER_ADMIN protection), `9505df5` (attendance date 500 fix, Hostel time zones, dashboard attendance figures), `1bbc01c` (one attendance record per student per day). This supersedes 'Not committed or pushed' in the E1/D1 entry above.
+- Full integration suite 801/801 on disposable databases; CI results not verified.
+- Development: 44 migrations; time zone update, attendance marking and duplicate rejection validated through the API.
+- Pending: attendance correction.

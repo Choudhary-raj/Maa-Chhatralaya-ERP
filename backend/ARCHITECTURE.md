@@ -1023,3 +1023,21 @@ Tenant → Hostel → Branch → Wing (optional) → Floor (optional) → Room �
 - Moving Rooms with occupied beds between Floors (open question), and a rule for deactivating a Floor whose Rooms are all inactive (open question; today only active Rooms block).
 - Wing- or Floor-based reports, bulk room assignment, and any UI.
 - Permission-code authorization for the Hostel, Branch and other role-gated endpoints.
+
+## Hostel Time Zones, Attendance and SUPER_ADMIN Protection (as of 2026-12-17)
+
+Status: implemented and merged through PR #7 (`68b0f28`). Decisions: 'Hostel-Wise Time Zones for Attendance', 'One Attendance Record per Student per Day' and 'SUPER_ADMIN Account Protection' in `DECISIONS_LOG.md`. (Update 2026-12-17: the Wing and Floor migrations listed above under 'Not Implemented' have since been applied to Development.)
+
+Time zones:
+- `Hostel.TimeZone` is `varchar(64)`, not null, default `Asia/Kolkata`. Only exact IANA names are accepted.
+- `IHostelCalendar` derives Hostel-local dates from `TimeProvider`. Attendance dates are stored as that calendar date at midnight UTC; event timestamps are UTC.
+- Today's present count uses each Hostel's own date. When no month or year is given, the monthly trend uses the tenant's single active Hostel zone, or `Asia/Kolkata` if the zones differ.
+
+Attendance:
+- Marking requires the student's Branch to be linked to an active Hostel (409 otherwise).
+- Date inputs keep the calendar date as written; an offset does not move it to another day.
+- Duplicates are rejected with 409 by a service check, and by the unique index `UX_Attendances_TenantId_StudentId_Date` for concurrent requests.
+- There is no attendance correction API (pending).
+
+SUPER_ADMIN protection:
+- Enforced in the RBAC service: only a SUPER_ADMIN may change a SUPER_ADMIN user, and the last active SUPER_ADMIN of a tenant cannot be removed. User profile updates pass through the same check.

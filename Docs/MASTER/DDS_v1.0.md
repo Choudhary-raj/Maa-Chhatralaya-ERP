@@ -155,6 +155,7 @@ Class: Standard. Purpose: parent organisational unit within a tenant; owns branc
 | hostel_code | varchar(45) | No |  |
 | hostel_name | varchar(200) | No | Unique per tenant after trimming, collapsing whitespace and ignoring case; inactive hostels count |
 | address | varchar(500) | No |  |
+| time_zone | varchar(64) | No | IANA name; default Asia/Kolkata; used to derive business dates (Amendment 12). Implemented as "Hostels"."TimeZone" |
 | is_active | boolean | No | Default true |
 
 - Primary key: id.
@@ -1331,7 +1332,7 @@ Index (fee_installment_id). A waiver is never edited; an error is corrected by a
 Class: Standard, branch-scoped, one row per branch. Purpose: operational settings that can differ between branches of one tenant, so the branches table stays small. Entity: BranchSetting. The structural flat-mode switch stays on branches because it shapes the property hierarchy.
 
 | Column | Type | Null | Notes |
-| time_zone | varchar(50) | No | Default Asia/Kolkata; used to derive business dates |
+| time_zone | varchar(50) | No | Superseded by Amendment 12: the time zone is held on hostels (2.1a), not on branch_settings. Not implemented here |
 | enabled_attendance_sources | attendance_source_enum[] | No | Which scan methods the branch uses |
 | is_night_roll_call_enabled | boolean | No |  |
 | late_return_grace_minutes | smallint | No | Default 0 |
@@ -1592,6 +1593,7 @@ Partition-ready rules for audit_logs, attendance_logs and meal_eligibility (and 
 | Amendment 8 baseline | Amendment 9 (December 2026): Branch restrictions on Meal Plans (7.1.10): no plan creation or combination changes; price override and availability only. NOT IMPLEMENTED, with no table, column or enum change | Business decision approved by Raj |
 | Amendment 9 baseline | Amendment 10 (December 2026): Meal Plan activation rules for Hostel and Branch, and retention for enrolled students (7.1.10). NOT IMPLEMENTED, with no table, column or enum change yet | Business decision approved by Raj |
 | Amendment 10 baseline | Amendment 11 (December 2026): Meal Plan versioning for combination changes (7.1.10). NOT IMPLEMENTED, with no table, column or enum change yet | Business decision approved by Raj |
+| Amendment 11 baseline | Amendment 12 (December 2026): the time zone is a Hostel property, hostels.time_zone varchar(64), default Asia/Kolkata (2.1a); branch_settings.time_zone is superseded (7.1.15). Implemented | Business decision approved by Raj |
 
 7.5 Future Design Considerations
 

@@ -750,3 +750,14 @@ Open:
 4. `FeeTransactions.Amount` has no database CHECK; the positive-amount rule is application-only.
 5. A direct SQL write of `'NaN'` would pass the new CHECK; the API cannot send it.
 6. The Development backups are stored only on the machine that hosts the database.
+
+## PR #7 Follow-up - 2026-12-17
+
+Resolved: the E1/D1 code, tests and migration are committed and merged (PR #7, `68b0f28`); item 1 of 'E1/D1 Fee Amount Follow-up' is closed. The other items there remain open.
+
+Open:
+
+1. Attendance correction is pending: no API updates or deletes an attendance record, and the rule is not decided.
+2. Migration ownership: the migrating account must own `StudentFeeAssignments`, `Hostels` and `Attendances`. This is unverified for any future environment.
+3. The CI results of PR #7 are not verified.
+4. The one-record-per-day rule is not reconciled with the `attendance_logs` event design in DDS and the API Specification.
