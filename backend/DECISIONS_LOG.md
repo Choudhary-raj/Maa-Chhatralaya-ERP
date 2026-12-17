@@ -901,6 +901,14 @@ Decision:
 
 Impact: Role wording follows Project Instructions. Product decisions require the Product Owner's approval.
 
+Update 2026-12-17 (dated clarification approved by Raj; the decision above is preserved as history): under the Guruji-Raj Continuity Protocol (`AI_CONTEXT.md`):
+- Raj remains Product Owner and Final Decision Maker.
+- Guruji: Chief Architect, Product Strategist, Security Advisor and Mentor.
+- Claude: analysis and architecture reviewer and documentation advisor; Claude may implement bounded tasks within Raj-approved scope.
+- GitHub Copilot: implementation when needed.
+- "Claude First, Copilot Later" is the default resource-saving workflow.
+- Approved workflow: Verify → Implement → Build → Test → Validate → Close. Evidence decides completion. Permission-first development and tenant isolation are mandatory. Historical decisions are preserved.
+
 ## Decision
 
 Date: 2026-12-14
@@ -1168,6 +1176,7 @@ Update 2026-12-17 (status correction only; no new decision):
 - Branch and Hostel lifecycle protection ('Branch and Hostel Lifecycle Protection for Active Wings/Floors' below): `WingFloorHardeningTests` passed 34/34 on disposable test databases; Development was not touched by the tests.
 - Still open, not decided here: moving an occupied Room between Floors (Raj approved only the first-time assignment of Room 101); whether a Floor whose Rooms are all inactive may be deactivated. ADMIN grants remain untested in persistent Development.
 - See `PROJECT_STATUS.md`, 'Wing/Floor Development Rollout and Lifecycle Validation - 2026-12-17'. This does not establish Production readiness.
+- Later the same day: the documentation of this rollout merged through PR #6 (`aac49c8`); local `main` was synchronized with `origin/main` at `aac49c8`.
 
 Impact: This implements, and does not replace, the 'Wing and Floor Optional Hierarchy Levels' decision. Its "design approved; NOT implemented" status and its open questions on permission code names and default grants are kept as history and are superseded by this entry. Floor numbers and Wing codes follow the implemented rules (an integer floor number unique per Wing or per Branch without a Wing; an optional Wing code unique per Branch). Still open: moving Rooms with occupied beds between Floors, and whether a Floor whose Rooms are all inactive may be deactivated (currently only active Rooms block). Existing Room, Bed and Student behaviour is unchanged apart from the added structure fields and filters.
 
@@ -1195,3 +1204,209 @@ Implementation (`349c14b`):
 - Validation is part of the 669/669 run recorded in 'Wing and Floor Foundation Implementation Complete'. Tests cover the Hostel block (Floors without a Wing, structure in the Main Branch, other Hostels and Tenants ignored, API 409 then 200 after the structure is deactivated), the unchanged cascade when no active structure exists, and Hostel or Branch deactivation racing Wing and Floor creation without deadlock; an earlier Branch-versus-Wing concurrency test was updated to the new rule.
 
 Impact: No schema change or migration. Reactivation rules are unchanged. Hostel and Branch endpoints keep their SUPER_ADMIN/ADMIN role gates. Callers of Hostel and Branch deactivation must handle the new 409 response.
+
+## APPROVED Decision
+
+Date: 2026-12-17
+
+Title: Non-Negative Fee Assignment Amount (E1/D1)
+
+Approved by: Raj, Product Owner (implementation plans reviewed by Guruji)
+
+Decision:
+- A fee assignment amount must not be negative: `AssignedAmount >= 0`.
+- Enforce it in the application (`FeeAssignmentService.AssignAsync` rejects a negative amount with HTTP 409 `BUSINESS_RULE` before any write) and in the database (CHECK `CK_StudentFeeAssignments_AssignedAmount`, migration `20261217055901_AddAssignedAmountCheckConstraint`).
+- Zero-amount behaviour is deliberately unchanged: an amount of 0 is still accepted. Whether it should be is not decided.
+
+Impact: Applied to Development only, after Raj's explicit authorization. Staging and Production do not exist; Production deployment is not completed or validated. Source changes are uncommitted. No other finance rule changed. Evidence: `PROJECT_STATUS.md`, 'E1/D1 Negative Fee Assignment Amount - Completion (Development) - 2026-12-17'.
+
+## APPROVED Decision
+
+Date: 2026-12-17 (date recorded here; the date of the original approval is not recorded)
+
+Title: Annual Fee Structure Principles
+
+Approved by: Raj, Product Owner
+
+Decision:
+- The Annual Fee Structure is defined at Hostel level.
+- A Branch may override Hostel-level fees.
+- Historical fees are preserved.
+- The Security Deposit is accounted for separately.
+- Negative amounts are rejected.
+
+Not decided by this entry: the definition of the fee year or academic session; pricing dimensions (AC / Non-AC, single / bunk bed, room or seater); stay, meal and optional-service lines; deposit collection, refund, deduction and its relation to Unified Balance; custom fees and mid-year admission; the versioning mechanism; instalments; zero amounts; and permission codes for fee endpoints. Product documents (PRD, DDS) describe requirements and do not by themselves approve these.
+
+Impact: Principles only. The Annual Fee Structure is NOT implemented; no schema or API exists for it. Of these principles, only rejection of a negative fee assignment amount is implemented (see the entry above).
+
+## APPROVED Decision
+
+Date: 2026-12-17
+
+Title: Service Categories and Full Day Meal (PRD/DDS Amendment 5)
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Full Hostel: Accommodation + student-selected Meal Plan.
+- Only Stay: Accommodation without meals.
+- Only Food: Meal Plan without accommodation.
+- Full Day Meal: Breakfast + Lunch + Evening Snacks + Dinner. It is the new name of the "Stay Plan"; it is a plan, not a fifth slot.
+- Meal prices are separate from accommodation prices.
+- The Only Hostel tenant business mode is not the Only Stay student category.
+
+The 'Annual Fee Structure Principles' above are unchanged. That entry lists stay and meal lines as not decided; this entry settles only the category definitions and the separation of meal and accommodation prices.
+
+Not decided: meal price levels and how meal prices follow Hostel defaults and Branch overrides (including the DDS `meal_plans.monthly_price_amount` column); the billing period and Security Deposit for Only Food; which meal combinations are offered; the effect of leave or missed meals on fees; and which business modes offer which category.
+
+Impact: Documentation only (PRD, DDS, API Specification, Implementation Plan). NOT IMPLEMENTED: no code, schema, migration or API change. Existing data is unchanged. Prototype wording in `Src/` still says "Stay" in two labels.
+
+## APPROVED Decision
+
+Date: 2026-12-17
+
+Title: Owner-Controlled Meal Plans (PRD/DDS Amendment 6)
+
+Approved by: Raj, Product Owner
+
+Decision:
+- The Hostel Owner controls the available Meal Plans.
+- The Owner can create custom combinations of Breakfast, Lunch, Evening Snacks and Dinner.
+- Full Day Meal includes all four slots.
+- The Owner determines each Meal Plan's price.
+- Hostel-level default pricing applies; a Branch may override the price.
+- Plans may be activated or deactivated.
+- Historical student pricing is preserved.
+- Authorization is permission-first.
+
+This settles, from the previous entry, that the Owner decides which meal combinations are offered and that meal prices follow Hostel defaults with Branch overrides.
+
+Not decided (no recommendation made elsewhere is an approval):
+1. Whether a Hostel Admin or other role may also manage plans or prices, the permission codes, and their default grants.
+2. Whether the plan catalogue belongs to a Hostel or to the whole tenant.
+3. Whether a Branch may only override price, or may also hide or add plans.
+4. The price period (monthly, annual or other) and mid-period changes or pro-rata.
+5. Whether changing a plan's slots affects students already on it. The API Specification currently applies a slot change from the next day to everyone on the plan.
+6. What deactivation does for students currently on the plan. The API Specification refuses deactivation while it is in use (MEL-003); reactivation is not specified.
+7. Zero-price plans.
+8. The billing period and Security Deposit for Only Food, the effect of leave or missed meals on fees, and which business modes offer each category.
+
+Known gaps in the current specifications: the DDS `meal_plans.monthly_price_amount` and the API `monthlyPriceAmount` hold one price per plan, with no Hostel default, Branch override or price history.
+
+Impact: Documentation only (PRD, DDS). NOT IMPLEMENTED: no code, schema, migration or API change.
+
+## APPROVED Decision
+
+Date: 2026-12-17
+
+Title: Meal Plan Scope - Hostel and Branch (PRD/DDS Amendment 7)
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Each Hostel manages its own Meal Plans.
+- The Hostel Owner controls the available Meal Plans, meal combinations, default prices and plan activation or deactivation.
+- A Branch can override its Hostel's Meal Plan prices and control plan availability locally.
+- A Branch cannot modify another Hostel's Meal Plans.
+- Historical student fees are preserved.
+- Authorization is permission-first.
+- Tenant and Hostel isolation are enforced.
+
+This settles items 2 and 3 (hiding) of the 'Owner-Controlled Meal Plans' open list: the catalogue belongs to a Hostel, and a Branch may control availability as well as price.
+
+Still open:
+1. Whether a Branch may create its own plans or change meal combinations.
+2. Whether a Branch can make available a plan the Hostel has deactivated.
+3. Which roles act as Hostel Owner and for a Branch, how a user is limited to one Hostel or Branch (permissions are not Branch-scoped today), the permission codes and their default grants.
+4. What happens to students already on a plan when a Branch makes it unavailable.
+5. Items 4 to 8 of the previous open list (price period, slot changes, deactivation with students on the plan, zero price, Only Food billing and related points).
+
+Known gaps: the PRD hierarchy and the DDS have no Hostel level or `hostels` table, and DDS `meal_plans` is tenant-scoped.
+
+Impact: Documentation only (PRD, DDS). NOT IMPLEMENTED: no code, schema, migration or API change.
+
+## APPROVED Decision
+
+Date: 2026-12-17
+
+Title: Branch Meal Plan Restrictions (PRD/DDS Amendment 9)
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Only Hostel-level authorized users can create Meal Plans.
+- A Branch cannot create new Meal Plans.
+- A Branch cannot modify meal combinations.
+- A Branch can override prices locally.
+- A Branch can control local availability.
+- Historical student pricing is preserved.
+- Authorization is permission-first, with Tenant and Hostel isolation.
+
+This settles item 1 of the 'Meal Plan Scope' open list. The hierarchy gap noted there was closed for the PRD and DDS by Amendment 8.
+
+Still open:
+1. Which users or roles are "Hostel-level authorized" (including whether this is anyone besides the Hostel Owner), how a user is limited to one Hostel or Branch, the permission codes and their default grants.
+2. Whether a Branch can make available a plan the Hostel has deactivated.
+3. What happens to students already on a plan when a Branch makes it unavailable.
+4. The price period, slot changes by the Hostel, deactivation with students on the plan, zero price, and Only Food billing and related points.
+5. Whether plan codes are unique per Hostel or per Tenant.
+
+Impact: Documentation only (PRD, DDS). NOT IMPLEMENTED: no code, schema, migration or API change.
+
+## APPROVED Decision
+
+Date: 2026-12-17
+
+Title: Meal Plan Activation Rules (PRD/DDS Amendment 10)
+
+Approved by: Raj, Product Owner
+
+Decision:
+- If a Hostel deactivates a Meal Plan, no Branch can reactivate or offer it.
+- A Branch can locally deactivate an active Hostel Meal Plan.
+- Existing enrolled students retain their agreed meals and fees.
+- Deactivated plans cannot be selected for new admissions or subscriptions.
+- Historical pricing and agreements are preserved.
+- Authorization is permission-first, with Tenant, Hostel and Branch isolation.
+
+This settles item 2 of the 'Branch Meal Plan Restrictions' open list (a Branch cannot offer a plan the Hostel has deactivated), item 3 (enrolled students keep their agreed meals and fees) and, from item 4, deactivation with students on the plan.
+
+Still open:
+1. How long an enrolled student keeps a deactivated plan, and whether it applies at renewal, re-admission or a change of plan.
+2. Whether reactivation by the Hostel restores a Branch's earlier local availability.
+3. Whether a Hostel change to the slots of an active plan affects enrolled students.
+4. Which users or roles are "Hostel-level authorized" or act for a Branch, the permission codes and their default grants.
+5. The price period, zero price, Only Food billing and related points, and whether plan codes are unique per Hostel or per Tenant.
+
+Known conflict: the API Specification refuses to deactivate a plan that a current plan period uses (MEL-003). This decision allows deactivation while enrolled students keep the plan; the API Specification has not been updated.
+
+Impact: Documentation only (PRD, DDS). NOT IMPLEMENTED: no code, schema, migration or API change.
+
+## APPROVED Decision
+
+Date: 2026-12-17
+
+Title: Meal Plan Versioning Rules (PRD/DDS Amendment 11)
+
+Approved by: Raj, Product Owner
+
+Decision:
+- A change to an active Meal Plan's meal combination creates a new version.
+- Existing students retain their originally agreed meals and fees.
+- New students receive the new version.
+- All historical versions are preserved.
+- Existing student agreements are never modified automatically.
+- Tenant, Hostel and Branch isolation are enforced.
+
+This settles item 3 of the 'Meal Plan Activation Rules' open list: a combination change does not affect enrolled students.
+
+Still open:
+1. Whether a price change (Hostel default or Branch override) also creates a version.
+2. Which version an existing student gets at renewal, re-admission or a student-requested change of plan.
+3. Whether a Full Day Meal combination can be changed at all, given that it is defined as all four slots.
+4. When a new version takes effect.
+5. Items 1, 2, 4 and 5 of the previous open list.
+
+Known conflict: the API Specification applies a slot change from the next day to everyone on the plan (`PATCH /api/v1/meal-plans/{id}`). This decision supersedes that behaviour; the API Specification has not been updated.
+
+Impact: Documentation only (PRD, DDS). NOT IMPLEMENTED: no code, schema, migration or API change.

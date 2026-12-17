@@ -120,7 +120,7 @@ Sprint 5: Meals (PRD Sprint 5)
 
 - Tables: meal_plans, meal_plan_slots, customer_meal_plans, meal_eligibility.
 - API: Section 6.2 and 6.3; the daily generation job and the kitchen cut-off job; the leave integration of Sprint 4 is switched on.
-- Exit check: the Stay Plan gives four meals a day, a leave removes meals, an early return restores them, and a return after the cut-off needs an extra plate.
+- Exit check: Full Day Meal (PRD Amendment 5) gives four meals a day, a leave removes meals, an early return restores them, and a return after the cut-off needs an extra plate.
 
 Sprint 7: Fees and Deposits (PRD Sprint 7)
 

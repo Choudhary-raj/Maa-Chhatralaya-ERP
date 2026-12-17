@@ -58,7 +58,7 @@ M1.1 Roles
 | Super Admin | Manage SaaS tenants, subscription plans/validity, platform diagnostics; governed cross-tenant support access (FULL/MASKED/APPROVAL), every access logged with Actor, Timestamp, Reason in the Platform Audit Log |
 | Hostel Owner / Admin | Multi-branch switching and combined/separate view, accounting/academic year setup, fee/discount approvals, staff creation and custom role permissions, day/month/year lock control, full P&L visibility |
 | Warden / Manager & Staff | Daily operations, attendance, gate pass, visitor log, admission entry, room/bed allocation, maintenance tickets; no P&L/bank access; hard-delete rights restricted |
-| Mess / Kitchen Incharge | Meal count by slot (Breakfast / Lunch / Evening Snacks / Dinner) and by meal plan type (e.g. Stay Plan) and lunch location (Hostel dining / School bulk container / Individual tiffin); ration/grocery stock and vendor linkage |
+| Mess / Kitchen Incharge | Meal count by slot (Breakfast / Lunch / Evening Snacks / Dinner) and by meal plan type (e.g. Full Day Meal) and lunch location (Hostel dining / School bulk container / Individual tiffin); ration/grocery stock and vendor linkage |
 | Delivery Staff (Runner) | Route-wise tiffin/container delivery and empty container return tracking |
 | Parent / Student Portal | Parent-primary portal: attendance alerts, lunch delivery updates, fee receipts/PDC status, mess menu, leave/outing requests (student view read-only; leave requests need parent authorization) |
 
@@ -87,7 +87,7 @@ M2. Dynamic Property Hierarchy & Live Bed Management
 
 M2.1 Hierarchy & Isolation
 
-- Locked hierarchy: Tenant → Branch → Building/Wing → Floor → Flat/Unit (optional) → Room → Bed. Branch is mandatory, never optional (Branch Transfer, branch-wise voucher numbering, multi-branch view and branch reporting depend on it). Reporting scope: Tenant level (all branches) or Branch level (single branch).
+- Locked hierarchy: Tenant → Hostel → Branch → Building/Wing (optional) → Floor (optional) → Flat/Unit (optional) → Room → Bed (Amendment 8). A Hostel is the parent organisational unit within a Tenant and a Branch is an operational location of one Hostel. Branch is mandatory, never optional (Branch Transfer, branch-wise voucher numbering, multi-branch view and branch reporting depend on it). Reporting scope: Tenant level (all branches) or Branch level (single branch).
 - Flat mode toggle (ON/OFF): ON for Maa Chhatralaya (3 floors, 6 flats, 24 rooms); OFF where floors map directly to rooms or beds.
 - Isolation: all records strictly within their tenant; floor-scoped staff (e.g. Assistant Warden) see only assigned floors.
 
@@ -250,7 +250,7 @@ C3. Accounting & Voucher Rules
 C4. Entity Relationship Blueprint
 
 | Group | Entities |
-| Tenant & property | TENANTS (TenantID, TenantName, BusinessMode, PlanType, Status, CreatedAt); BRANCHES (BranchID PK, TenantID FK, BranchCode, BranchName, Address, City, State, ContactNumber, IsActive, CreatedAt); BUILDINGS (+BranchID FK, GenderLock); FLOORS (+GenderLock); FLATS (optional); ROOMS (FloorID FK, FlatID FK NULLABLE, Capacity, ACStatus); BEDS (BedCode, BedType, BedState Green/Yellow/Red/Blue/Grey) |
+| Tenant & property | TENANTS (TenantID, TenantName, BusinessMode, PlanType, Status, CreatedAt); HOSTELS (HostelID PK, TenantID FK, HostelCode, HostelName, Address, IsActive, CreatedAt); BRANCHES (BranchID PK, TenantID FK, HostelID FK, BranchCode, BranchName, Address, City, State, ContactNumber, IsActive, CreatedAt); BUILDINGS (+BranchID FK, GenderLock); FLOORS (+GenderLock); FLATS (optional); ROOMS (FloorID FK, FlatID FK NULLABLE, Capacity, ACStatus); BEDS (BedCode, BedType, BedState Green/Yellow/Red/Blue/Grey) |
 | Customer & student | CUSTOMERS (CustomerCode, CustomerType Resident/MessOnly, Gender, Mobile, Status); ADMISSIONS (CustomerID, BedID, AcademicSessionID, JoiningDate, ExitDate, Status); GUARDIANS (Relation, Mobile, IsPrimary); DOCUMENT_VAULT (DocType, FilePath, UploadedBy, UploadedAt) |
 | Attendance & mess | ATTENDANCE_LOGS (Type IN/OUT/ROLLCALL, Source Biometric/QR/Manual); LEAVE_REQUESTS (OutTime, ExpectedReturn, ActualReturn, Status); MEAL_ELIGIBILITY (MealDate, MealSlot, Status); CONTAINER_DELIVERIES (RunnerID, Location, Status) |
 | Fees & accounting | FEE_INSTALLMENTS; SECURITY_DEPOSITS; PDC_REGISTER (ParentPDCID, ChequeNo, Amount, Status); VOUCHERS (RV/PV/JV/CV); VOUCHER_ENTRIES (LedgerID, Debit, Credit) |
@@ -459,7 +459,56 @@ Appendix K — Master Enumerations
 
 This appendix is the single source of truth for status and type values. Rules: values are PascalCase and stored as PostgreSQL ENUMs; UI labels and colors are separate from stored values; the PRD, ERD, API and schema must use exactly these names.
 
-Meal slots (master): Breakfast, Lunch, Evening Snacks, Dinner. Meal plan types group slots: e.g. a Stay Plan includes Breakfast, Lunch, Evening Snacks and Dinner. "Stay" is a plan type, not a meal slot.
+Meal slots (master): Breakfast, Lunch, Evening Snacks, Dinner. Meal plan types group slots: e.g. Full Day Meal includes Breakfast, Lunch, Evening Snacks and Dinner. Full Day Meal is a plan, not a fifth meal slot. (Amendment 5)
+
+Service categories (Amendment 5; NOT IMPLEMENTED). Each is a per-customer category:
+
+| Category | Meaning |
+| Full Hostel | Accommodation + student-selected Meal Plan |
+| Only Stay | Accommodation without meals |
+| Only Food | Meal Plan without accommodation |
+
+Meal prices are kept separate from accommodation prices. These categories are not the tenant business modes of A2: the Only Hostel mode is a tenant setting and is not the Only Stay category.
+
+Owner-controlled Meal Plans (Amendment 6; NOT IMPLEMENTED):
+- The Hostel Owner controls which Meal Plans are available.
+- The Owner can create custom combinations of Breakfast, Lunch, Evening Snacks and Dinner. Full Day Meal includes all four.
+- The Owner determines each Meal Plan's price. A Hostel-level default price applies and a Branch may override it.
+- A Meal Plan can be activated or deactivated.
+- Historical student pricing is preserved.
+- Authorization is permission-first.
+
+Meal Plan scope (Amendment 7; NOT IMPLEMENTED):
+- Each Hostel manages its own Meal Plans.
+- The Hostel Owner controls the Hostel's available plans, meal combinations, default prices and activation or deactivation.
+- A Branch can override its Hostel's Meal Plan prices and control plan availability locally.
+- A Branch cannot modify another Hostel's Meal Plans.
+- Historical student fees are preserved.
+- Authorization is permission-first, with Tenant and Hostel isolation enforced.
+- "Hostel" is the level in the approved hierarchy Tenant → Hostel → Branch (DECISIONS_LOG). The hierarchy elsewhere in this document does not yet include it. (Amendment 8: it is now included.)
+
+Branch Meal Plan restrictions (Amendment 9; NOT IMPLEMENTED):
+- Only Hostel-level authorized users can create Meal Plans.
+- A Branch cannot create Meal Plans or modify meal combinations.
+- A Branch can override prices and control availability locally.
+- Historical student pricing is preserved.
+- Authorization is permission-first, with Tenant and Hostel isolation.
+
+Meal Plan activation rules (Amendment 10; NOT IMPLEMENTED):
+- If a Hostel deactivates a Meal Plan, no Branch can reactivate or offer it.
+- A Branch can locally deactivate an active Hostel Meal Plan.
+- Existing enrolled students retain their agreed meals and fees.
+- Deactivated plans cannot be selected for new admissions or subscriptions.
+- Historical pricing and agreements are preserved.
+- Authorization is permission-first, with Tenant, Hostel and Branch isolation.
+
+Meal Plan versioning (Amendment 11; NOT IMPLEMENTED):
+- A change to an active Meal Plan's meal combination creates a new version.
+- Existing students retain their originally agreed meals and fees.
+- New students receive the new version.
+- All historical versions are preserved.
+- Existing student agreements are never modified automatically.
+- Tenant, Hostel and Branch isolation are enforced.
 
 | Enum | Values | Replaces / notes |
 | customer_type_enum | ResidentStudent, MessCustomer, FormerResident, FormerCustomer, MultiServiceCustomer | Resident, MessOnly, External Mess Customer |
@@ -534,14 +583,14 @@ Open Items Found While Reorganizing
 
 These were present in the original text and should be decided before build:
 
-1. ✅ Meal slot naming — RESOLVED. Master slots: Breakfast, Lunch, Evening Snacks, Dinner. "Stay" is a meal plan type that includes all four slots, not a slot (Appendix K).
+1. ✅ Meal slot naming — RESOLVED. Master slots: Breakfast, Lunch, Evening Snacks, Dinner. "Stay" is a meal plan type that includes all four slots, not a slot (Appendix K). (Amendment 5: the plan is now named Full Day Meal.)
 2. ✅ Branch entity — RESOLVED through #8: BRANCHES added to the ERD.
 3. ✅ Flat optional vs ERD — RESOLVED. ROOMS.FlatID is NULLABLE. Flat mode OFF: Floor → Room. Flat mode ON: Floor → Flat → Room.
 4. ✅ Status vocabularies — RESOLVED. Appendix K (Master Enumerations) defines one value set per enum: ReplacementCheque (not Replaced), Posted (not Active) for receipts, AdmissionConfirmed (not Confirmed). Appendix K is the authoritative source of all enumeration definitions used by the PRD, ERD, APIs, Data Dictionary, Event Catalog and Audit Event Matrix. No enum values remain undefined in Version 1.0.
 5. ✅ Table naming — RESOLVED. Plural table names everywhere (Customers, Users, Beds, Vouchers, AuditLogs), as standard in .NET + EF teams.
 6. ✅ Approval engine — RESOLVED as roadmap. Current approval flows remain; Phase 2 refactors them into the central approval engine.
 7. ✅ CRM / Alumni privacy — RESOLVED. CRM data retention follows the Consent Management rules; alumni features are available only with active consent.
-8. ✅ Branch hierarchy — RESOLVED. Hierarchy is locked as Tenant → Branch → Building → Floor → Flat (optional) → Room → Bed; Branch is mandatory. A BRANCHES table is added to the ERD (C4). Reporting scope is Tenant level (all branches) or Branch level (single branch). Branch-level settings are still to be listed when the settings module is designed.
+8. ✅ Branch hierarchy — RESOLVED. Hierarchy is locked as Tenant → Branch → Building → Floor → Flat (optional) → Room → Bed; Branch is mandatory. A BRANCHES table is added to the ERD (C4). Reporting scope is Tenant level (all branches) or Branch level (single branch). Branch-level settings are still to be listed when the settings module is designed. (Amendment 8: Hostel now sits between Tenant and Branch; Wing and Floor are optional.)
 9. ✅ Customer vs Student naming — RESOLVED. Canonical entity is Customer (table CUSTOMERS). Types: Resident Student, Mess Customer, Former Resident, Former Customer, Multi-Service Customer. UI labels may say Student (Student Admission, Student Profile, Student Attendance); backend and database always say Customer.
 10. 🟡 Audit retention — PENDING BUSINESS DECISION. Default retention periods shall be defined before commercial SaaS launch, based on customer contracts, legal advice, storage cost and future compliance needs. Retention must support four audit types: Operational Audit, Financial Audit, Platform Audit and Support Access Audit.
 11. ✅ Subscription billing — RESOLVED. Phase 1: manual billing (Super Admin activates plan, sets expiry, generates invoice). Phase 2: automated billing through an online payment gateway (renewals, GST, failed payments). Affects Sprint 12.
@@ -570,8 +619,9 @@ Note: the F2 endpoint list still has singular paths (/api/customer, /api/voucher
 L2. Core Entities
 
 | Entity | Purpose | Owner module | Tenant scope | Lifecycle | Relationships | Referenced by | Key business rules |
-| Tenant | One subscribing organisation (hostel, PG, school); root of all data isolation | Platform administration (Super Admin) | Platform | Active → Suspended; never hard-deleted | Has many Branches, Users, TenantSubscriptions | Every tenant-scoped table via tenant_id; RLS | Holds business mode and plan type; mode switch never deletes data; only Super Admin activates or suspends |
-| Branch | One physical location of a tenant; unit for transfer, voucher numbering and reporting | Property setup | Tenant | Active / inactive | Belongs to Tenant; has many Buildings | Buildings, Vouchers, Staff, branch transfer, reports | Mandatory; voucher numbers unique per tenant and branch; reporting at tenant or branch level |
+| Tenant | One subscribing organisation (hostel, PG, school); root of all data isolation | Platform administration (Super Admin) | Platform | Active → Suspended; never hard-deleted | Has many Hostels, Users, TenantSubscriptions (Amendment 8) | Every tenant-scoped table via tenant_id; RLS | Holds business mode and plan type; mode switch never deletes data; only Super Admin activates or suspends |
+| Hostel | Parent organisational unit within a Tenant (Amendment 8) | Property setup | Tenant | Active / inactive | Belongs to Tenant; has many Branches | Branches, Meal Plans | Name and code unique per tenant; has a Main Branch; deactivation deactivates its Branches, blocked while any of them has active Wings or Floors |
+| Branch | One physical location of a tenant; unit for transfer, voucher numbering and reporting | Property setup | Hostel | Active / inactive | Belongs to one Hostel (Amendment 8); has many Buildings | Buildings, Vouchers, Staff, branch transfer, reports | Mandatory; voucher numbers unique per tenant and branch; reporting at tenant or branch level |
 | Building | Building or wing of a branch | Property setup | Branch | Active / closed | Belongs to Branch; has many Floors | Floors, bed map | Carries gender lock (Boys / Girls) |
 | Floor | One floor of a building; scope boundary for floor-limited staff | Property setup | Branch | Active / closed | Belongs to Building; has many Flats or Rooms | Rooms, staff floor scope | Gender lock stays on even when vacant; Assistant Warden sees assigned floors only |
 | Flat | Optional unit grouping rooms inside a floor | Property setup | Branch | Active / closed | Belongs to Floor; has many Rooms | Rooms | Exists only when Flat mode is ON; Flat mode OFF means Floor → Room |
@@ -1272,3 +1322,79 @@ Closed while writing the API Specification, Section 6 (meals, delivery and inven
 | Container counts | New container_deliveries columns delivered_quantity and returned_quantity; container_count is the expected quantity |
 | System ledgers | system_ledger_role_enum gains StockInHand, RationExpense and VendorPayable; the Appendix K part 2 enum count is now 35 |
 | Inventory costing | stock_items.average_cost_amount added; the method is Open Item #15 (recommended: weighted average) |
+
+Amendment 5 (December 2026)
+
+Business decision approved by Raj, Product Owner (2026-12-17). Documentation only: the new functionality is NOT IMPLEMENTED.
+
+| Item | Change |
+| Plan name | The all-four-slot plan formerly called "Stay Plan" is named Full Day Meal (Breakfast, Lunch, Evening Snacks, Dinner). It is a plan, not a fifth slot; meal_slot_enum is unchanged |
+| Service categories | Full Hostel (accommodation + student-selected Meal Plan), Only Stay (accommodation without meals) and Only Food (Meal Plan without accommodation), defined in Appendix K |
+| Pricing | Meal prices are separate from accommodation prices |
+| Business modes | Unchanged. The Only Hostel tenant mode is not the Only Stay category |
+
+Amendment 6 (December 2026)
+
+Business decision approved by Raj, Product Owner (2026-12-17). Documentation only: the functionality is NOT IMPLEMENTED. Amendment 5 is unchanged.
+
+| Item | Change |
+| Plan control | The Hostel Owner controls the available Meal Plans and may create custom combinations of the four meal slots (Appendix K) |
+| Pricing | The Owner determines each plan's price: Hostel-level default with Branch-level override |
+| Lifecycle | Plans may be activated or deactivated |
+| History | Historical student pricing is preserved |
+| Authorization | Permission-first |
+
+Amendment 7 (December 2026)
+
+Business decision approved by Raj, Product Owner (2026-12-17). Documentation only: the functionality is NOT IMPLEMENTED. Amendments 5 and 6 are unchanged.
+
+| Item | Change |
+| Plan scope | Each Hostel manages its own Meal Plans (Appendix K) |
+| Owner control | Available plans, meal combinations, default prices, activation and deactivation |
+| Branch control | Price override and local plan availability, within its own Hostel only |
+| History | Historical student fees are preserved |
+| Isolation | Permission-first authorization with Tenant and Hostel isolation |
+
+Amendment 8 (December 2026)
+
+Documentation alignment with the hierarchy already approved in DECISIONS_LOG and described in backend/ARCHITECTURE.md. No new business rule. Amendments 5, 6 and 7 stand.
+
+| Item | Change |
+| Hierarchy | Tenant → Hostel → Branch → Building/Wing (optional) → Floor (optional) → Flat/Unit (optional) → Room → Bed; updated in M2 scope, the ERD, the entity catalogue and resolved item 8 |
+| Hostel entity | Added to the ERD and entity catalogue |
+| Implementation | Hostel, Branch ownership and optional Wing and Floor exist in the backend (applied to Development). Meal Plans, their Hostel ownership and Branch overrides are NOT IMPLEMENTED |
+| Not aligned here | Building, Flat and gender-lock structures, and the DDS floor and room keys that require a parent, still differ from the implemented optional Wing/Floor model |
+
+Amendment 9 (December 2026)
+
+Business decision approved by Raj, Product Owner (2026-12-17). Documentation only: the functionality is NOT IMPLEMENTED. Amendments 5 to 8 stand.
+
+| Item | Change |
+| Plan creation | Only Hostel-level authorized users; a Branch cannot create Meal Plans (Appendix K) |
+| Meal combinations | A Branch cannot modify them |
+| Branch control | Local price override and local availability |
+| History | Historical student pricing is preserved |
+| Authorization | Permission-first, with Tenant and Hostel isolation |
+
+Amendment 10 (December 2026)
+
+Business decision approved by Raj, Product Owner (2026-12-17). Documentation only: the functionality is NOT IMPLEMENTED. Amendments 5 to 9 stand.
+
+| Item | Change |
+| Hostel deactivation | No Branch can reactivate or offer a plan the Hostel has deactivated (Appendix K) |
+| Branch deactivation | A Branch can locally deactivate an active Hostel plan |
+| Enrolled students | They retain their agreed meals and fees |
+| New selection | Deactivated plans cannot be selected for new admissions or subscriptions |
+| History | Historical pricing and agreements are preserved |
+| Authorization | Permission-first, with Tenant, Hostel and Branch isolation |
+
+Amendment 11 (December 2026)
+
+Business decision approved by Raj, Product Owner (2026-12-17). Documentation only: the functionality is NOT IMPLEMENTED. Amendments 5 to 10 stand.
+
+| Item | Change |
+| Combination change | Creates a new version of an active plan (Appendix K) |
+| Existing students | Retain their originally agreed meals and fees; agreements are never modified automatically |
+| New students | Receive the new version |
+| History | All versions are preserved |
+| Isolation | Tenant, Hostel and Branch |

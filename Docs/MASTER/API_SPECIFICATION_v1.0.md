@@ -662,7 +662,7 @@ Rules specific to this section
 | Endpoint | Policy | Request | Response | Validation and rules | Events and audit |
 | GET /api/v1/meal-plans | meals.view | isActive? | MealPlanDto[] | none | none |
 | GET /api/v1/meal-plans/{id} | meals.view | none | MealPlanDto | none | none |
-| POST /api/v1/meal-plans | meals.manage-plans | planCode*, planName*, monthlyPriceAmount?, slots[]* | MealPlanDto | Unique code. At least one slot and no repeats (MEL-002). A Stay Plan lists all four slots | audit No |
+| POST /api/v1/meal-plans | meals.manage-plans | planCode*, planName*, monthlyPriceAmount?, slots[]* | MealPlanDto | Unique code. At least one slot and no repeats (MEL-002). Full Day Meal lists all four slots. Service categories (PRD Amendment 5) are NOT IMPLEMENTED and have no API yet | audit No |
 | PATCH /api/v1/meal-plans/{id} | meals.manage-plans | planName?, monthlyPriceAmount?, slots[]? | MealPlanDto | If-Match. A slot change applies from the next day for everyone on the plan | audit No |
 | POST /api/v1/meal-plans/{id}/deactivate | meals.manage-plans | reason* | MealPlanDto | Refused while a customer's current plan period uses it (MEL-003) | audit No |
 | GET /api/v1/customer-meal-plans | meals.view or meals.view-own | Filters: customerId, mealPlanId, activeOn, branchId, paging | Paged CustomerMealPlanDto | A parent or student sees only their own | none |
