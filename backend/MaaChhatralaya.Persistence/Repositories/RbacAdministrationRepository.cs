@@ -37,6 +37,9 @@ public sealed class RbacAdministrationRepository(HostelDbContext context) : IRba
             item.Role != null && item.Role.TenantId == null &&
             item.Role.IsSystemRole && item.Role.RoleCode == "SUPER_ADMIN");
 
+    public Task<bool> IsPrimaryAdminAsync(long tenantId, long userId) =>
+        context.Tenants.AnyAsync(item => item.TenantId == tenantId && item.PrimaryAdminUserId == userId);
+
     public Task<List<PermissionDefinition>> GetDefinitionsAsync() =>
         context.PermissionDefinitions.AsNoTracking().OrderBy(item => item.Code).ToListAsync();
 

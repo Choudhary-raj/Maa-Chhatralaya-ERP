@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<IAssignmentOwnershipService, AssignmentOwnershipService>();
         services.AddScoped<IBalanceTransferService, BalanceTransferService>();
         services.AddScoped<IRbacAdministrationService, RbacAdministrationService>();
+        services.AddScoped<IPrimaryAdminService, PrimaryAdminService>();
         services.AddScoped<
             IEmployeeNumberSeriesProvisioningService,
             EmployeeNumberSeriesProvisioningService>();

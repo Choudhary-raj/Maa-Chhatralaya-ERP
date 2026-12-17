@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs.Subscriptions;
+using MaaChhatralaya.Application.DTOs.Tenants;
 
 namespace MaaChhatralaya.API.Controllers;
 
@@ -11,11 +12,25 @@ namespace MaaChhatralaya.API.Controllers;
 public class TenantController : ControllerBase
 {
     private readonly ITenantService _tenantService;
+    private readonly IPrimaryAdminService _primaryAdminService;
 
-    public TenantController(ITenantService tenantService)
+    public TenantController(ITenantService tenantService, IPrimaryAdminService primaryAdminService)
     {
         _tenantService = tenantService;
+        _primaryAdminService = primaryAdminService;
     }
+
+    [HttpGet("{tenantId:long}/primary-admin")]
+    public async Task<IActionResult> GetPrimaryAdmin(long tenantId) =>
+        Ok(await _primaryAdminService.GetAsync(tenantId));
+
+    [HttpGet("{tenantId:long}/primary-admin/history")]
+    public async Task<IActionResult> GetPrimaryAdminHistory(long tenantId) =>
+        Ok(await _primaryAdminService.GetHistoryAsync(tenantId));
+
+    [HttpPut("{tenantId:long}/primary-admin")]
+    public async Task<IActionResult> SetPrimaryAdmin(long tenantId, SetPrimaryAdminRequest request) =>
+        Ok(await _primaryAdminService.SetAsync(tenantId, request));
 
     [HttpGet]
     public async Task<IActionResult> GetAll()

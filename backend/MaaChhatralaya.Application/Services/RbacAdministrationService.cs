@@ -243,6 +243,7 @@ public sealed class RbacAdministrationService(
             }
             if (role is not { TenantId: null, IsSystemRole: true, RoleCode: "ADMIN" })
             {
+                await EnsureNotPrimaryAdminAsync(target);
                 await EnsureAdminRemainsAsync(target);
             }
             if (role is not { TenantId: null, IsSystemRole: true, RoleCode: "SUPER_ADMIN" })
@@ -268,6 +269,7 @@ public sealed class RbacAdministrationService(
             {
                 return;
             }
+            await EnsureNotPrimaryAdminAsync(target);
             await EnsureAdminRemainsAsync(target);
             await EnsureSuperAdminRemainsAsync(target);
             await users.DeactivateAsync(target);
@@ -329,6 +331,16 @@ public sealed class RbacAdministrationService(
         }
         var grants = await repository.GetEffectiveGrantsAsync(targetTenantId ?? actor.TenantId, role.RoleId);
         await RequireAuthorityAsync(actor, grants.Select(item => item.PermissionCode));
+    }
+
+    // Runs under the tenant lock that designation also takes, so neither can slip past the other.
+    private async Task EnsureNotPrimaryAdminAsync(User target)
+    {
+        if (await repository.IsPrimaryAdminAsync(target.TenantId, target.UserId))
+        {
+            throw new BusinessRuleException(
+                "The designated Primary ADMIN must be replaced before this change.");
+        }
     }
 
     private async Task EnsureAdminRemainsAsync(User target)

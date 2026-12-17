@@ -14,6 +14,7 @@ public interface IRbacAdministrationRepository
     Task<List<PermissionDefinition>> GetDefinitionsAsync();
     Task<PermissionDefinition?> GetDefinitionAsync(string code);
     Task<List<RolePermissionGrant>> GetEffectiveGrantsAsync(long tenantId, long roleId);
+    Task<bool> IsPrimaryAdminAsync(long tenantId, long userId);
     Task<RolePermissionGrant?> GetTenantGrantAsync(long tenantId, long roleId, string code);
     Task AddRoleAsync(SystemRole role);
     Task AddDefinitionAsync(PermissionDefinition definition);
