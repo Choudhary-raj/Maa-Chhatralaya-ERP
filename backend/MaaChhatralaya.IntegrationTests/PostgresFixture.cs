@@ -111,6 +111,15 @@ public sealed class PostgresFixture : IAsyncLifetime
         return hostel.HostelId;
     }
 
+    /// <summary>Removes the seeded "today" row so a test can mark that student itself.</summary>
+    public async Task ClearAttendanceAsync(long studentId)
+    {
+        await using var context = CreateDbContext();
+        await context.Attendances.IgnoreQueryFilters()
+            .Where(item => item.StudentId == studentId)
+            .ExecuteDeleteAsync();
+    }
+
     /// <summary>Adds a student with their own branch, room and bed. The branch has no hostel yet.</summary>
     public async Task<(long StudentId, long BranchId)> AddStudentAsync(long tenantId)
     {
@@ -212,6 +221,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             ALTER TABLE public."FeeTransactions" OWNER TO maa_chhatralaya_migrator;
             ALTER TABLE public."StudentFeeAssignments" OWNER TO maa_chhatralaya_migrator;
             ALTER TABLE public."Hostels" OWNER TO maa_chhatralaya_migrator;
+            ALTER TABLE public."Attendances" OWNER TO maa_chhatralaya_migrator;
             ALTER TABLE public.branches OWNER TO maa_chhatralaya_migrator;
             ALTER TABLE public."Rooms" OWNER TO maa_chhatralaya_migrator;
             ALTER DEFAULT PRIVILEGES FOR ROLE maa_chhatralaya_migrator

@@ -81,6 +81,14 @@ public class AttendanceService
         attendance.CreatedAt =
             now.UtcDateTime;
 
+        if (await _repository.ExistsForDateAsync(
+                tenantId,
+                attendance.StudentId,
+                attendance.AttendanceDate))
+        {
+            throw new BusinessRuleException(IAttendanceRepository.DuplicateMessage);
+        }
+
         await _repository.AddAsync(
             attendance);
 

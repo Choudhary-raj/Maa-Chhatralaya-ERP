@@ -59,7 +59,7 @@ public sealed class AttendanceDateIntegrationTests(PostgresFixture fixture)
         var range = await RangeAsync(context.Client, Day, Day);
 
         Assert.Equal(new[] { "first", "last" }, Remarks(records));
-        Assert.Equal(200m, range.AverageAttendancePercentage);
+        Assert.Equal(100m, range.AverageAttendancePercentage);
     }
 
     [Theory]
@@ -74,12 +74,12 @@ public sealed class AttendanceDateIntegrationTests(PostgresFixture fixture)
         var oneDay = await RangeAsync(context.Client, from, to);
         var threeDays = await RangeAsync(context.Client, "2025-12-31", "2026-01-02");
 
-        // One student in the tenant: two present rows on 1 January give 200 by the existing calculation.
-        Assert.Equal(200m, oneDay.LowestAttendancePercentage);
-        // 31 December absent (0), 1 January (200), 2 January present (100).
+        // Two students in the tenant, both present on 1 January.
+        Assert.Equal(100m, oneDay.LowestAttendancePercentage);
+        // 31 December absent (0), 1 January both (100), 2 January one of two (50).
         Assert.Equal(0m, threeDays.LowestAttendancePercentage);
-        Assert.Equal(200m, threeDays.HighestAttendancePercentage);
-        Assert.Equal(100m, threeDays.AverageAttendancePercentage);
+        Assert.Equal(100m, threeDays.HighestAttendancePercentage);
+        Assert.Equal(50m, threeDays.AverageAttendancePercentage);
     }
 
     [Theory]
@@ -120,6 +120,7 @@ public sealed class AttendanceDateIntegrationTests(PostgresFixture fixture)
     {
         await fixture.ResetAndSeedAsync();
         await fixture.LinkBranchToHostelAsync(fixture.Data.TenantA.TenantId, fixture.Data.StudentA.BranchId);
+        await fixture.ClearAttendanceAsync(fixture.Data.StudentA.StudentId);
         using var factory = new ApiFactory(fixture.ConnectionString);
         using var client = await factory.CreateAuthenticatedClientAsync(fixture.Data.Users["warden-a"]);
 
@@ -148,8 +149,10 @@ public sealed class AttendanceDateIntegrationTests(PostgresFixture fixture)
         await SeedAsync(fixture.Data.TenantA.TenantId, fixture.Data.StudentA.StudentId,
             (Utc(2025, 12, 31), false, "before"),
             (Utc(2026, 1, 1), true, "first"),
-            (Utc(2026, 1, 1).AddDays(1).AddMicroseconds(-1), true, "last"),
             (Utc(2026, 1, 2), true, "after"));
+        var second = await fixture.AddStudentAsync(fixture.Data.TenantA.TenantId);
+        await SeedAsync(fixture.Data.TenantA.TenantId, second.StudentId,
+            (Utc(2026, 1, 1).AddDays(1).AddMicroseconds(-1), true, "last"));
         await SeedAsync(fixture.Data.TenantB.TenantId, fixture.Data.StudentB.StudentId,
             (Utc(2026, 1, 1), true, "tenant-b"));
 

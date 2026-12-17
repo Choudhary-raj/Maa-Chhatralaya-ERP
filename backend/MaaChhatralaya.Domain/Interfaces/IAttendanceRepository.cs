@@ -6,6 +6,9 @@ public sealed record PresentAttendance(DateTime AttendanceDate, long? HostelId);
 
 public interface IAttendanceRepository
 {
+    const string DuplicateMessage =
+        "Attendance has already been marked for this student on this date.";
+
     Task AddAsync(
         Attendance attendance);
 
@@ -18,6 +21,12 @@ public interface IAttendanceRepository
         GetByDateAsync(
             DateTime date,
             long tenantId);
+
+    /// <summary>Whether the student already has a record for this calendar date.</summary>
+    Task<bool> ExistsForDateAsync(
+        long tenantId,
+        long studentId,
+        DateTime date);
 
     Task SaveChangesAsync();
 

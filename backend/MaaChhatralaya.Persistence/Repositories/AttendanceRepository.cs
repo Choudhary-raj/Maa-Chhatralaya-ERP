@@ -1,4 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+using MaaChhatralaya.Application.Common.Exceptions;
 
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Domain.Interfaces;
@@ -9,6 +12,10 @@ namespace MaaChhatralaya.Persistence.Repositories;
 public class AttendanceRepository
     : IAttendanceRepository
 {
+    // Created with SQL by the AddAttendanceDailyUniqueness migration: EF cannot model an
+    // index on an expression, so it is not part of the model snapshot.
+    private const string DailyUniqueIndex = "UX_Attendances_TenantId_StudentId_Date";
+
     private readonly HostelDbContext _context;
 
     public AttendanceRepository(
@@ -50,9 +57,34 @@ public class AttendanceRepository
             .ToListAsync();
     }
 
+    public Task<bool> ExistsForDateAsync(
+        long tenantId,
+        long studentId,
+        DateTime date)
+    {
+        return _context.Attendances
+            .AnyAsync(x =>
+                x.TenantId == tenantId &&
+                x.StudentId == studentId &&
+                x.AttendanceDate.Date == date.Date);
+    }
+
     public async Task SaveChangesAsync()
     {
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: DailyUniqueIndex
+            })
+        {
+            // A concurrent request recorded the same day first.
+            throw new BusinessRuleException(IAttendanceRepository.DuplicateMessage);
+        }
     }
 
     public async Task<int> GetTotalStudentsAsync(
