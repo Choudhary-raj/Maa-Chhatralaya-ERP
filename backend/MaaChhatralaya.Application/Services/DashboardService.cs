@@ -13,13 +13,16 @@ public class DashboardService
     private readonly ICurrentUserService _currentUserService;
     private readonly IFeeBalanceService _balanceService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IHostelCalendar _calendar;
 
     public DashboardService(
         IDashboardRepository repository,
         ICurrentUserService currentUserService,
         IFeeBalanceService balanceService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IHostelCalendar calendar)
     {
+        _calendar = calendar;
         _repository = repository;
         _currentUserService = currentUserService;
         _balanceService = balanceService;
@@ -59,9 +62,9 @@ public class DashboardService
     }
 
 var presentToday =
-    await _repository
-        .GetPresentTodayCountAsync(
-            tenantId);
+    await _calendar
+            .CountPresentTodayAsync(
+                tenantId);
 
 var totalStudentsForAttendance =
     await _repository
@@ -121,7 +124,11 @@ if (totalStudentsForAttendance > 0)
 
         VisitorsInsideCampus =
             await _repository.GetVisitorsInsideCampusAsync(
-                tenantId)
+                tenantId),
+
+        PresentToday = presentToday,
+        AbsentToday = absentToday,
+        AttendancePercentage = attendancePercentage
     };
 }
 

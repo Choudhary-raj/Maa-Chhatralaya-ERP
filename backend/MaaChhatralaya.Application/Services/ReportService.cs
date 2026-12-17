@@ -20,6 +20,7 @@ public sealed class ReportService : IReportService
     private readonly IFeeBalanceService _balanceService;
     private readonly IBalanceTransferRepository _transfers;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IHostelCalendar _calendar;
 
 
     public ReportService(
@@ -31,8 +32,10 @@ public sealed class ReportService : IReportService
     IStudentRepository studentRepository,
     IFeeBalanceService balanceService,
     IBalanceTransferRepository transfers,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    IHostelCalendar calendar)
 {
+    _calendar = calendar;
     _reportRepository = reportRepository;
     _currentUserService = currentUserService;
 
@@ -207,8 +210,8 @@ public async Task<AttendanceReportDto>
                 tenantId);
 
     var presentToday =
-        await _reportRepository
-            .GetPresentTodayAsync(
+        await _calendar
+            .CountPresentTodayAsync(
                 tenantId);
 
     var absentToday =

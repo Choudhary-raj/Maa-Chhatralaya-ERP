@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Domain.Entities;
 
 namespace MaaChhatralaya.Application.DTOs.Hostels;
@@ -14,4 +15,7 @@ public sealed class UpdateHostelRequestDto
 
     public string Address { get; set; }
         = string.Empty;
+
+    [IanaTimeZone]
+    public string? TimeZone { get; set; }
 }

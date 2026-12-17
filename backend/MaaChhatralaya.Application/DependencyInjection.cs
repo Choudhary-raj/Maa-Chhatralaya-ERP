@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.Services;
@@ -10,6 +11,8 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(
         this IServiceCollection services)
     {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IHostelCalendar, HostelCalendar>();
         services.AddScoped<IBusinessIdentifierGenerator, BusinessIdentifierGenerator>();
         services.AddScoped<IFeeBalanceService, FeeBalanceService>();
         services.AddScoped<IAssignmentOwnershipService, AssignmentOwnershipService>();

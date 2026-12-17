@@ -548,6 +548,13 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("Asia/Kolkata");
+
                     b.HasKey("HostelId");
 
                     b.HasIndex("TenantId", "HostelCode")
@@ -1108,6 +1115,8 @@ namespace MaaChhatralaya.Persistence.Migrations
 
                     b.ToTable("StudentFeeAssignments", null, t =>
                         {
+                            t.HasCheckConstraint("CK_StudentFeeAssignments_AssignedAmount", "\"AssignedAmount\" >= 0");
+
                             t.HasCheckConstraint("CK_StudentFeeAssignments_PayableStatus", "\"PayableStatus\" BETWEEN 0 AND 4");
                         });
                 });

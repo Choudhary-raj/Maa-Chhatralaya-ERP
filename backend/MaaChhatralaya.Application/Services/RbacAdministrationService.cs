@@ -226,6 +226,7 @@ public sealed class RbacAdministrationService(
             var actor = await RequireManagerAsync();
             var target = await repository.GetUserAsync(actor.TenantId, userId)
                 ?? throw new NotFoundException("User not found.");
+            EnsureCanManageTarget(actor, target);
             var role = await GetRoleAsync(roleId);
             await ValidateAssignableRoleAsync(actor, role);
             if (target.RoleId == roleId)
@@ -235,6 +236,10 @@ public sealed class RbacAdministrationService(
             if (role is not { TenantId: null, IsSystemRole: true, RoleCode: "ADMIN" })
             {
                 await EnsureAdminRemainsAsync(target);
+            }
+            if (role is not { TenantId: null, IsSystemRole: true, RoleCode: "SUPER_ADMIN" })
+            {
+                await EnsureSuperAdminRemainsAsync(target);
             }
             await users.AssignRoleInTransactionAsync(target.UserId, actor.TenantId, roleId);
             await audit.LogAsync("RBAC", "AssignRole", "User", target.UserId,
@@ -250,14 +255,32 @@ public sealed class RbacAdministrationService(
             var actor = await RequireActorAsync();
             var target = await repository.GetUserAsync(actor.TenantId, userId)
                 ?? throw new NotFoundException("User not found.");
+            EnsureCanManageTarget(actor, target);
             if (!target.IsActive)
             {
                 return;
             }
             await EnsureAdminRemainsAsync(target);
+            await EnsureSuperAdminRemainsAsync(target);
             await users.DeactivateAsync(target);
             await audit.LogAsync("RBAC", "DeactivateUser", "User", target.UserId,
                 JsonSerializer.Serialize(new { Before = true, After = false }));
+        });
+    }
+
+    public async Task UpdateUserProfileAsync(long userId, string fullName, string? email, string? phone)
+    {
+        await unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            await LockTenantAsync();
+            var actor = await RequireActorAsync();
+            var target = await repository.GetUserAsync(actor.TenantId, userId)
+                ?? throw new NotFoundException("User not found.");
+            EnsureCanManageTarget(actor, target);
+            target.FullName = fullName;
+            target.Email = email;
+            target.Phone = phone;
+            await users.UpdateAsync(target);
         });
     }
 
@@ -306,6 +329,24 @@ public sealed class RbacAdministrationService(
             await repository.CountActiveAdminsAsync(target.TenantId) <= 1)
         {
             throw new BusinessRuleException("The last active tenant ADMIN cannot be removed.");
+        }
+    }
+
+    // Only a system SUPER_ADMIN may reassign, deactivate or modify a SUPER_ADMIN user.
+    private static void EnsureCanManageTarget(User actor, User target)
+    {
+        if (IsSuperAdmin(target) && !IsSuperAdmin(actor))
+        {
+            throw new ForbiddenException("Only a system SUPER_ADMIN can change a SUPER_ADMIN user.");
+        }
+    }
+
+    private async Task EnsureSuperAdminRemainsAsync(User target)
+    {
+        if (target.IsActive && IsSuperAdmin(target) &&
+            await repository.CountActiveSuperAdminsAsync(target.TenantId) <= 1)
+        {
+            throw new BusinessRuleException("The last active tenant SUPER_ADMIN cannot be removed.");
         }
     }
 

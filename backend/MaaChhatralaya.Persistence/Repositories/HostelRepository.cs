@@ -117,7 +117,8 @@ public class HostelRepository : IHostelRepository
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(x => x.HostelName, hostel.HostelName)
                     .SetProperty(x => x.HostelCode, hostel.HostelCode)
-                    .SetProperty(x => x.Address, hostel.Address));
+                    .SetProperty(x => x.Address, hostel.Address)
+                    .SetProperty(x => x.TimeZone, hostel.TimeZone));
 
             return updated > 0;
         }

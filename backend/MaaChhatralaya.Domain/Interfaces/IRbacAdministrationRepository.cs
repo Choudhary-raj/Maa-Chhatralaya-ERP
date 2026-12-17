@@ -10,6 +10,7 @@ public interface IRbacAdministrationRepository
     Task<List<SystemRole>> GetVisibleRolesAsync(long tenantId);
     Task<bool> TenantRoleCodeExistsAsync(long tenantId, string code);
     Task<int> CountActiveAdminsAsync(long tenantId);
+    Task<int> CountActiveSuperAdminsAsync(long tenantId);
     Task<List<PermissionDefinition>> GetDefinitionsAsync();
     Task<PermissionDefinition?> GetDefinitionAsync(string code);
     Task<List<RolePermissionGrant>> GetEffectiveGrantsAsync(long tenantId, long roleId);

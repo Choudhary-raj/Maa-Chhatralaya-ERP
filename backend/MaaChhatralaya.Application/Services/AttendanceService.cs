@@ -12,6 +12,10 @@ public class AttendanceService
 {
     private readonly IAttendanceRepository _repository;
     private readonly IStudentRepository _studentRepository;
+    private readonly IBranchRepository _branchRepository;
+    private readonly IHostelRepository _hostelRepository;
+    private readonly TimeProvider _clock;
+    private readonly IHostelCalendar _calendar;
 
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
@@ -20,8 +24,16 @@ public class AttendanceService
         IAttendanceRepository repository,
         IStudentRepository studentRepository,
         ICurrentUserService currentUserService,
-        IAuditLogService auditLogService)
+        IAuditLogService auditLogService,
+        IBranchRepository branchRepository,
+        IHostelRepository hostelRepository,
+        TimeProvider clock,
+        IHostelCalendar calendar)
     {
+        _calendar = calendar;
+        _branchRepository = branchRepository;
+        _hostelRepository = hostelRepository;
+        _clock = clock;
         _repository = repository;
         _studentRepository = studentRepository;
         _currentUserService = currentUserService;
@@ -43,14 +55,39 @@ public class AttendanceService
                 "Student not found.");
         }
 
+        var branch =
+            await _branchRepository.GetByIdAsync(
+                student.BranchId,
+                tenantId);
+        var hostel = branch?.HostelId is long hostelId
+            ? await _hostelRepository.GetByIdAsync(hostelId, tenantId)
+            : null;
+
+        if (hostel is not { IsActive: true })
+        {
+            throw new BusinessRuleException(
+                "Attendance requires the student's branch to be linked to an active hostel.");
+        }
+
         attendance.TenantId =
             tenantId;
 
+        // One instant for both, so the date and the UTC timestamp cannot disagree.
+        var now = _clock.GetUtcNow();
+
         attendance.AttendanceDate =
-            DateTime.UtcNow.Date;
+            HostelTimeZone.LocalDate(now, hostel.TimeZone);
 
         attendance.CreatedAt =
-            DateTime.UtcNow;
+            now.UtcDateTime;
+
+        if (await _repository.ExistsForDateAsync(
+                tenantId,
+                attendance.StudentId,
+                attendance.AttendanceDate))
+        {
+            throw new BusinessRuleException(IAttendanceRepository.DuplicateMessage);
+        }
 
         await _repository.AddAsync(
             attendance);
@@ -101,18 +138,14 @@ public class AttendanceService
     public async Task<AttendanceAnalyticsDto>
     GetAnalyticsSummaryAsync()
 {
-    var today = DateTime.UtcNow.Date;
-
     var totalStudents =
         await _repository
             .GetTotalStudentsAsync(
                 _currentUserService.TenantId);
 
     var presentToday =
-        await _repository
-            .GetPresentTodayCountAsync(
-                today,
-                _currentUserService.TenantId);
+        await _calendar.CountPresentTodayAsync(
+            _currentUserService.TenantId);
 
     var absentToday =
         totalStudents - presentToday;
@@ -197,9 +230,15 @@ public async Task<AttendanceRangeAnalyticsDto>
 
 public async Task<List<AttendanceDailyTrendDto>>
     GetMonthlyTrendAsync(
-        int month,
-        int year)
+        int? requestedMonth,
+        int? requestedYear)
 {
+    var today = requestedMonth is null || requestedYear is null
+        ? await _calendar.GetTenantTodayAsync(_currentUserService.TenantId)
+        : default;
+    var month = requestedMonth ?? today.Month;
+    var year = requestedYear ?? today.Year;
+
     var totalStudents =
         await _repository
             .GetTotalStudentsAsync(

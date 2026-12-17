@@ -159,7 +159,7 @@ public sealed class StructurePermissionMigrationTests
         await using var context = _fixture.CreateDbContext();
 
         Assert.False(context.Database.HasPendingModelChanges());
-        Assert.Equal(Migration, context.Database.GetMigrations().Last());
+        Assert.Contains(Migration, context.Database.GetMigrations());
         Assert.Empty(await context.Database.GetPendingMigrationsAsync());
     }
 

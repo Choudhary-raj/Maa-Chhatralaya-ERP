@@ -61,6 +61,11 @@ public sealed class FeeAssignmentService
             throw new BusinessRuleException("A valid owning branch is required.");
         }
 
+        if (request.AssignedAmount < 0)
+        {
+            throw new BusinessRuleException("The assigned amount cannot be negative.");
+        }
+
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             var student = await _studentRepository.GetByIdForUpdateAsync(

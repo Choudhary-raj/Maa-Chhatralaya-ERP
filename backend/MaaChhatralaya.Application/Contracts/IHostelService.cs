@@ -12,7 +12,7 @@ public interface IHostelService
 
     Task<Hostel?> GetByIdAsync(long hostelId);
 
-    Task UpdateAsync(Hostel hostel);
+    Task UpdateAsync(Hostel hostel, string? timeZone = null);
 
     Task DeactivateAsync(Hostel hostel);
 

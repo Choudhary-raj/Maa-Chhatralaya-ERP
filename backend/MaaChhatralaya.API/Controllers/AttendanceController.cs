@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 using MaaChhatralaya.API.Models;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs.Attendance;
@@ -60,12 +62,12 @@ public class AttendanceController : ControllerBase
 
     [HttpGet("date/{date}")]
     public async Task<IActionResult> GetByDate(
-        DateTime date)
+        DateTimeOffset date)
     {
         var records =
             await _attendanceService
                 .GetByDateAsync(
-                    date);
+                    ToCalendarDate(date));
 
         return Ok(
             ApiResponse<IEnumerable<Attendance>>
@@ -92,14 +94,26 @@ public async Task<IActionResult>
 [HttpGet("analytics/range")]
 public async Task<IActionResult>
     GetRangeAnalytics(
-        DateTime fromDate,
-        DateTime toDate)
+        [Required] DateTimeOffset? fromDate,
+        [Required] DateTimeOffset? toDate)
 {
+    var from = ToCalendarDate(fromDate!.Value);
+    var to = ToCalendarDate(toDate!.Value);
+
+    if (from > to)
+    {
+        ModelState.AddModelError(
+            nameof(fromDate),
+            "fromDate must not be after toDate.");
+
+        return ValidationProblem(ModelState);
+    }
+
     var analytics =
         await _attendanceService
             .GetRangeAnalyticsAsync(
-                fromDate,
-                toDate);
+                from,
+                to);
 
     return Ok(
         ApiResponse<AttendanceRangeAnalyticsDto>
@@ -114,17 +128,11 @@ public async Task<IActionResult>
         int? month,
         int? year)
 {
-    month ??=
-        DateTime.UtcNow.Month;
-
-    year ??=
-        DateTime.UtcNow.Year;
-
     var result =
         await _attendanceService
             .GetMonthlyTrendAsync(
-                month.Value,
-                year.Value);
+                month,
+                year);
 
     return Ok(
         ApiResponse<List<AttendanceDailyTrendDto>>
@@ -132,5 +140,10 @@ public async Task<IActionResult>
                 result,
                 "Monthly attendance trend retrieved successfully."));
 }
+
+// Attendance dates are calendar dates stored as midnight UTC. Keep the date exactly as
+// the caller wrote it: converting the instant to UTC first could move it to another day.
+private static DateTime ToCalendarDate(DateTimeOffset value) =>
+    DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
 
 }

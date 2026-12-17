@@ -29,9 +29,6 @@ public interface IDashboardRepository
     Task<int> GetTotalComplaintsAsync(
         long tenantId);
 
-    Task<int> GetPresentTodayCountAsync(
-        long tenantId);
-
     Task<int> GetTotalStudentsForAttendanceAsync(
         long tenantId);
 

@@ -40,7 +40,4 @@ Task<int>
 Task<int> GetTotalStudentsAsync(
     long tenantId);
 
-Task<int> GetPresentTodayAsync(
-    long tenantId);
-
 }

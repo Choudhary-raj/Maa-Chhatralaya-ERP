@@ -414,6 +414,18 @@ public sealed class SecuritySettingsIntegrationTests
     public async Task Self_demotion_revokes_the_acting_session()
     {
         await _fixture.ResetAndSeedAsync();
+        // The last active SUPER_ADMIN cannot demote itself, so keep a second one.
+        await using (var setup = _fixture.CreateDbContext())
+        {
+            var actorUser = _fixture.Data.Users["superadmin-a"];
+            setup.Users.Add(new User
+            {
+                TenantId = actorUser.TenantId, RoleId = actorUser.RoleId, Username = "second-superadmin-a",
+                FullName = "Second Super Admin", PasswordHash = actorUser.PasswordHash,
+                IsActive = true, CreatedAt = DateTime.UtcNow
+            });
+            await setup.SaveChangesAsync();
+        }
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var actor = await LoginAsync(factory, "superadmin-a", "SelfDemotion/Actor");
         using var anonymous = factory.CreateClient();

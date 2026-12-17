@@ -88,19 +88,6 @@ public async Task<int> GetTotalComplaintsAsync(
 }
 
 public async Task<int>
-    GetPresentTodayCountAsync(
-        long tenantId)
-{
-    var today = DateTime.UtcNow.Date;
-
-    return await _context.Attendances
-        .CountAsync(x =>
-            x.TenantId == tenantId &&
-            x.AttendanceDate.Date == today &&
-            x.IsPresent);
-}
-
-public async Task<int>
     GetTotalStudentsForAttendanceAsync(
         long tenantId)
 {

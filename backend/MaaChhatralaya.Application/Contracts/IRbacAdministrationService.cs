@@ -15,5 +15,6 @@ public interface IRbacAdministrationService
     Task<List<EffectivePermissionDto>> GetEffectivePermissionsAsync(long userId);
     Task AssignRoleAsync(long userId, long roleId);
     Task DeactivateUserAsync(long userId);
+    Task UpdateUserProfileAsync(long userId, string fullName, string? email, string? phone);
     Task ValidateUserCreationAsync(User user);
 }
