@@ -42,6 +42,11 @@ public class HostelConfiguration
         builder.Property(x => x.Address)
             .HasMaxLength(500);
 
+        builder.Property(x => x.TimeZone)
+            .HasMaxLength(Hostel.MaxTimeZoneLength)
+            .IsRequired()
+            .HasDefaultValue(Hostel.DefaultTimeZone);
+
         builder.Property(x => x.IsActive)
             .HasDefaultValue(true);
     }

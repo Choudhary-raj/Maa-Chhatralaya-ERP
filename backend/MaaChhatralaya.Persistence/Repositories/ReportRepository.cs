@@ -102,17 +102,4 @@ public async Task<int>
             x.TenantId == tenantId);
 }
 
-public async Task<int>
-    GetPresentTodayAsync(
-        long tenantId)
-{
-    var today = DateTime.UtcNow.Date;
-
-    return await _context.Attendances
-        .CountAsync(x =>
-            x.TenantId == tenantId &&
-            x.AttendanceDate.Date == today &&
-            x.IsPresent);
-}
-
 }

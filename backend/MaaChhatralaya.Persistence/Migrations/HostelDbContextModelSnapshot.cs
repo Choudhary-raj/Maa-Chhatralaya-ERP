@@ -548,6 +548,13 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("Asia/Kolkata");
+
                     b.HasKey("HostelId");
 
                     b.HasIndex("TenantId", "HostelCode")

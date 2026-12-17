@@ -25,7 +25,7 @@ public interface IAttendanceService
 
 Task<List<AttendanceDailyTrendDto>>
     GetMonthlyTrendAsync(
-        int month,
-        int year);
+        int? month,
+        int? year);
 
 }

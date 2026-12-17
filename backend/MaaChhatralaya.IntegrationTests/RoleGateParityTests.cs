@@ -238,11 +238,10 @@ public sealed class RoleGateParityTests(PostgresFixture fixture)
             "/api/Attendance/mark", new { StudentId = studentB, IsPresent = true, Remarks = "gate" }, NotFound);
         yield return Read("/api/Attendance/student/{studentId}", SAW,
             $"/api/Attendance/student/{studentA}", $"/api/Attendance/student/{studentB}");
-        // The dates carry "Z": without a UTC kind these two reads currently fail with 500.
-        yield return Read("/api/Attendance/date/{date}", SAW, "/api/Attendance/date/2026-01-01T00:00:00Z");
+        yield return Read("/api/Attendance/date/{date}", SAW, "/api/Attendance/date/2026-01-01");
         yield return Read("/api/Attendance/analytics/summary", SAW, "/api/Attendance/analytics/summary");
         yield return Read("/api/Attendance/analytics/range", SAW,
-            "/api/Attendance/analytics/range?fromDate=2026-01-01T00:00:00Z&toDate=2026-01-31T00:00:00Z");
+            "/api/Attendance/analytics/range?fromDate=2026-01-01&toDate=2026-01-31");
         yield return Read("/api/Attendance/analytics/monthly", SAW,
             "/api/Attendance/analytics/monthly?month=1&year=2026");
 
@@ -437,6 +436,13 @@ public sealed class RoleGateParityTests(PostgresFixture fixture)
             setup.Add(row.Item4);
             await setup.SaveChangesAsync();
             rows.Add(row);
+        }
+
+        // Link branch A so the denied attendance request would really write if its gate disappeared.
+        await using (var link = fixture.CreateDbContext())
+        {
+            await link.Branches.Where(item => item.BranchId == data.StudentA.BranchId)
+                .ExecuteUpdateAsync(set => set.SetProperty(item => item.HostelId, rows[0].Hostel.HostelId));
         }
 
         await using var context = fixture.CreateDbContext();

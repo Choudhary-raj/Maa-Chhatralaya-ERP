@@ -574,6 +574,7 @@ public sealed class RbacIntegrationTests
                 .Select(item => item.ComplaintId).SingleAsync();
         }
 
+        await _fixture.LinkBranchToHostelAsync(tenantId, _fixture.Data.StudentA.BranchId);
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users[username]);
         Assert.Equal(expectedStatus, (await client.PostAsJsonAsync("/api/Attendance/mark", new

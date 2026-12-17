@@ -64,6 +64,13 @@ public class HostelService : IHostelService
                 }
 
                 await _hostelRepository.AddAsync(hostel);
+                if (hostel.TimeZone != Hostel.DefaultTimeZone)
+                {
+                    await LogTimeZoneAsync(
+                        hostel.TenantId,
+                        hostel.HostelId,
+                        $"Hostel time zone set to {hostel.TimeZone}.");
+                }
                 await _branchRepository.AddAsync(new Branch
                 {
                     TenantId = hostel.TenantId,
@@ -144,7 +151,8 @@ public class HostelService : IHostelService
     }
 
     public async Task UpdateAsync(
-        Hostel hostel)
+        Hostel hostel,
+        string? timeZone = null)
     {
         var tenantId = GetTenantId();
         var current = await _hostelRepository.GetByIdAsync(
@@ -175,11 +183,40 @@ public class HostelService : IHostelService
             throw DuplicateHostelCodeException();
         }
 
-        if (!await _hostelRepository.UpdateAsync(hostel, tenantId))
+        await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            throw new NotFoundException("Hostel not found.");
-        }
+            // Read the stored row under lock: the tracked entity may already hold new values.
+            var stored = await _hostelRepository.GetByIdForUpdateAsync(
+                    hostel.HostelId,
+                    tenantId)
+                ?? throw new NotFoundException("Hostel not found.");
+
+            hostel.TimeZone = timeZone ?? stored.TimeZone;
+
+            if (!await _hostelRepository.UpdateAsync(hostel, tenantId))
+            {
+                throw new NotFoundException("Hostel not found.");
+            }
+
+            if (hostel.TimeZone != stored.TimeZone)
+            {
+                await LogTimeZoneAsync(
+                    tenantId,
+                    hostel.HostelId,
+                    $"Hostel time zone changed from {stored.TimeZone} to {hostel.TimeZone}.");
+            }
+        });
     }
+
+    private Task LogTimeZoneAsync(long tenantId, long hostelId, string description) =>
+        _auditLogService.LogForUserAsync(
+            _currentUserService.UserId,
+            tenantId,
+            "Hostel",
+            "TimeZone",
+            "Hostel",
+            hostelId,
+            description);
 
     public async Task DeactivateAsync(
         Hostel hostel)

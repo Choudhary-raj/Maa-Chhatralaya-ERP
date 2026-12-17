@@ -93,6 +93,60 @@ public sealed class PostgresFixture : IAsyncLifetime
         await context.SaveChangesAsync();
     }
 
+    public async Task<long> LinkBranchToHostelAsync(long tenantId, long branchId, bool hostelActive = true)
+    {
+        await using var context = CreateDbContextForTenant(tenantId);
+        var hostel = new Hostel
+        {
+            TenantId = tenantId, HostelName = $"Linked Hostel {branchId}", HostelCode = $"LINK-{branchId}",
+            Address = "x", IsActive = true, CreatedAt = DateTime.UtcNow
+        };
+        context.Hostels.Add(hostel);
+        await context.SaveChangesAsync();
+        // IsActive has a database default of true, so an inactive hostel is set after the insert.
+        await context.Hostels.Where(item => item.HostelId == hostel.HostelId)
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.IsActive, hostelActive));
+        await context.Branches.Where(item => item.BranchId == branchId && item.TenantId == tenantId)
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.HostelId, hostel.HostelId));
+        return hostel.HostelId;
+    }
+
+    /// <summary>Adds a student with their own branch, room and bed. The branch has no hostel yet.</summary>
+    public async Task<(long StudentId, long BranchId)> AddStudentAsync(long tenantId)
+    {
+        await using var context = CreateDbContextForTenant(tenantId);
+        var now = DateTime.UtcNow;
+        var branch = new Branch
+        {
+            TenantId = tenantId, BranchCode = "SECOND", BranchName = "Second", IsActive = true, CreatedAt = now
+        };
+        context.Branches.Add(branch);
+        await context.SaveChangesAsync();
+        var room = new Room
+        {
+            TenantId = tenantId, BranchId = branch.BranchId, RoomNumber = "S-1", Capacity = 1,
+            IsActive = true, CreatedAt = now
+        };
+        context.Rooms.Add(room);
+        await context.SaveChangesAsync();
+        var bed = new Bed
+        {
+            TenantId = tenantId, RoomId = room.RoomId, BedNumber = "S-1-1", IsOccupied = true,
+            IsActive = true, CreatedAt = now
+        };
+        context.Beds.Add(bed);
+        await context.SaveChangesAsync();
+        var student = new Student
+        {
+            TenantId = tenantId, StudentCode = "SECOND-1", BranchId = branch.BranchId, RoomId = room.RoomId,
+            BedId = bed.BedId, FullName = "Second Student", MobileNumber = "9000000123",
+            Email = "second@integration.test", Address = "x", IsActive = true, CreatedAt = now
+        };
+        context.Students.Add(student);
+        await context.SaveChangesAsync();
+        return (student.StudentId, branch.BranchId);
+    }
+
     public HostelDbContext CreateDbContext(string? connectionString = null)
     {
         var tenantId = Data is null ? 0 : Data.TenantA.TenantId;

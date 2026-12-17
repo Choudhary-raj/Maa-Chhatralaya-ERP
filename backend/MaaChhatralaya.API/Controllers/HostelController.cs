@@ -31,6 +31,7 @@ public class HostelController : ControllerBase
             HostelName = request.HostelName,
             HostelCode = request.HostelCode,
             Address = request.Address,
+            TimeZone = request.TimeZone ?? Hostel.DefaultTimeZone,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
@@ -84,7 +85,7 @@ public async Task<IActionResult> UpdateHostel(
     hostel.Address = request.Address;
 
     await _hostelService
-        .UpdateAsync(hostel);
+        .UpdateAsync(hostel, request.TimeZone);
 
     return Ok(
         "Hostel Updated Successfully");

@@ -63,15 +63,31 @@ public class AttendanceRepository
             x.TenantId == tenantId);
 }
 
-public async Task<int> GetPresentTodayCountAsync(
-    DateTime date,
-    long tenantId)
+public async Task<List<PresentAttendance>> GetPresentAsync(
+    long tenantId,
+    DateTime fromDate,
+    DateTime toDate)
 {
+    var from = fromDate.Date;
+    var before = toDate.Date.AddDays(1);
+
     return await _context.Attendances
-        .CountAsync(x =>
+        .Where(x =>
             x.TenantId == tenantId &&
-            x.AttendanceDate.Date == date.Date &&
-            x.IsPresent);
+            x.IsPresent &&
+            x.AttendanceDate >= from &&
+            x.AttendanceDate < before)
+        .Select(x => new PresentAttendance(
+            x.AttendanceDate,
+            _context.Students
+                .Where(student => student.TenantId == tenantId && student.StudentId == x.StudentId)
+                .Join(
+                    _context.Branches.Where(branch => branch.TenantId == tenantId),
+                    student => student.BranchId,
+                    branch => branch.BranchId,
+                    (student, branch) => branch.HostelId)
+                .FirstOrDefault()))
+        .ToListAsync();
 }
 
 public async Task<List<Attendance>>
