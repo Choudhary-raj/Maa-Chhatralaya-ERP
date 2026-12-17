@@ -98,6 +98,74 @@ public sealed class AssignmentOwnershipIntegrationTests
         Assert.False(await verify.AuditLogs.AnyAsync(item => item.ModuleName == "Fee" && item.ActionName == "Assign"));
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(-0.01)]
+    public async Task Negative_assigned_amount_is_rejected_without_writes(double amount)
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users["accountant-a"]);
+
+        var response = await AssignAsync(client, _fixture.Data.StudentA.BranchId, (decimal)amount);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await using var verify = _fixture.CreateDbContext();
+        Assert.Single(await verify.StudentFeeAssignments.ToListAsync());
+        Assert.Empty(await verify.AssignmentOwnerships.ToListAsync());
+        Assert.False(await verify.AuditLogs.AnyAsync(item => item.ModuleName == "Fee" && item.ActionName == "Assign"));
+    }
+
+    [Fact]
+    public async Task Negative_assigned_amount_does_not_break_financial_reads()
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users["superadmin-a"]);
+        var studentId = _fixture.Data.StudentA.StudentId;
+
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await AssignAsync(client, _fixture.Data.StudentA.BranchId, -1m)).StatusCode);
+
+        foreach (var path in new[]
+        {
+            "/api/Dashboard/summary",
+            "/api/Dashboard/outstanding-fees",
+            "/api/Report/fees",
+            "/api/Report/defaulters",
+            "/api/Report/branch-outstanding",
+            $"/api/Finance/student/{studentId}"
+        })
+        {
+            var read = await client.GetAsync(path);
+            Assert.True(read.StatusCode == HttpStatusCode.OK, $"{path} returned {(int)read.StatusCode}");
+        }
+
+        var payment = await client.PostAsJsonAsync("/api/FeeCollection/pay", new
+        {
+            StudentId = studentId,
+            Amount = 100m,
+            PaymentMode = "Cash",
+            Remarks = "Payment after rejected negative assignment"
+        });
+        Assert.Equal(HttpStatusCode.OK, payment.StatusCode);
+    }
+
+    [Fact]
+    public async Task Zero_assigned_amount_behaviour_is_unchanged()
+    {
+        await _fixture.ResetAndSeedAsync();
+        using var factory = new ApiFactory(_fixture.ConnectionString);
+        using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users["accountant-a"]);
+
+        var response = await AssignAsync(client, _fixture.Data.StudentA.BranchId, 0m);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var verify = _fixture.CreateDbContext();
+        Assert.Equal(2, await verify.StudentFeeAssignments.CountAsync());
+        Assert.Single(await verify.AssignmentOwnerships.ToListAsync());
+    }
+
     [Fact]
     public async Task Runtime_role_can_read_and_insert_ownership_but_cannot_mutate_it()
     {
@@ -268,13 +336,13 @@ public sealed class AssignmentOwnershipIntegrationTests
         Assert.False(await verify.AuditLogs.AnyAsync(item => item.ModuleName == "Fee" && item.ActionName == "Assign"));
     }
 
-    private Task<HttpResponseMessage> AssignAsync(HttpClient client, long branchId) =>
+    private Task<HttpResponseMessage> AssignAsync(HttpClient client, long branchId, decimal amount = 300m) =>
         client.PostAsJsonAsync("/api/FeeAssignment", new
         {
             StudentId = _fixture.Data.StudentA.StudentId,
             FeeStructureId = _fixture.Data.FeeStructureA.Id,
             BranchId = branchId,
-            AssignedAmount = 300m,
+            AssignedAmount = amount,
             DueDate = DateTime.UtcNow.AddDays(30)
         });
 

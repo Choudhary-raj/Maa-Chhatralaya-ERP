@@ -12,9 +12,13 @@ public sealed class StudentFeeAssignmentConfiguration
     public void Configure(
         EntityTypeBuilder<StudentFeeAssignment> builder)
     {
-        builder.ToTable(
-            "StudentFeeAssignments", table => table.HasCheckConstraint(
-                "CK_StudentFeeAssignments_PayableStatus", "\"PayableStatus\" BETWEEN 0 AND 4"));
+        builder.ToTable("StudentFeeAssignments", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_StudentFeeAssignments_PayableStatus", "\"PayableStatus\" BETWEEN 0 AND 4");
+            table.HasCheckConstraint(
+                "CK_StudentFeeAssignments_AssignedAmount", "\"AssignedAmount\" >= 0");
+        });
 
         builder.HasKey(
             x => x.Id);
