@@ -820,4 +820,13 @@ Later on 2026-12-17:
 - Merged as `68b0f28`: `ddc2cc7` (negative fee assignment amount), `656959e` (SUPER_ADMIN protection), `9505df5` (attendance date 500 fix, Hostel time zones, dashboard attendance figures), `1bbc01c` (one attendance record per student per day). This supersedes 'Not committed or pushed' in the E1/D1 entry above.
 - Full integration suite 801/801 on disposable databases; CI results not verified.
 - Development: 44 migrations; time zone update, attendance marking and duplicate rejection validated through the API.
-- Pending: attendance correction.
+- Pending: attendance correction. (Update 2026-12-18: completed; see below.)
+
+## PR #9 and PR #10 - Attendance Correction and Primary ADMIN - 2026-12-18
+
+- PR #9 (`3cc0b60`, merge `5ef0e83`): audited attendance correction with mandatory reason, append-only history and version-based concurrency protection.
+- PR #10 (`cf22f6c`, merge `7e7e37a`): built-in ADMIN provisioning, one Primary ADMIN per tenant with SUPER_ADMIN-only designation and history, and a tenant-safe composite foreign key.
+- A deadlock between Primary ADMIN replacement and a concurrent sign-in was reproduced in a test and fixed before merge.
+- Release build passed; 870/870 integration tests on `7e7e37a`. PR #10 validation succeeded in CI.
+- Development: 47/47 migrations; existing users and data preserved. Backup verified as readable; restore drill not performed.
+- Pending: first ADMIN user and runtime designation, account recovery decision, scoped RBAC, role-change deadlock review.

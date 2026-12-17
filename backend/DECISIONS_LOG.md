@@ -1445,7 +1445,7 @@ Decision:
 Impact: Implemented in `1bbc01c` (PR #7), migration `20261217155912_AddAttendanceDailyUniqueness`.
 
 Not decided:
-- How an incorrectly marked record is corrected (pending; no update or delete API exists).
+- How an incorrectly marked record is corrected (pending; no update or delete API exists). (Update 2026-12-18: decided; see 'Attendance Correction' dated 2026-12-18.)
 - How this rule applies to the In/Out event design of `attendance_logs` in DDS and the API Specification, which is not implemented.
 
 ## APPROVED Decision
@@ -1462,3 +1462,57 @@ Decision:
 - Existing last-ADMIN protection and cross-tenant rules are preserved.
 
 Impact: Implemented in the service layer in `656959e` (PR #7). No schema change.
+
+## APPROVED Decision
+
+Date: 2026-12-18 (recorded)
+
+Title: Attendance Correction
+
+Approved by: Raj, Product Owner
+
+Decision:
+- ADMIN and SUPER_ADMIN may correct attendance.
+- A reason is mandatory and the history is kept and audited.
+- The original attendance identity (student and date) is preserved.
+- Delegated staff correction stays disabled until Hostel/Branch scope is enforced.
+
+Impact: Implemented in PR #9 (`3cc0b60`), migration `20261217173848_AddAttendanceCorrections`.
+
+## APPROVED Decision
+
+Date: 2026-12-18 (recorded)
+
+Title: Platform Administrator, Business Administrator and Primary ADMIN
+
+Approved by: Raj, Product Owner
+
+Decision:
+- SUPER_ADMIN is the Platform Administrator. ADMIN is the customer's Business Administrator.
+- Each tenant has one designated Primary ADMIN.
+- Only a Platform SUPER_ADMIN may designate or replace it, with a mandatory reason, audit and session safety.
+- Existing users and roles are not changed by this.
+- The Hostel Manager designation and the separation of SUPER_ADMIN from tenants are deferred.
+
+Impact: Implemented in PR #10 (`cf22f6c`).
+
+Not decided:
+- How a tenant is recovered when its only ADMIN has lost access.
+
+## APPROVED Decision
+
+Date: 2026-12-18 (recorded)
+
+Title: Hostel/Branch Scoped Access Rules
+
+Approved by: Raj, Product Owner
+
+Decision:
+- WARDEN and ACCOUNTANT require an assigned scope.
+- A user has a primary role and may also hold scoped custom roles.
+- Hostel scope includes branches added later.
+- Delegated staff may correct attendance for today and the previous six Hostel-local days.
+- Only ADMIN and SUPER_ADMIN may delegate access. Floor-level scope is deferred.
+- Mappings are verified before enforcement, cross-branch escalation is blocked, new Attendance records carry a BranchId, and the branch of old records is never inferred.
+
+Impact: NOT IMPLEMENTED. No code, schema or migration for scoped access exists. Where this differs from an earlier statement that a user has a single role, this is the approved direction.

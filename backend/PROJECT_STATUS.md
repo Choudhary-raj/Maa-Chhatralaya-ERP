@@ -1075,7 +1075,7 @@ Current state (verified; supersedes earlier "current" wording where it differs):
 Open (not decided; each needs Raj's decision or approval):
 1. The business rule for moving an occupied Room from one Floor to another.
 2. Whether a Floor whose Rooms are all inactive may be deactivated (today only active Rooms block).
-3. ADMIN permission-grant coverage in Development (no ADMIN role exists there).
+3. ADMIN permission-grant coverage in Development (no ADMIN role exists there). (Update 2026-12-18: resolved; see 'Attendance Correction and Primary ADMIN - 2026-12-18'.)
 4. A full restore drill of the Wing/Floor pre-migration backup.
 5. Keeping or deactivating the Development test data (Wing 1, Floor 1, Room 1 on Floor 1).
 6. Remaining database foreign-key hardening (D3: Room → Branch and Bed → Room, a separate stream).
@@ -1145,9 +1145,42 @@ Development records:
 - The leftover validation session 33 was revoked. Other Development sessions remain active.
 
 Pending (not implemented):
-- Attendance correction: no API updates or deletes an attendance record, so a wrong mark cannot be corrected. The rule (who may correct, how history and audit are kept) is not decided.
+- Attendance correction: no API updates or deletes an attendance record, so a wrong mark cannot be corrected. The rule (who may correct, how history and audit are kept) is not decided. (Update 2026-12-18: decided, implemented and merged through PR #9.)
 
 Migration risk: the account that runs migrations must own `StudentFeeAssignments`, `Hostels` and `Attendances`. See `DEPLOYMENT_GUIDE.md`, 'PR #7 Migrations'.
+
+## Attendance Correction and Primary ADMIN - 2026-12-18
+
+This section supersedes earlier "current" statements about `main`, migration counts, test counts and pending attendance correction. Older sections are kept as history.
+
+Current state (verified):
+- `main`: `7e7e37a` (merge of PR #10; includes PR #9, merge `5ef0e83`).
+- Release build of `7e7e37a`: 0 warnings, 0 errors. Integration tests: 870/870, run locally on Windows against disposable databases. No pending EF model changes.
+- CI: the "PR Validation" run for PR #10 (`cf22f6c`) succeeded. The "PR Validation" run for PR #9 (`3cc0b60`) also succeeded. No run exists for the merge commit itself. The staging deployment workflow is disabled.
+- Development database: 47/47 migrations applied.
+- Staging and Production do not exist. Nothing here claims Production readiness.
+
+Implemented and merged:
+
+| Change | PR / commit |
+| --- | --- |
+| Audited attendance correction for ADMIN and SUPER_ADMIN | PR #9, `3cc0b60` |
+| Built-in ADMIN role provisioning and one Primary ADMIN per tenant | PR #10, `cf22f6c` |
+
+Development records:
+- `20261217173848_AddAttendanceCorrections` was applied after Raj's approval. One correction was then made on attendance record 1 (student 2) as a runtime check; correction history is permanent.
+- `20261217190709_ProvisionBuiltInAdminRole` and `20261217192750_AddTenantPrimaryAdmin` were applied after Raj's approval, in one transaction.
+- The built-in global ADMIN role now exists with 13 permission grants. No user holds it.
+- `tenants.PrimaryAdminUserId` exists and is NULL for the existing tenant. The composite foreign key to `users(TenantId, UserId)` is validated.
+- A row-by-row comparison before and after showed no existing row removed or changed (ignoring the new column). Only the ADMIN role, its grants and two migration history rows were added.
+- Backup taken before these two migrations: `maa_chhatralaya_ef_development-before-primary-admin-20261218-022909.dump` (137,693 bytes), in the maa-dev-backups folder on Raj's machine. The archive was verified as readable. A restore drill was NOT performed.
+
+Pending:
+1. Create the first ADMIN user in Development and validate Primary ADMIN designation at runtime.
+2. Decide the account recovery rule (see `TECHNICAL_DEBT.md`).
+3. Implement Hostel/Branch scoped RBAC.
+4. Review the deadlock risk in role change and deactivation.
+5. Staging and Production validation, when those environments exist.
 
 ## UserAccessScopes Foundation - 2026-12-18
 

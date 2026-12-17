@@ -992,6 +992,21 @@ Before any separately approved rollout:
 - Check for negative assigned amounts and for duplicate attendance per tenant, student and date. Either makes its migration fail; the migrations change no rows.
 - Take and verify a backup.
 
+## PR #9 and PR #10 Migrations - 2026-12-18
+
+Applied to Development only. Apply in this order:
+
+1. `20261217173848_AddAttendanceCorrections`
+2. `20261217190709_ProvisionBuiltInAdminRole`
+3. `20261217192750_AddTenantPrimaryAdmin`
+
+Before any separately approved rollout:
+- Apply them before running this version of the API: it needs the new columns and tables.
+- Verify that the migration account owns, or otherwise has the rights to alter, `Attendances`, `users` and `tenants`, can write `system_roles` and grants, and can grant privileges to `maa_chhatralaya_app`. In Development these migrations ran as `postgres`.
+- `ProvisionBuiltInAdminRole` stops if a global role uses the code ADMIN without being the built-in role. Review that role first.
+- Take and verify a backup, and prefer a restore drill.
+- Rollback: the attendance correction and Primary ADMIN migrations refuse to roll back once corrections or designations exist. The ADMIN provisioning rollback deliberately keeps the role.
+
 ## UserAccessScopes Migration - 2026-12-18
 
 Migration `20261218054418_AddUserAccessScopes` is generated and tested only on disposable PostgreSQL databases. It is **NOT applied to Development** (47 migrations, no `UserAccessScopes` table, verified read-only on 2026-12-18) or any other database, and the code is uncommitted on `feature/user-access-scopes`. Applying it needs separate approval. Decision: 'Hostel/Branch Scoped Access Rules' (2026-12-18), on the unpushed `docs/sync-main-20261218` branch.

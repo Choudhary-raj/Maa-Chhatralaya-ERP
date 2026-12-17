@@ -1037,10 +1037,35 @@ Attendance:
 - Marking requires the student's Branch to be linked to an active Hostel (409 otherwise).
 - Date inputs keep the calendar date as written; an offset does not move it to another day.
 - Duplicates are rejected with 409 by a service check, and by the unique index `UX_Attendances_TenantId_StudentId_Date` for concurrent requests.
-- There is no attendance correction API (pending).
+- There is no attendance correction API (pending). (Update 2026-12-18: added; see 'Attendance Correction (as of 2026-12-18)'.)
 
 SUPER_ADMIN protection:
 - Enforced in the RBAC service: only a SUPER_ADMIN may change a SUPER_ADMIN user, and the last active SUPER_ADMIN of a tenant cannot be removed. User profile updates pass through the same check.
+
+## Attendance Correction (as of 2026-12-18)
+
+Status: implemented and merged through PR #9 (`3cc0b60`).
+
+- API: `POST` and `GET /api/Attendance/{attendanceId}/corrections`, permissions `attendance.correct` and `attendance.correction.view`.
+- Only the built-in ADMIN and SUPER_ADMIN roles may use it. They hold both permissions by definition; a grant to another role does not enable it while delegation is disabled.
+- A reason and the expected record version are required. A stale version, or a concurrent correction, returns 409.
+- Student, attendance date and creation time never change. Only presence and remarks can.
+- `AttendanceCorrections` rows are append-only (database trigger). The record update, history row and audit entry commit together.
+- The stored Hostel and time zone are those at correction time, not necessarily those at marking time.
+
+## Primary ADMIN (as of 2026-12-18)
+
+Status: implemented and merged through PR #10 (`cf22f6c`).
+
+- `Tenant.PrimaryAdminUserId` is nullable. A composite foreign key to `users(TenantId, UserId)` prevents pointing at another tenant's user.
+- The pointer is a designation only; it grants no permission.
+- API (SUPER_ADMIN only): `GET` and `PUT /api/Tenant/{tenantId}/primary-admin`, and `GET .../primary-admin/history`.
+- The target must be an active built-in ADMIN of that tenant. A reason is required. `ExpectedPrimaryAdminUserId` stops one caller silently overwriting another.
+- The change, revocation of the previous Primary ADMIN's sessions and refresh tokens, and the audit entry commit in one transaction. The previous user keeps their role and can sign in again.
+- A designated user cannot be deactivated or moved off ADMIN until replaced.
+- Designation locks the tenant row with `FOR NO KEY UPDATE`, so that it does not deadlock with a sign-in.
+- The history response holds only the designation actions of the requested tenant.
+- The migration `ProvisionBuiltInAdminRole` creates the global ADMIN role only when it is absent, with 13 grants; an existing ADMIN role is left unchanged.
 
 ## User Access Scopes Foundation (as of 2026-12-18)
 
