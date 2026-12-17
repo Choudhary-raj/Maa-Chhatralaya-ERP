@@ -32,6 +32,11 @@ public sealed class RbacAdministrationRepository(HostelDbContext context) : IRba
             item.Role != null && item.Role.TenantId == null &&
             item.Role.IsSystemRole && item.Role.RoleCode == "ADMIN");
 
+    public Task<int> CountActiveSuperAdminsAsync(long tenantId) =>
+        context.Users.CountAsync(item => item.TenantId == tenantId && item.IsActive &&
+            item.Role != null && item.Role.TenantId == null &&
+            item.Role.IsSystemRole && item.Role.RoleCode == "SUPER_ADMIN");
+
     public Task<List<PermissionDefinition>> GetDefinitionsAsync() =>
         context.PermissionDefinitions.AsNoTracking().OrderBy(item => item.Code).ToListAsync();
 

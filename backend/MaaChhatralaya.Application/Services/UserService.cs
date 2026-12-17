@@ -204,7 +204,7 @@ public async Task<User?> LoginAsync(
 
     public async Task UpdateAsync(User user)
     {
-        await _userRepository.UpdateAsync(user);
+        await _rbac.UpdateUserProfileAsync(user.UserId, user.FullName, user.Email, user.Phone);
     }
 
     public async Task DeactivateAsync(User user)
