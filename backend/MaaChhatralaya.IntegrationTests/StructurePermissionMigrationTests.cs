@@ -175,7 +175,7 @@ public sealed class StructurePermissionMigrationTests
             """);
         Assert.Equal(ApprovedCodes.Order(StringComparer.Ordinal), catalog);
         Assert.Equal(
-            ["13"],
+            ["15"],
             await QueryAsync(connectionString, "SELECT count(*) FROM \"PermissionDefinitions\""));
 
         var grants = await QueryAsync(
@@ -199,7 +199,7 @@ public sealed class StructurePermissionMigrationTests
             """
             SELECT "RoleId"::text || '|' || "PermissionCode"
             FROM "RolePermissionGrants"
-            WHERE "PermissionCode" NOT LIKE 'structure.%'
+            WHERE "PermissionCode" NOT LIKE 'structure.%' AND "PermissionCode" NOT LIKE 'attendance.%'
             ORDER BY "RoleId", "PermissionCode"
             """);
         Assert.Equal(existingGrants, preserved);

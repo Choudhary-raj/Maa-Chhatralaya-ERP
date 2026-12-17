@@ -311,7 +311,9 @@ builder.Services
             PermissionCodes.ManageRoles,
             policy => policy.RequireAuthenticatedUser().AddRequirements(
                 new MaaChhatralaya.API.Authorization.PermissionRequirement(PermissionCodes.ManageRoles)));
-        foreach (var permission in PermissionCodes.StructurePermissions)
+        foreach (var permission in PermissionCodes.StructurePermissions
+            .Append(PermissionCodes.CorrectAttendance)
+            .Append(PermissionCodes.ViewAttendanceCorrections))
         {
             options.AddPolicy(
                 permission,

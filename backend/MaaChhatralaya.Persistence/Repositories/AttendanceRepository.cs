@@ -5,6 +5,7 @@ using MaaChhatralaya.Application.Common.Exceptions;
 
 using MaaChhatralaya.Domain.Entities;
 using MaaChhatralaya.Domain.Interfaces;
+using MaaChhatralaya.Persistence.Configurations;
 using MaaChhatralaya.Persistence.Contexts;
 
 namespace MaaChhatralaya.Persistence.Repositories;
@@ -30,6 +31,20 @@ public class AttendanceRepository
         await _context.Attendances
             .AddAsync(attendance);
     }
+
+    public Task<Attendance?> GetByIdAsync(long attendanceId, long tenantId) =>
+        _context.Attendances.SingleOrDefaultAsync(
+            x => x.AttendanceId == attendanceId && x.TenantId == tenantId);
+
+    public async Task AddCorrectionAsync(AttendanceCorrection correction) =>
+        await _context.Set<AttendanceCorrection>().AddAsync(correction);
+
+    public Task<List<AttendanceCorrection>> GetCorrectionsAsync(long tenantId, long attendanceId) =>
+        _context.Set<AttendanceCorrection>()
+            .AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.AttendanceId == attendanceId)
+            .OrderBy(x => x.Version)
+            .ToListAsync();
 
     public async Task<List<Attendance>>
         GetByStudentIdAsync(
@@ -74,6 +89,20 @@ public class AttendanceRepository
         try
         {
             await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new BusinessRuleException(IAttendanceRepository.VersionConflictMessage);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: AttendanceCorrectionConfiguration.VersionIndex
+            })
+        {
+            // A concurrent correction produced the same version first.
+            throw new BusinessRuleException(IAttendanceRepository.VersionConflictMessage);
         }
         catch (DbUpdateException exception)
             when (exception.InnerException is PostgresException

@@ -22,6 +22,15 @@ public interface IAttendanceRepository
             DateTime date,
             long tenantId);
 
+    const string VersionConflictMessage =
+        "The attendance record has changed since it was read. Reload it and try again.";
+
+    Task<Attendance?> GetByIdAsync(long attendanceId, long tenantId);
+
+    Task AddCorrectionAsync(AttendanceCorrection correction);
+
+    Task<List<AttendanceCorrection>> GetCorrectionsAsync(long tenantId, long attendanceId);
+
     /// <summary>Whether the student already has a record for this calendar date.</summary>
     Task<bool> ExistsForDateAsync(
         long tenantId,

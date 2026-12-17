@@ -164,8 +164,10 @@ public sealed class RbacAdministrationService(
     public async Task<List<EffectivePermissionDto>> GetRolePermissionsAsync(long roleId)
     {
         await RequireManagerAsync();
-        _ = await GetRoleAsync(roleId);
-        return ToPermissions(await repository.GetEffectiveGrantsAsync(currentUser.TenantId, roleId));
+        var role = await GetRoleAsync(roleId);
+        var grants = await repository.GetEffectiveGrantsAsync(currentUser.TenantId, roleId);
+        // Stored grants stay listed for other roles so that they can still be seen and revoked.
+        return ToPermissions(IsBuiltInOwner(role) ? grants.Concat(BuiltInGrants(role)) : grants);
     }
 
     public async Task SetRolePermissionAsync(long roleId, string code, bool grant)
@@ -215,7 +217,13 @@ public sealed class RbacAdministrationService(
         {
             throw new BusinessRuleException("User role is not valid for this tenant.");
         }
-        return ToPermissions(await repository.GetEffectiveGrantsAsync(actor.TenantId, user.RoleId));
+        // What the user can actually use: the correction permissions follow the built-in role,
+        // never a grant row, while delegation is disabled.
+        var grants = (await repository.GetEffectiveGrantsAsync(actor.TenantId, user.RoleId))
+            .Where(item => !PermissionCodes.BuiltInOwnerPermissions.Contains(item.PermissionCode));
+        return ToPermissions(user.IsActive && IsBuiltInOwner(user.Role)
+            ? grants.Concat(BuiltInGrants(user.Role))
+            : grants);
     }
 
     public async Task AssignRoleAsync(long userId, long roleId)
@@ -405,6 +413,13 @@ public sealed class RbacAdministrationService(
 
     private static bool IsSuperAdmin(User user) =>
         user.Role is { TenantId: null, IsSystemRole: true, RoleCode: "SUPER_ADMIN" };
+
+    private static bool IsBuiltInOwner(SystemRole role) =>
+        role is { TenantId: null, IsSystemRole: true, RoleCode: "ADMIN" or "SUPER_ADMIN" };
+
+    private static IEnumerable<RolePermissionGrant> BuiltInGrants(SystemRole role) =>
+        PermissionCodes.BuiltInOwnerPermissions.Select(code =>
+            new RolePermissionGrant { RoleId = role.RoleId, PermissionCode = code });
 
     private static List<EffectivePermissionDto> ToPermissions(IEnumerable<RolePermissionGrant> grants) =>
         grants.GroupBy(item => item.PermissionCode, StringComparer.Ordinal)

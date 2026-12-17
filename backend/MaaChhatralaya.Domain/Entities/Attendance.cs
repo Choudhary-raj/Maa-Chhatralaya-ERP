@@ -16,4 +16,7 @@ public class Attendance
         = string.Empty;
 
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>0 as marked; each correction adds 1.</summary>
+    public int Version { get; set; }
 }

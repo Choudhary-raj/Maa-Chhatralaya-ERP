@@ -418,7 +418,7 @@ public sealed class FeeCollectionTenantIsolationTests
             .Where(item => item.PermissionCode == "rbac.roles.manage")
             .OrderBy(item => item.RoleId).Select(item => item.RoleId).ToListAsync();
         Assert.Equal(new long[] { 11, 12 }, managementRoles);
-        Assert.Equal(13, await context.PermissionDefinitions.CountAsync());
+        Assert.Equal(15, await context.PermissionDefinitions.CountAsync());
 
         await context.Database.ExecuteSqlRawAsync(
             """

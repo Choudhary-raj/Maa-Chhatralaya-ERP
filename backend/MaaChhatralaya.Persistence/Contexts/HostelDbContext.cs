@@ -52,6 +52,13 @@ public class HostelDbContext : DbContext
                 CurrentTenantId > 0 &&
                 entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<Attendance>()
+            .Property(entity => entity.Version)
+            .IsConcurrencyToken();
+        modelBuilder.Entity<AttendanceCorrection>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Attendance>()
             .HasQueryFilter(entity =>
                 CurrentTenantId > 0 &&
                 entity.TenantId == CurrentTenantId);
@@ -189,6 +196,8 @@ public DbSet<StudentFeeAssignment>
 public DbSet<FeeStructure> FeeStructures { get; set; }
 
 public DbSet<Attendance> Attendances { get; set; }
+
+public DbSet<AttendanceCorrection> AttendanceCorrections => Set<AttendanceCorrection>();
 
 public DbSet<Visitor> Visitors { get; set; }
 

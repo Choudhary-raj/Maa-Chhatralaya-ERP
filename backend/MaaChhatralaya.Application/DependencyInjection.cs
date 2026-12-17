@@ -108,6 +108,7 @@ public static class DependencyInjection
         services.AddScoped<
             IAttendanceService,
             AttendanceService>();
+        services.AddScoped<IAttendanceCorrectionService, AttendanceCorrectionService>();
 
         services.AddScoped<
             IVisitorService,
