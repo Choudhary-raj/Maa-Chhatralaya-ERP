@@ -33,6 +33,8 @@ export function StaffDirectoryPage() {
       baseRole: newBaseRole,
       customRoleName: newRoleTitle.trim() || undefined,
       phone: '9822000000',
+      status: 'ACTIVE',
+      payroll: { monthlySalary: 0, attendanceDays: 30, advanceTaken: 0, deduction: 0 },
       permissions: { ...DEFAULT_ROLE_PERMISSIONS[newBaseRole] },
       scope: { branchIds: ['branch-main'], floorAssignments: [], routeIds: [] },
     };

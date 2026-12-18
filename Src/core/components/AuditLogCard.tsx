@@ -19,6 +19,9 @@ const CATEGORY_BADGE_STYLES: Record<AuditCategory, string> = {
   SAAS_TOGGLE: 'bg-slate-200 text-slate-800',
   PENALTY_RULE: 'bg-orange-100 text-orange-800',
   SUPPORT_ACCESS: 'bg-fuchsia-100 text-fuchsia-800',
+  STAFF_GOVERNANCE: 'bg-teal-100 text-teal-800',
+  DISCIPLINE_REPAIR: 'bg-yellow-100 text-yellow-800',
+  EXPORT: 'bg-cyan-100 text-cyan-800',
 };
 
 /**
