@@ -1,6 +1,9 @@
+import { AuthProvider, useAuth } from './core/auth/AuthContext';
+import { LoginPage } from './modules/auth/LoginPage';
 import { AppSessionProvider, useAppSession } from './core/context/AppSessionContext';
 import { canAccessModule } from './core/permissions/evaluateAccess';
 import { AppShell } from './layouts/AppShell';
+import { ErpShell } from './layouts/ErpShell';
 import { SandboxOverview } from './modules/SandboxOverview';
 import { RunnerRouteStub } from './modules/delivery/RunnerRouteStub';
 import { MessKitchenStub } from './modules/mess/MessKitchenStub';
@@ -54,13 +57,35 @@ function ActiveModuleRenderer() {
   }
 }
 
-export function App() {
+/** The original prototype (mock data and role simulator), kept intact. Not part of the real ERP. */
+function SandboxApp() {
   return (
     <AppSessionProvider>
       <AppShell>
         <ActiveModuleRenderer />
       </AppShell>
     </AppSessionProvider>
+  );
+}
+
+/** Development builds only: open the prototype at /#sandbox (still requires sign-in). Never in production. */
+export function isSandboxRequested(): boolean {
+  return import.meta.env.DEV && window.location.hash === '#sandbox';
+}
+
+function AuthenticatedApp() {
+  const { status } = useAuth();
+  if (status !== 'authenticated') {
+    return <LoginPage />;
+  }
+  return isSandboxRequested() ? <SandboxApp /> : <ErpShell />;
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AuthenticatedApp />
+    </AuthProvider>
   );
 }
 

@@ -15,12 +15,14 @@ public interface IAttendanceRepository
     Task<List<Attendance>>
         GetByStudentIdAsync(
             long studentId,
-            long tenantId);
+            long tenantId,
+            long? branchId = null);
 
     Task<List<Attendance>>
         GetByDateAsync(
             DateTime date,
-            long tenantId);
+            long tenantId,
+            long? branchId = null);
 
     const string VersionConflictMessage =
         "The attendance record has changed since it was read. Reload it and try again.";
@@ -52,12 +54,14 @@ Task<List<PresentAttendance>> GetPresentAsync(
     GetByDateRangeAsync(
         DateTime fromDate,
         DateTime toDate,
-        long tenantId);
+        long tenantId,
+        long? branchId = null);
 
 Task<List<Attendance>>
     GetMonthlyAttendanceAsync(
         int month,
         int year,
-        long tenantId);
+        long tenantId,
+        long? branchId = null);
 
 }

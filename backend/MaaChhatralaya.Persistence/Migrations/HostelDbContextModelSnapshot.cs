@@ -66,6 +66,9 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.Property<DateTime>("AttendanceDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long?>("BranchId")
+                        .HasColumnType("bigint");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -87,6 +90,8 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("AttendanceId");
+
+                    b.HasIndex("TenantId", "BranchId");
 
                     b.ToTable("Attendances");
                 });
@@ -347,6 +352,14 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("AllocationId");
+
+                    b.HasIndex(new[] { "BedId" }, "UX_BedAllocations_Bed_Active")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = TRUE");
+
+                    b.HasIndex(new[] { "StudentId" }, "UX_BedAllocations_Student_Active")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = TRUE");
 
                     b.ToTable("BedAllocations");
                 });
@@ -1512,6 +1525,71 @@ namespace MaaChhatralaya.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.UserAccessScope", b =>
+                {
+                    b.Property<long>("UserAccessScopeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("UserAccessScopeId"));
+
+                    b.Property<long?>("BranchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("GrantedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("GrantedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("HostelId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("RevokedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("RoleId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("UserAccessScopeId");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "GrantedByUserId");
+
+                    b.HasIndex("TenantId", "HostelId");
+
+                    b.HasIndex("TenantId", "RevokedByUserId");
+
+                    b.HasIndex("TenantId", "UserId", "RoleId", "BranchId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_UserAccessScopes_ActiveBranch")
+                        .HasFilter("\"BranchId\" IS NOT NULL AND \"RevokedAtUtc\" IS NULL");
+
+                    b.HasIndex("TenantId", "UserId", "RoleId", "HostelId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_UserAccessScopes_ActiveHostel")
+                        .HasFilter("\"HostelId\" IS NOT NULL AND \"RevokedAtUtc\" IS NULL");
+
+                    b.ToTable("UserAccessScopes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserAccessScopes_ExactlyOneTarget", "num_nonnulls(\"HostelId\", \"BranchId\") = 1");
+
+                            t.HasCheckConstraint("CK_UserAccessScopes_Revocation", "(\"RevokedAtUtc\" IS NULL AND \"RevokedByUserId\" IS NULL) OR (\"RevokedAtUtc\" IS NOT NULL AND \"RevokedByUserId\" IS NOT NULL AND \"RevokedAtUtc\" >= \"GrantedAtUtc\")");
+                        });
+                });
+
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.UserSession", b =>
                 {
                     b.Property<long>("UserSessionId")
@@ -1674,6 +1752,15 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.Attendance", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BranchId")
+                        .HasPrincipalKey("TenantId", "BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.AttendanceCorrection", b =>
@@ -1882,6 +1969,47 @@ namespace MaaChhatralaya.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("MaaChhatralaya.Domain.Entities.UserAccessScope", b =>
+                {
+                    b.HasOne("MaaChhatralaya.Domain.Entities.SystemRole", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BranchId")
+                        .HasPrincipalKey("TenantId", "BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "GrantedByUserId")
+                        .HasPrincipalKey("TenantId", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.Hostel", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "HostelId")
+                        .HasPrincipalKey("TenantId", "HostelId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RevokedByUserId")
+                        .HasPrincipalKey("TenantId", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MaaChhatralaya.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UserId")
+                        .HasPrincipalKey("TenantId", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MaaChhatralaya.Domain.Entities.UserSession", b =>

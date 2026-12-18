@@ -345,6 +345,8 @@ public sealed class BedAllocationConcurrencyTests
         var (otherStudentId, _) = await AddStudentAndBedAsync();
         var bedId = _fixture.Data.AvailableBedA.BedId;
         var studentId = _fixture.Data.StudentA.StudentId;
+        // Legacy corruption the indexes now prevent: seed it to keep exercising the defensive check.
+        await _fixture.AllowDuplicateActiveAllocationsAsync();
         await using (var context = _fixture.CreateDbContext())
         {
             context.BedAllocations.AddRange(

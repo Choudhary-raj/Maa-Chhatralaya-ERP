@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
 
 using MaaChhatralaya.API.Models;
+using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs.Students;
+using MaaChhatralaya.Application.Services;
 using MaaChhatralaya.Domain.Entities;
 
 namespace MaaChhatralaya.API.Controllers;
@@ -133,6 +135,29 @@ public class StudentController : ControllerBase
 
         return Ok(ApiResponse<Student>.SuccessResponse(
             student, "Student retrieved successfully."));
+    }
+
+    [Authorize(Policy = PermissionCodes.ViewStudents)]
+    [HttpGet("list")]
+    [EndpointSummary("List the tenant's students, one page at a time")]
+    [EndpointDescription("Authorized by the student.view permission. Tenant-wide: branchId only narrows the list, it is NOT an access restriction, because Hostel/Branch scoped access is not enforced yet. Search matches part of the full name or student code (case-insensitive). Results are ordered by StudentCode then StudentId. Contact data (mobile, email, address) is never returned.")]
+    [ProducesResponseType(typeof(ApiResponse<StudentListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> List(
+        [FromServices] IStudentListService studentListService,
+        [Range(1, StudentListService.MaxPage)] int page = 1,
+        [Range(1, StudentListService.MaxPageSize)] int pageSize = 25,
+        [StringLength(StudentListService.MaxSearchLength)] string? search = null,
+        [Range(typeof(long), "1", "9223372036854775807")] long? branchId = null,
+        bool? isActive = null)
+    {
+        var response = await studentListService.GetPageAsync(
+            search, branchId, isActive, page, pageSize);
+
+        return Ok(ApiResponse<StudentListResponse>.SuccessResponse(
+            response, "Students retrieved successfully."));
     }
 
     [Authorize(Roles = "SUPER_ADMIN,ADMIN,ACCOUNTANT,WARDEN")]

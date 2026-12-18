@@ -111,7 +111,7 @@ public class BedAllocationRepository
 
     public async Task SaveChangesAsync()
     {
-        await _context.SaveChangesAsync();
+        await BedAllocationConflicts.SaveAsync(_context);
     }
     public async Task<BedAllocation?> GetByIdAsync(
         long allocationId,

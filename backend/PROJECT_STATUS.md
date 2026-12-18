@@ -1148,3 +1148,257 @@ Pending (not implemented):
 - Attendance correction: no API updates or deletes an attendance record, so a wrong mark cannot be corrected. The rule (who may correct, how history and audit are kept) is not decided.
 
 Migration risk: the account that runs migrations must own `StudentFeeAssignments`, `Hostels` and `Attendances`. See `DEPLOYMENT_GUIDE.md`, 'PR #7 Migrations'.
+
+## UserAccessScopes Foundation - 2026-12-18
+
+This section adds to, and does not replace, earlier statements. Decision: 'Hostel/Branch Scoped Access Rules' (2026-12-18). That entry is recorded in `DECISIONS_LOG.md` on the local, unpushed branch `docs/sync-main-20261218` and is not yet on `main`. `DECISIONS_LOG.md` is not changed here.
+
+Branch `feature/user-access-scopes`, cut from `origin/main` `7e7e37a`. All changes below are uncommitted: not committed, pushed, merged or reviewed in a PR.
+
+| Item | Status |
+| --- | --- |
+| Table `UserAccessScopes` and migration `20261218054418_AddUserAccessScopes` | Implemented and validated on disposable Testcontainers databases only |
+| Management API `api/AccessScopes` (list, assign, revoke) and read-only `GET api/AccessScopes/readiness` | Implemented and validated |
+| Audit of assign and revoke (module `RBAC`, written in the same transaction as the change) | Implemented and validated |
+| `RoleGateParityTests` | Four gates added; pinned gate count raised from 104 to 108; no existing expectation changed |
+| Scope enforcement | **NOT implemented** |
+| Staff attendance-correction delegation | **Disabled** |
+| Migration applied to Development | **NOT applied** |
+
+Validation (local, Windows, disposable databases):
+- Release build: 0 warnings, 0 errors.
+- Integration tests: **907/907 passed** (870 baseline on `7e7e37a`, plus 14 schema tests and 23 API tests). Final run, after the parity-test update.
+- EF: no pending model changes.
+- Development database (`maa_chhatralaya_ef_development`), checked read-only before and after: unchanged. 47 migrations, no `UserAccessScopes` table, identical schema fingerprint, same audit-log, user and role-grant counts.
+- Code review: no critical issues; minor findings are in `TECHNICAL_DEBT.md`, 'UserAccessScopes Review Follow-up - 2026-12-18'.
+- CI has not run for this work. Staging and Production do not exist; nothing here claims Production readiness.
+
+What the foundation does: an ADMIN or SUPER_ADMIN records that a user holds a role over one Hostel or one Branch, can list and revoke those records, and can read which eligible users still have no scope. It records data only.
+
+What it does not do:
+- **Enforcement is not implemented.** Nothing reads the table to allow or deny a request. WARDEN and ACCOUNTANT access is exactly as before, and the readiness response always reports `scopesEnforced: false`.
+- **Staff correction delegation stays disabled.** Attendance correction remains limited to the built-in ADMIN and SUPER_ADMIN roles.
+- JWT, the RBAC services, permission definitions and existing role gates are unchanged. No permission code was added, so scope management cannot be delegated.
+- Legacy Staff records are never used to infer a mapping. No Staff, attendance or finance record is read or changed.
+- Floor scope, Finance scope and stale-scope cleanup after a primary-role change are not built.
+
+Pending, in order, each needing its own go-ahead:
+1. Review and commit the schema and API work and this documentation.
+2. Merge `docs/sync-main-20261218` so `main` records the approved decision.
+3. Apply the migration to Development, only after separate approval and a verified backup. See `DEPLOYMENT_GUIDE.md`, 'UserAccessScopes Migration - 2026-12-18'.
+4. Create and verify real scope mappings before any enforcement is designed.
+
+## UserAccessScopes Clock-Skew Fix - 2026-12-18
+
+This section supersedes the latest test count in 'UserAccessScopes Foundation - 2026-12-18' (907/907). That record is kept as history. The branch is still uncommitted and unpushed.
+
+Fix (validated): revoking an access scope now stores `RevokedAtUtc` as the later of the current time and `GrantedAtUtc`. Previously a revoke handled by an instance whose clock lagged the grant would have failed `CK_UserAccessScopes_Revocation` and returned 500 instead of a normal result. No migration or schema change; no approved business rule changed. The fix is in `AccessScopeService.RevokeAsync`; revocation history, the audit entry, the 409 on a second revoke and tenant isolation are unchanged.
+
+Validation (local, Windows, disposable Testcontainers databases only):
+- Release build: 0 warnings, 0 errors.
+- Three regression tests were added: a lagging clock still revokes with the stored revoke time equal to the grant time, a second revoke then returns 409 with either clock, and the row and audit history are preserved; a lagging clock with a failing audit service rolls the revocation back completely; a lagging clock cannot revoke another tenant's scope (404).
+- Before the fix was restored, the skew test failed (500 instead of 200), which confirms it detects the bug.
+- Targeted tests (access-scope API, schema and role-gate parity): **46/46 passed**.
+- Full integration suite: **910/910 passed** (907 + 3 new tests). This is the latest count.
+- EF: no pending model changes. `git diff --check` is clean.
+- Development database (`maa_chhatralaya_ef_development`), checked read-only after the work: **unchanged**. 47 migrations, no `UserAccessScopes` table, identical schema fingerprint, same audit-log count.
+
+Unchanged status:
+- **Scope enforcement is NOT implemented.** Nothing reads the table to allow or deny access.
+- **Staff attendance-correction delegation stays disabled.**
+- The migration `20261218054418_AddUserAccessScopes` is **NOT applied to Development**.
+- CI has not run for this work.
+
+## UserAccessScopes Stale-Token Validation - 2026-12-18
+
+This section supersedes the latest test count in 'UserAccessScopes Clock-Skew Fix - 2026-12-18' (910/910). Earlier counts (907/907, 910/910) are kept as history. The branch is still uncommitted and unpushed.
+
+Result: **stale-token validation PASS. No production code defect was found**; only tests were added. No migration or schema change.
+
+Scenarios (a JWT issued while the caller was a valid owner, then the database changed without revoking the session):
+- ADMIN demoted to WARDEN: list, readiness, assign to a Hostel, assign to a Branch and revoke all return 403.
+- Token role differs from the current database role, including a swap between the two owner roles (ADMIN to SUPER_ADMIN, and SUPER_ADMIN to ADMIN): 403 on every operation.
+- Owner deactivated, directly in the database or through the API: 401 on every operation, because session validation refuses a deactivated user before the service runs. For the API case a second ADMIN was used, since the existing last-admin protection blocks deactivating the only ADMIN (409).
+- Another tenant's owner: 404 on assign (Hostel and Branch) and revoke against tenant A data, and an empty list.
+- Every denied case was compared before and after: no scope row (including revocation columns) and no audit entry changed.
+- Controls: the same token works before the change, and a restored user with a fresh token works again.
+
+Validation (local, Windows, disposable Testcontainers databases only):
+- Release build: 0 warnings, 0 errors.
+- Targeted tests (access-scope API, schema and role-gate parity): **54/54 passed**.
+- Full integration suite: **918/918 passed** (910 + 8 new test cases: one four-case theory and four single tests). This is the latest count.
+- EF: no pending model changes. `git diff --check` is clean.
+- Development database (`maa_chhatralaya_ef_development`), checked read-only: **unchanged**. 47 migrations, no `UserAccessScopes` table, identical schema fingerprint, same audit-log count.
+
+Coverage note: temporarily removing the service's token-role-match check failed 2 tests, so that check is covered. Temporarily removing the active-user and built-in-owner-role checks failed none: over HTTP a demotion always changes the role id and deactivation is stopped earlier by session validation, so those two service checks are defense in depth that HTTP tests cannot reach. A direct unit test would be needed and has not been written. The service code was restored unchanged.
+
+Unchanged status:
+- **Scope enforcement is NOT implemented.** Nothing reads the table to allow or deny access.
+- **Staff attendance-correction delegation stays disabled.**
+- The migration `20261218054418_AddUserAccessScopes` is **NOT applied to Development**.
+- CI has not run for this work.
+
+## UserAccessScopes Concurrency Validation - 2026-12-18
+
+This section supersedes the latest test count in 'UserAccessScopes Stale-Token Validation - 2026-12-18' (918/918). Earlier counts (907/907, 910/910, 918/918) are kept as history. The branch is still uncommitted and unpushed.
+
+Result: **one real defect was confirmed and fixed.** No migration or schema change; no approved business rule changed.
+
+Confirmed defect: assigning a scope checked that the target Hostel or Branch was active but did not lock it. Hostel and Branch deactivation lock only their own rows, not the tenant lock, so a deactivation could commit between that check and the insert and leave an active scope on an inactive Hostel or Branch. Three tests demonstrated it (Hostel, Branch, and a Branch deactivated by its Hostel's cascade): the assignment finished instead of waiting for the competing deactivation.
+
+Fix: `AccessScopeService.AssignAsync` now loads the Hostel or Branch with the existing row-lock lookup (`GetByIdForUpdateAsync`) that Hostel and Branch deactivation use. A competing deactivation either finishes first, so the assignment gets 409, or waits until the assignment commits. The lock is taken after the tenant lock and on a single row, so it adds no lock-order cycle with the existing deactivation paths.
+
+Race validation (deterministic: a competing change is held uncommitted in a separate transaction, the assignment is sent, then the change commits):
+- Target's role changed, target deactivated: the assignment waits for the tenant lock, then returns 409.
+- Actor demoted: waits, then 403. Actor deactivated mid-request: waits, then 403 (session validation had already passed when the request began, so the service recheck refuses it). This shows that recheck is reachable in a race.
+- Hostel, Branch and cascade deactivation: the assignment waits, then returns 409.
+- Every denied case left zero scope rows and zero scope audit entries.
+- Mixed load: 4 rounds of 6 simultaneous assignments racing a role change or a user deactivation returned only 200 or 409, with no 500s or deadlocks. The scope-row count equalled the successful assignments and the matching audit entries; every row was for the role held when the assignment ran, and no target was duplicated.
+- Tenant isolation: with tenant A's lock held, tenant B's requests finished promptly (404 on A's data, an empty list) and A's own assignment stayed queued, then completed when the lock was released. Only tenant A's data and audit changed.
+
+Validation (local, Windows, disposable Testcontainers databases only):
+- Release build: 0 warnings, 0 errors.
+- New tests: 9 cases (a four-case role-change and deactivation theory, a three-case Hostel and Branch theory, the mixed-load test and the tenant-isolation test), run 3 more times with no flakes.
+- Targeted tests (access-scope API, schema, role-gate parity, Hostel and Branch): **297/297 passed**.
+- Full integration suite: **927/927 passed** (918 + 9 new test cases). This is the latest count.
+- EF: no pending model changes. `git diff --check` is clean.
+- Development database (`maa_chhatralaya_ef_development`), checked read-only: **unchanged**. 47 migrations, no `UserAccessScopes` table, identical schema fingerprint, same audit-log count.
+
+Unchanged status:
+- **Scope enforcement is NOT implemented.** Nothing reads the table to allow or deny access.
+- **Staff attendance-correction delegation stays disabled.**
+- The migration `20261218054418_AddUserAccessScopes` is **NOT applied to Development**.
+- CI has not run for this work.
+
+## UserAccessScopes Owner-Role Guard Validation - 2026-12-18
+
+This section supersedes the latest test count in 'UserAccessScopes Concurrency Validation - 2026-12-18' (927/927). Earlier counts (907/907, 910/910, 918/918, 927/927) are kept as history. The branch is still uncommitted and unpushed.
+
+Result: **owner-role guard validation PASS. No production code defect was found**; only tests were added. No migration or schema change.
+
+The guard (`AccessScopeService.RequireOwnerAsync`) accepts only an active user whose role id matches the token and whose role is the shared system role coded ADMIN or SUPER_ADMIN. It was tested directly on the real service against a real database (new file `AccessScopeOwnerGuardTests.cs`), with the caller's claims built to match the database exactly, so only the role definition and the active flag remained for the service to judge. HTTP tests cannot reach those cases.
+
+Refused on assign, revoke, list and readiness, with every scope row and scope audit entry unchanged:
+- WARDEN, ACCOUNTANT and STUDENT callers.
+- A tenant-owned custom role named ADMIN or SUPER_ADMIN.
+- A shared role carrying an owner code that is not a system role (only privileged SQL can create one; the database does not forbid it, so the guard must).
+- An inactive actor holding a real ADMIN role with a matching role id (a deactivated actor is otherwise stopped earlier by session validation).
+- A missing actor.
+
+Accepted: a valid ADMIN or SUPER_ADMIN, recorded as granter and as revoker, with both operations audited; readiness still reports `scopesEnforced: false`. Another tenant's valid owner gets 404 on assign and revoke against tenant A data and an empty list, with no state change.
+
+Mutation testing: the guard was broken seven ways (drop the active check, drop the token-role match, accept tenant-owned roles, accept non-system roles, accept any role code, also accept WARDEN, drop the system-role check). Each mutation fails at least one test once the final test was added. The system-role mutation survived the first test set, because the database was wrongly assumed to forbid a non-system shared owner role; a real test now covers it. The service file was restored to its original contents.
+
+Validation (local, Windows, disposable Testcontainers databases only):
+- Release build: 0 warnings, 0 errors.
+- New tests: 12 cases.
+- Targeted tests (access-scope, schema and role-gate parity): **75/75 passed**.
+- Full integration suite: **939/939 passed** (927 + 12 new test cases). This is the latest count.
+- EF: no pending model changes. `git diff --check` is clean.
+- Development database (`maa_chhatralaya_ef_development`), checked read-only: **unchanged**. 47 migrations, no `UserAccessScopes` table, identical schema fingerprint, same audit-log count.
+
+Unchanged status:
+- **Scope enforcement is NOT implemented.** Nothing reads the table to allow or deny access.
+- **Staff attendance-correction delegation stays disabled.**
+- The migration `20261218054418_AddUserAccessScopes` is **NOT applied to Development**.
+- CI has not run for this work.
+
+## staff.view Permission-First Migration - 2026-12-18
+
+Status: **implemented and validated on branch `feature/user-access-scopes`; uncommitted; not applied to Development.** This section is additive. Earlier sections and their test counts (907, 910, 918, 927, 939) are kept as history; the latest result is **966/966**.
+
+Approved scope (Raj): migrate **only** `GET /api/staff` to a permission, following the 2026-12-14 decision "Permission-First Authorization Principles" in `DECISIONS_LOG.md` (not modified here). Existing role-gated endpoints stay unchanged until separately approved.
+
+### What changed
+
+| Item | Result |
+|---|---|
+| Endpoint | `GET /api/staff` moved from `[Authorize(Roles = "SUPER_ADMIN,ADMIN")]` to policy `staff.view`. |
+| Permission | New code `staff.view` (`PermissionCodes.ViewStaff`), definition "View the tenant staff list". |
+| Policy | Registered with the other permission policies in `Program.cs`. |
+| Built-in owners | ADMIN and SUPER_ADMIN hold it by definition (`BuiltInOwnerPermissions`), so a built-in owner role created after the migration still works without a grant row. The migration also seeds a global grant row for each. |
+| Owner-only rule | New `PermissionCodes.OwnerOnlyPermissions = [staff.view]`. `RolePermissionRepository.IsGrantedAsync` never lets a stored grant row confer it, for any role. |
+| RBAC API | `PUT /api/rbac/roles/{id}/permissions/staff.view` returns 409 and writes nothing. Cloning a role skips it. Revoking still works. |
+| Migration | `20261218080407_AddStaffViewPermission` (additive, see `DEPLOYMENT_GUIDE.md`). |
+| Other Staff routes | POST, PUT and PATCH deactivate keep `[Authorize(Roles = "SUPER_ADMIN,ADMIN")]`. |
+
+### Access outcome
+
+- ADMIN and SUPER_ADMIN keep access and see only their own tenant's staff (tenant isolation unchanged).
+- WARDEN, ACCOUNTANT and STUDENT stay denied (403); anonymous callers get 401. Their access is unchanged.
+- **Custom roles cannot use `staff.view` until Hostel/Branch scope enforcement exists.** This is enforced in authorization, not only by missing default grants: a custom or look-alike role (tenant ADMIN, global non-system SUPER_ADMIN, and so on) is denied even with a stored grant row, and the RBAC API cannot create one.
+- Scope enforcement is **NOT implemented**. The Staff list is not filtered by Hostel or Branch for anyone.
+
+### Validation (disposable Testcontainers databases only)
+
+- Release build: 0 warnings, 0 errors.
+- `dotnet ef migrations has-pending-model-changes`: no changes; the model snapshot is byte-identical to before this migration.
+- Targeted tests: **217/217** (staff, RBAC, parity, attendance, access scope and migration suites).
+- Full regression: **966/966** (939 before, plus 27 new `StaffViewPermissionTests` cases).
+- Mutation checks: removing the stored-grant exclusion, the RBAC refusal, or the clone filter each fails the new tests; the files were restored byte-identical.
+- `git diff --check`: clean.
+- Development DB (read-only check): unchanged. 47 migrations (last `20261217192750_AddTenantPrimaryAdmin`), `UserAccessScopes` absent, no `staff.view` definition or grant, 15 definitions, 28 grants, audit logs 21/max 21, 4 users, schema hash `739ee900ce14c483db4b628eb92bc3e1`.
+
+### Existing tests whose pinned expectations were updated
+
+No existing expectation was weakened; each encoded the old catalog or a state before a later additive migration.
+
+- `RoleGateParityTests`: removed the `GET /api/staff` role-gate entry; pinned gate count 108 to 107 (the endpoint is no longer a role gate; its matrix stays in `AuthorizationParityTests`).
+- `FeeCollectionTenantIsolationTests` and `StructurePermissionMigrationTests`: permission definition count 15 to 16; the "preserved grants" query excludes `staff.view`.
+- `BuiltInAdminProvisioningTests`: a freshly provisioned ADMIN now has 14 grants (was 13) and `staff.view` is in the list; the existing-data test excludes `staff.view` from its unchanged-grants comparison and asserts only ADMIN and SUPER_ADMIN gain it.
+- `AttendanceCorrectionIntegrationTests`: the "listed equals stored" check excludes `staff.view` (a built-in owner permission listed from the role).
+- `UserAccessScopeSchemaTests`: the data-preservation test migrates to its own migration instead of the latest, so later additive migrations do not alter its fingerprint.
+
+### Not done / still true
+
+- **Not applied to Development.** Development has 47 migrations. **Two migrations are pending** there: `20261218054418_AddUserAccessScopes` and `20261218080407_AddStaffViewPermission`. Applying them needs separate approval and a verified `pg_dump` backup.
+- CI has not run for this work. Nothing is committed, pushed or merged.
+- Scope enforcement, Finance scope, Floor scope and staff attendance-correction delegation remain not implemented or disabled.
+
+## Attendance, Student List and Frontend Foundation - Closure 2026-12-19
+
+This section supersedes the "Not done / still true" lists above where they differ. Earlier sections are kept as history. It records work verified on 2026-12-18 and 2026-12-19 on branch `feature/user-access-scopes` (cut from `origin/main` `7e7e37a`).
+
+### Implemented and validated
+
+| Item | Status |
+| --- | --- |
+| `UserAccessScopes` (stored only), `staff.view`, active bed-allocation uniqueness, `Attendance.BranchId`, `attendance.mark`, `attendance.view` | Migrations `20261218054418` to `20261218161329` (six). **Applied to Development on 2026-12-18** after a verified `pg_dump` backup and a disposable-copy dry run; one at a time; history 47 to 53; validated. |
+| Attendance: bulk mark, branch reads, pending list, hostel breakdown, branch analytics | Implemented. `attendance.mark` and `attendance.view` are built-in-role-only (ADMIN, SUPER_ADMIN, WARDEN). |
+| Legacy `Attendance.BranchId` | **Stays NULL. Never inferred or backfilled** (Raj's decision). New rows carry the branch. |
+| `student.view` and `GET /api/Student/list` | Implemented and validated. Tenant-wide, built-in-role-only (ADMIN, SUPER_ADMIN, WARDEN, ACCOUNTANT; the attendance list is unchanged, so ACCOUNTANT keeps its read access and gains no attendance access). Server-side search over name or code, branch and active filters, validated paging, deterministic order, and a slim row with **no mobile, email or address**. The legacy role-gated student endpoints are unchanged. |
+| Migration `20261218180329_AddStudentViewPermission` | Data-only; model snapshot unchanged. **NOT applied to Development** (needs Raj's approval; Development has only the SUPER_ADMIN and ADMIN roles). |
+| Frontend (`Src/`) | Real sign-in, permission-gated ERP shell, Home attendance dashboard, Bulk Attendance and Students List. Authorization is the backend's: the UI gates on permission codes only, never on `roleCode`, and the branch filter is stated not to be scope enforcement. |
+
+### Validation evidence
+
+- Backend full integration suite, rerun at closure on 2026-12-19: **1183/1183 passed** (Release, disposable Testcontainers databases; the earlier recorded counts 907, 918, 927 and 966 are history).
+- Frontend: `tsc -b` clean, `npm run build` OK, Vitest 100/100.
+- EF: no pending model changes. Disposable demo databases and servers were removed after use.
+- Development (`maa_chhatralaya_ef_development`): 53 migrations, newest `20261218161329_AddAttendanceViewPermission`; no student-permission migration applied.
+
+### Not implemented / still true
+
+- Hostel/Branch scope enforcement is **NOT implemented** for student, attendance or staff reads. The branch filter on the Students list narrows the list only.
+- Staff attendance-correction delegation stays disabled.
+- Student contact data is still returned by the legacy role-gated endpoints (`GET /api/Student`, `/{id}`, `by-code`) as the raw entity.
+- No Staging or Production environment exists. CI has not run for this work.
+
+### Planned, NOT implemented: Student Registration and Admission (backend plan, 2026-12-19)
+
+Raj approved these principles: Registration and Admission are separate; permission-first student management with separate `student.detail`, `student.contact.view` and `student.create`; sensitive personal data protected; one active student per bed; available room and bed selection; duplicate mobile or email **warns and never blocks**; history preserved; no staff scope enforcement until legacy scope mapping is verified; existing access preserved safely; SUPER_ADMIN is platform-only and customer-data access is not expanded without authorized support controls.
+
+The plan (no code written): Registration creates a person record with no bed and is never attendance-eligible; Admission is one transaction that locks the student and bed and assigns an available bed; re-admission keeps the student code. Evidence behind it: `Students`, `BedAllocations` and `Beds` have primary keys only (no foreign or check constraints); attendance eligibility is `IsActive` plus branch with no allocation test; the legacy create accepts an occupied bed and does not allocate; `Allocate` does not keep `Student.BedId` in step.
+
+### Open decisions (for Raj)
+
+1. SUPER_ADMIN platform-only: remove it from `student.view` (the migration is unapplied, so it can be corrected now) and from the legacy student gates?
+2. Which permission gates the admission and bed-assignment action (a fourth code or `student.create`)?
+3. Which roles hold `student.contact.view` (ACCOUNTANT reads contact data today)?
+4. Fate of the legacy create and of `Allocate` consistency when the new path exists.
+5. Contact edits: separate permission and audit?
+6. Required fields at Registration and at Admission (gender, date of birth, guardian, ID proof).
+7. Re-admission rules and Only Food (person with no admission, service category).
+8. Status names; duplicate-warning detail; who decides repairs if diagnostics find legacy inconsistencies.
+9. Approval to apply `AddStudentViewPermission` to Development.
+10. `DECISIONS_LOG.md` entries for the above: that file is not changed here (an earlier entry lives on the unpushed branch `docs/sync-main-20261218`).

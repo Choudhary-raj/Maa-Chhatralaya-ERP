@@ -49,7 +49,6 @@ public sealed class RoleGateParityTests(PostgresFixture fixture)
         ("GET", "/api/subscriptions/current", SA),
         ("GET", "/api/subscriptions/limits", SA),
         ("GET", "/api/subscriptions/usage", SA),
-        ("GET", "/api/staff", SA),
         ("POST", "/api/FeeStructure", SAC),
         ("GET", "/api/FeeStructure/{id}", SAC),
         ("PUT", "/api/FeeStructure/{id}", SAC),
@@ -100,7 +99,8 @@ public sealed class RoleGateParityTests(PostgresFixture fixture)
             .Concat(CoveredElsewhere.Select(item => Key(item.Method, item.Route, item.Roles)))
             .ToList();
 
-        Assert.Equal(104, actual.Count);
+        // 109 before the seven attendance reads moved to the attendance.view permission.
+        Assert.Equal(102, actual.Count);
         Assert.Equal(expected.Order(StringComparer.Ordinal), actual.Order(StringComparer.Ordinal));
     }
 
@@ -236,14 +236,8 @@ public sealed class RoleGateParityTests(PostgresFixture fixture)
         yield return new("POST", "/api/Attendance/mark", SAW,
             "/api/Attendance/mark", new { StudentId = studentA, IsPresent = true, Remarks = "gate" },
             "/api/Attendance/mark", new { StudentId = studentB, IsPresent = true, Remarks = "gate" }, NotFound);
-        yield return Read("/api/Attendance/student/{studentId}", SAW,
-            $"/api/Attendance/student/{studentA}", $"/api/Attendance/student/{studentB}");
-        yield return Read("/api/Attendance/date/{date}", SAW, "/api/Attendance/date/2026-01-01");
-        yield return Read("/api/Attendance/analytics/summary", SAW, "/api/Attendance/analytics/summary");
-        yield return Read("/api/Attendance/analytics/range", SAW,
-            "/api/Attendance/analytics/range?fromDate=2026-01-01&toDate=2026-01-31");
-        yield return Read("/api/Attendance/analytics/monthly", SAW,
-            "/api/Attendance/analytics/monthly?month=1&year=2026");
+        // The seven attendance reads moved from this role gate to the attendance.view permission; the same
+        // five-role allow/deny matrix is pinned by AttendanceViewPermissionTests.
 
         object Visit(long studentId) => new
         {
@@ -320,6 +314,17 @@ public sealed class RoleGateParityTests(PostgresFixture fixture)
             $"/api/staff/{ids.StaffB}", new { FullName = "Gate" }, NotFound);
         yield return new("PATCH", "/api/staff/{id}/deactivate", SA, $"/api/staff/{ids.StaffA}/deactivate", null,
             $"/api/staff/{ids.StaffB}/deactivate", null, NotFound);
+        // Access scopes: recorded only, never enforced. The allowed probes cannot write: a read, a
+        // malformed body, and a missing scope id.
+        yield return Read("/api/AccessScopes", SA, "/api/AccessScopes");
+        yield return Read("/api/AccessScopes/readiness", SA, "/api/AccessScopes/readiness");
+        yield return new("POST", "/api/AccessScopes", SA,
+            "/api/AccessScopes",
+            new { UserId = data.Users["warden-a"].UserId, RoleId = data.Users["warden-a"].RoleId, HostelId = ids.HostelA },
+            "/api/AccessScopes", Malformed, Bad);
+        yield return new("POST", "/api/AccessScopes/{scopeId:long}/revoke", SA,
+            "/api/AccessScopes/1/revoke", null,
+            $"/api/AccessScopes/{Missing}/revoke", null, NotFound);
         yield return Read("/api/number-series/student", SA, "/api/number-series/student");
         yield return new("PUT", "/api/number-series/student", SA,
             "/api/number-series/student", new { Prefix = "GATE", ConfigurationVersion = "0" },

@@ -109,7 +109,10 @@ public sealed class RbacAdministrationService(
             {
                 var source = await GetRoleAsync(cloneRoleId.Value);
                 codes = (await repository.GetEffectiveGrantsAsync(actor.TenantId, source.RoleId))
-                    .Select(item => item.PermissionCode).Distinct(StringComparer.Ordinal).ToList();
+                    .Select(item => item.PermissionCode).Distinct(StringComparer.Ordinal)
+                    // A clone is a new role, so it never inherits an owner-only permission.
+                    .Where(code => !PermissionCodes.OwnerOnlyPermissions.Contains(code) &&
+                        !PermissionCodes.IsBuiltInRoleOnly(code)).ToList();
                 await RequireAuthorityAsync(actor, codes);
                 var definitions = await repository.GetDefinitionsAsync();
                 if (codes.Except(definitions.Select(item => item.Code), StringComparer.Ordinal).Any())
@@ -177,9 +180,26 @@ public sealed class RbacAdministrationService(
             await LockTenantAsync();
             var actor = await RequireManagerAsync();
             var role = await GetEditableRoleAsync(roleId);
+            // Revoking stays possible so a stray row can be cleaned up; only granting is refused.
+            if (grant && PermissionCodes.OwnerOnlyPermissions.Contains(code))
+            {
+                throw new BusinessRuleException(
+                    "This permission is reserved for the built-in ADMIN and SUPER_ADMIN roles until " +
+                    "Hostel/Branch scope is enforced, so it cannot be granted to another role.");
+            }
             if (await repository.GetDefinitionAsync(code) is null)
             {
                 throw new NotFoundException("Permission definition not found.");
+            }
+            // Editable roles are never shared built-in roles, so a built-in-role-only permission cannot be granted.
+            if (grant && PermissionCodes.IsBuiltInRoleOnly(code))
+            {
+                throw new BusinessRuleException(
+                    code == PermissionCodes.ViewStudents
+                        ? "This permission is reserved for the built-in ADMIN, SUPER_ADMIN, WARDEN and ACCOUNTANT roles until " +
+                          "Hostel/Branch scope is enforced, so it cannot be granted to a custom role."
+                        : "This permission is reserved for the built-in ADMIN, SUPER_ADMIN and WARDEN roles until " +
+                          "Hostel/Branch scope is enforced, so it cannot be granted to a custom role.");
             }
             await RequireAuthorityAsync(actor, new[] { code });
             var existing = await repository.GetTenantGrantAsync(actor.TenantId, role.RoleId, code);
@@ -219,8 +239,12 @@ public sealed class RbacAdministrationService(
         }
         // What the user can actually use: the correction permissions follow the built-in role,
         // never a grant row, while delegation is disabled.
+        var sharedRole = user.Role is { TenantId: null, IsSystemRole: true };
         var grants = (await repository.GetEffectiveGrantsAsync(actor.TenantId, user.RoleId))
-            .Where(item => !PermissionCodes.BuiltInOwnerPermissions.Contains(item.PermissionCode));
+            .Where(item => !PermissionCodes.BuiltInOwnerPermissions.Contains(item.PermissionCode))
+            // A stray stored grant of a built-in-role-only permission on a custom role is not usable, so not listed.
+            .Where(item => !PermissionCodes.IsBuiltInRoleOnly(item.PermissionCode) ||
+                (sharedRole && PermissionCodes.BuiltInRoleCodesFor(item.PermissionCode).Contains(user.Role!.RoleCode)));
         return ToPermissions(user.IsActive && IsBuiltInOwner(user.Role)
             ? grants.Concat(BuiltInGrants(user.Role))
             : grants);

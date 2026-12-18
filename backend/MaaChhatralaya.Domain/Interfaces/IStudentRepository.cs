@@ -1,9 +1,18 @@
 using MaaChhatralaya.Domain.Entities;
+using MaaChhatralaya.Domain.ReadModels;
 
 namespace MaaChhatralaya.Domain.Interfaces;
 
 public interface IStudentRepository
 {
+    /// <summary>
+    /// One page of the tenant's students, filtered and ordered in the database (StudentCode, then StudentId), so the
+    /// full student set is never loaded. Only the tenant's own students, branches, rooms and beds are read.
+    /// </summary>
+    Task<StudentListPage> GetPageAsync(
+        long tenantId,
+        StudentListFilter filter);
+
     Task AddAsync(Student student);
 
     Task<Student?> GetByIdAsync(

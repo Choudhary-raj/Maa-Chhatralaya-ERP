@@ -166,6 +166,8 @@ public sealed class StudentTenantIsolationTests
     public async Task Student_creation_accepts_same_tenant_references()
     {
         await _fixture.ResetAndSeedAsync();
+        // A new admission needs a branch linked to an active hostel.
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantA.TenantId, _fixture.Data.StudentA.BranchId);
         await _fixture.ProvisionStudentSeriesAsync(_fixture.Data.TenantA.TenantId);
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client = await factory.CreateAuthenticatedClientAsync(
@@ -202,6 +204,8 @@ public sealed class StudentTenantIsolationTests
         string mismatch)
     {
         await _fixture.ResetAndSeedAsync();
+        // A new admission needs a branch linked to an active hostel.
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantA.TenantId, _fixture.Data.StudentA.BranchId);
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["admin-a"]);
@@ -266,6 +270,8 @@ public sealed class StudentTenantIsolationTests
     public async Task Student_creation_requires_a_preprovisioned_series()
     {
         await _fixture.ResetAndSeedAsync();
+        // A new admission needs a branch linked to an active hostel.
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantA.TenantId, _fixture.Data.StudentA.BranchId);
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["admin-a"]);
@@ -285,6 +291,8 @@ public sealed class StudentTenantIsolationTests
     public async Task Duplicate_student_code_rolls_back_the_number_and_student()
     {
         await _fixture.ResetAndSeedAsync();
+        // A new admission needs a branch linked to an active hostel.
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantA.TenantId, _fixture.Data.StudentA.BranchId);
         await _fixture.ProvisionStudentSeriesAsync(_fixture.Data.TenantA.TenantId, "SEED");
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client = await factory.CreateAuthenticatedClientAsync(
@@ -307,6 +315,8 @@ public sealed class StudentTenantIsolationTests
     public async Task Audit_failure_rolls_back_the_number_and_student()
     {
         await _fixture.ResetAndSeedAsync();
+        // A new admission needs a branch linked to an active hostel.
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantA.TenantId, _fixture.Data.StudentA.BranchId);
         await _fixture.ProvisionStudentSeriesAsync(_fixture.Data.TenantA.TenantId);
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var authenticated = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users["admin-a"]);
@@ -333,6 +343,9 @@ public sealed class StudentTenantIsolationTests
     public async Task Student_codes_use_the_authenticated_tenants_series()
     {
         await _fixture.ResetAndSeedAsync();
+        // A new admission needs a branch linked to an active hostel.
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantA.TenantId, _fixture.Data.StudentA.BranchId);
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantB.TenantId, _fixture.Data.StudentB.BranchId);
         await _fixture.ProvisionStudentSeriesAsync(_fixture.Data.TenantA.TenantId, "A");
         await _fixture.ProvisionStudentSeriesAsync(_fixture.Data.TenantB.TenantId, "B");
         using var factory = new ApiFactory(_fixture.ConnectionString);
@@ -358,6 +371,8 @@ public sealed class StudentTenantIsolationTests
     public async Task Concurrent_student_creations_return_distinct_codes()
     {
         await _fixture.ResetAndSeedAsync();
+        // A new admission needs a branch linked to an active hostel.
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantA.TenantId, _fixture.Data.StudentA.BranchId);
         await _fixture.ProvisionStudentSeriesAsync(_fixture.Data.TenantA.TenantId);
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users["admin-a"]);
@@ -382,6 +397,8 @@ public sealed class StudentTenantIsolationTests
         string reference)
     {
         await _fixture.ResetAndSeedAsync();
+        // A new admission needs a branch linked to an active hostel.
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantA.TenantId, _fixture.Data.StudentA.BranchId);
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client = await factory.CreateAuthenticatedClientAsync(
             _fixture.Data.Users["admin-a"]);

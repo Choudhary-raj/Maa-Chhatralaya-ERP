@@ -11,6 +11,7 @@ public class BedAllocationService : IBedAllocationService
 {
     private readonly IBedAllocationRepository _allocationRepository;
     private readonly IBedRepository _bedRepository;
+    private readonly IRoomRepository _roomRepository;
     private readonly IStudentRepository _studentRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuditLogService _auditLogService;
@@ -19,6 +20,7 @@ public class BedAllocationService : IBedAllocationService
     public BedAllocationService(
         IBedAllocationRepository allocationRepository,
         IBedRepository bedRepository,
+        IRoomRepository roomRepository,
         IStudentRepository studentRepository,
         ICurrentUserService currentUserService,
         IAuditLogService auditLogService,
@@ -26,6 +28,7 @@ public class BedAllocationService : IBedAllocationService
     {
         _allocationRepository = allocationRepository;
         _bedRepository = bedRepository;
+        _roomRepository = roomRepository;
         _studentRepository = studentRepository;
         _currentUserService = currentUserService;
         _auditLogService = auditLogService;
@@ -72,6 +75,15 @@ public class BedAllocationService : IBedAllocationService
             {
                 throw new BusinessRuleException(
                     "Bed is already occupied.");
+            }
+
+            // An inactive bed, or one in an inactive room, cannot take a new allocation. The bed row
+            // is locked, so this cannot race with its own deactivation.
+            var room = await _roomRepository.GetByIdAsync(bed.RoomId, tenantId);
+            if (!bed.IsActive || room is not { IsActive: true })
+            {
+                throw new BusinessRuleException(
+                    "Bed and room must be active to allocate.");
             }
 
             var activeAllocation =

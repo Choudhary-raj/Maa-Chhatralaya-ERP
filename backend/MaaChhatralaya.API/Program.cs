@@ -313,7 +313,11 @@ builder.Services
                 new MaaChhatralaya.API.Authorization.PermissionRequirement(PermissionCodes.ManageRoles)));
         foreach (var permission in PermissionCodes.StructurePermissions
             .Append(PermissionCodes.CorrectAttendance)
-            .Append(PermissionCodes.ViewAttendanceCorrections))
+            .Append(PermissionCodes.ViewAttendanceCorrections)
+            .Append(PermissionCodes.ViewStaff)
+            .Append(PermissionCodes.MarkAttendance)
+            .Append(PermissionCodes.ViewAttendance)
+            .Append(PermissionCodes.ViewStudents))
         {
             options.AddPolicy(
                 permission,

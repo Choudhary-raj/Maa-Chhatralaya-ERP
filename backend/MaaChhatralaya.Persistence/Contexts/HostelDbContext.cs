@@ -62,6 +62,10 @@ public class HostelDbContext : DbContext
             .HasQueryFilter(entity =>
                 CurrentTenantId > 0 &&
                 entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<UserAccessScope>()
+            .HasQueryFilter(entity =>
+                CurrentTenantId > 0 &&
+                entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<Branch>()
             .HasQueryFilter(entity =>
                 CurrentTenantId > 0 &&
@@ -198,6 +202,8 @@ public DbSet<FeeStructure> FeeStructures { get; set; }
 public DbSet<Attendance> Attendances { get; set; }
 
 public DbSet<AttendanceCorrection> AttendanceCorrections => Set<AttendanceCorrection>();
+
+public DbSet<UserAccessScope> UserAccessScopes => Set<UserAccessScope>();
 
 public DbSet<Visitor> Visitors { get; set; }
 

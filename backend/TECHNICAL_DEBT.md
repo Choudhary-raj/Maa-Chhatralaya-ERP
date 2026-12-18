@@ -761,3 +761,81 @@ Open:
 2. Migration ownership: the migrating account must own `StudentFeeAssignments`, `Hostels` and `Attendances`. This is unverified for any future environment.
 3. The CI results of PR #7 are not verified.
 4. The one-record-per-day rule is not reconciled with the `attendance_logs` event design in DDS and the API Specification.
+
+## UserAccessScopes Review Follow-up - 2026-12-18
+
+Source: final code review of the uncommitted `feature/user-access-scopes` diff (no critical issues; 907/907 tests passed). Decision: 'Hostel/Branch Scoped Access Rules' (2026-12-18), on the unpushed `docs/sync-main-20261218` branch.
+
+State: the schema and management API are implemented and validated on disposable databases. **Scope enforcement is NOT implemented**, **staff correction delegation stays disabled**, and the migration is **NOT applied to Development**. The items below are open.
+
+1. **Revocation clock skew.** `CK_UserAccessScopes_Revocation` requires the revoke time to be at or after the grant time, and both come from the application clock. On a second instance with a lagging clock, a very fast revoke would fail the check and return 500 rather than 409. Fix: use the later of now and the grant time, or map that error to 409. Unlikely on a single instance. (Resolved 2026-12-18; see 'UserAccessScopes Clock-Skew Resolution - 2026-12-18'.)
+2. **Stale-token test coverage.** The service re-verifies the caller's current role, but no test for these endpoints uses a token whose admin was demoted or deactivated after issue. The code mirrors the tested attendance-correction gate. (HTTP coverage resolved 2026-12-18; see 'UserAccessScopes Stale-Token Resolution - 2026-12-18'. A unit-test gap for the defense-in-depth service checks remains.)
+3. **Concurrency gaps.** An assign racing a concurrent primary-role change is not tested (the tenant lock is intended to serialize them). The Hostel or Branch active check takes no lock, so a concurrent deactivation can leave an active scope on an inactive target; readiness reports it as stale. (Resolved 2026-12-18; see 'UserAccessScopes Concurrency Resolution - 2026-12-18'.)
+4. **TRUNCATE.** Not blocked on the history table, the same trade-off as `AttendanceCorrections`. The runtime role lacks the privilege (tested); the table owner and superusers can still truncate.
+5. **Pagination.** The list endpoint is unpaged, and readiness compares users with scopes in memory. Acceptable at current scale; revisit with real data volumes.
+6. **Housekeeping.** New `.cs` files have LF endings and the generated migrations CRLF; the index is LF and there is no `.gitattributes`, so git normalizes on commit. Create returns 200, matching the rest of the repository.
+7. **Governance.** The approved decision and the PR #9 and #10 documentation exist only on the unpushed `docs/sync-main-20261218` branch, not on `main`. Merge it first, expect a trivial append-only conflict at the ends of these files, and record the commit and PR references afterwards.
+
+Not yet built (future work, not defects): scope enforcement (endpoints must first move from role-name gates to permission policies), verified mappings before enforcement, Floor and Finance scope, stale-scope cleanup after a primary-role change, and the Development migration rollout.
+
+## UserAccessScopes Clock-Skew Resolution - 2026-12-18
+
+Resolved: item 1 of 'UserAccessScopes Review Follow-up - 2026-12-18' (revocation clock skew). `AccessScopeService.RevokeAsync` now stores the later of the current time and `GrantedAtUtc` as `RevokedAtUtc`, so a lagging clock can no longer violate `CK_UserAccessScopes_Revocation` or return 500. No migration or schema change. Validated on disposable databases: 3 new regression tests, 46/46 targeted tests, 910/910 full suite; the Development database is unchanged. A skewed revoke is recorded with the grant time rather than the true time, which the check permits. See `PROJECT_STATUS.md`, 'UserAccessScopes Clock-Skew Fix - 2026-12-18'.
+
+Still open (unchanged): items 2 to 7 of the review follow-up (stale-token test coverage, concurrency gaps, TRUNCATE, pagination, housekeeping, governance of the unmerged documentation branch). Scope enforcement remains NOT implemented, staff correction delegation stays disabled, and the migration is NOT applied to Development.
+
+## UserAccessScopes Stale-Token Resolution - 2026-12-18
+
+Resolved: item 2 of 'UserAccessScopes Review Follow-up - 2026-12-18' for HTTP behaviour. Stale-token tests now cover a demoted owner, a token role that differs from the current database role (including a swap between ADMIN and SUPER_ADMIN), a deactivated owner (direct and through the API), and another tenant's owner. Every operation was refused and no scope row or audit entry changed. No production code defect was found; no migration or schema change. Validated on disposable databases: 54/54 targeted and 918/918 full suite; the Development database is unchanged. See `PROJECT_STATUS.md`, 'UserAccessScopes Stale-Token Validation - 2026-12-18'.
+
+Still open:
+- **Unit-test coverage gap (new, narrow):** the service's active-user check and built-in-owner-role check in `RequireOwnerAsync` are defense in depth that HTTP tests cannot reach. A demotion always changes the role id, which the token-role-match check already catches, and deactivation is refused earlier by session validation. Removing those two checks failed no test. A direct unit test of the service would cover them.
+- Items 3 to 7 of the review follow-up (concurrency gaps, TRUNCATE, pagination, housekeeping, governance of the unmerged documentation branch). The clock-skew item was resolved separately.
+
+Scope enforcement remains NOT implemented, staff correction delegation stays disabled, and the migration is NOT applied to Development.
+
+## UserAccessScopes Concurrency Resolution - 2026-12-18
+
+Resolved: item 3 of 'UserAccessScopes Review Follow-up - 2026-12-18' (concurrency gaps). Both halves are now covered by deterministic tests on disposable databases.
+- Assign racing a role change or user deactivation: assignment takes the tenant lock the role-change and deactivation paths use, so it waits and then refuses (409 for a changed or deactivated target, 403 for a demoted or deactivated actor). This was validated, not changed.
+- Assign racing Hostel or Branch deactivation: this was a real defect. The active check took no lock, so a deactivation could commit before the insert and leave an active scope on an inactive Hostel or Branch. Fixed in `AccessScopeService.AssignAsync` by taking the existing row lock (`GetByIdForUpdateAsync`) on the Hostel or Branch. No migration or schema change.
+
+The earlier statement in item 3 that this self-reports as stale in readiness still holds for a deactivation that happens after assignment; it is no longer possible for the check and insert to straddle a deactivation. Validated: 9 new tests, 297/297 targeted, 927/927 full suite, Development database unchanged. See `PROJECT_STATUS.md`, 'UserAccessScopes Concurrency Validation - 2026-12-18'.
+
+Still open:
+- Unit-test gap for the service's active-user and built-in-owner-role checks in `RequireOwnerAsync` (the active check is reachable in a race, as shown above; the owner-role-code check is still not reachable over HTTP).
+- Items 4 to 7 of the review follow-up (TRUNCATE, pagination, housekeeping, governance of the unmerged documentation branch). Items 1 to 3 are resolved.
+
+Scope enforcement remains NOT implemented, staff correction delegation stays disabled, and the migration is NOT applied to Development.
+
+## UserAccessScopes Owner-Role Guard Resolution - 2026-12-18
+
+Resolved: the open unit-test coverage gap for the service's active-user and built-in-owner-role checks in `RequireOwnerAsync` (listed under 'Still open' in 'UserAccessScopes Stale-Token Resolution - 2026-12-18' and 'UserAccessScopes Concurrency Resolution - 2026-12-18'). Both checks are now tested directly on the real service against a real database, and seven deliberate breakages of the guard each fail at least one test. No production code defect was found; no migration or schema change. Validated: 12 new test cases, 75/75 targeted, 939/939 full suite; the Development database is unchanged. See `PROJECT_STATUS.md`, 'UserAccessScopes Owner-Role Guard Validation - 2026-12-18'.
+
+Still open: items 4 to 7 of 'UserAccessScopes Review Follow-up - 2026-12-18' (TRUNCATE, pagination, housekeeping, governance of the unmerged documentation branch). Items 1 to 3 and the unit-test gap are resolved.
+
+Scope enforcement remains NOT implemented, staff correction delegation stays disabled, and the migration is NOT applied to Development.
+
+## staff.view Migration Follow-up - 2026-12-18
+
+Raised while migrating `GET /api/staff` to the `staff.view` permission. This extends, and does not replace, the "UserAccessScopes Review Follow-up - 2026-12-18" list. Items 1 to 3 and the unit-test gap there stay resolved; items 4 to 7 there are still open and are unchanged. Result: 966/966 tests, Release build clean, EF model consistent, Development unchanged.
+
+8. **Split gate on the Staff controller (open, by design).** Only the list is permission-gated. `POST /api/staff`, `PUT /api/staff/{id}` and `PATCH /api/staff/{id}/deactivate` keep role names. Migrating them needs separate approval and its own permissions.
+9. **`staff.view` cannot be delegated (open, by design).** It is owner-only until Hostel/Branch scope enforcement exists, because a delegated holder would see every branch's staff. When enforcement is approved, the restriction in `PermissionCodes.OwnerOnlyPermissions` and the RBAC refusal must be lifted deliberately and the list scoped, with new tests. Enforcement is not implemented.
+10. **A stray `staff.view` row may be hard to revoke (open, minor, found by code reading, not tested).** `SetRolePermissionAsync` requires the actor to hold the permission through a stored row, even to revoke. A built-in owner created without grant rows could not revoke a stray row on a custom role. Rows can only appear through privileged SQL, and they are inert. Fix idea: skip the authority check when revoking.
+11. **Down removes all `staff.view` rows (open, accepted).** It also removes rows added after Up. Harmless to access, since rows never confer the permission, but unrecoverable. See `DEPLOYMENT_GUIDE.md`.
+12. **Pinned tests edited.** Counts and filters in six existing tests were updated for the new permission (see `PROJECT_STATUS.md`). Each future permission or migration that touches grants will need the same care. A shared constant for the expected permission count would reduce this churn.
+13. **Fresh-database grant count differs (informational).** A newly provisioned database now has 14 ADMIN grants, while attendance permissions still have none and rely on the built-in rule. Two patterns for the same idea exist side by side.
+14. **Governance (open).** The decisions this work follows are recorded in `DECISIONS_LOG.md`, which this task did not modify. The approval to migrate `GET /api/staff` is recorded in the task history, not yet in the decision log.
+
+Status: the migration `20261218080407_AddStaffViewPermission` is **NOT applied to Development**; two migrations are pending there (`AddUserAccessScopes`, `AddStaffViewPermission`). Scope enforcement remains NOT implemented and staff attendance-correction delegation stays disabled.
+
+## Student Access Follow-up - 2026-12-19
+
+1. **Raw student entity endpoints (open).** `GET /api/Student`, `/{id}` and `by-code` return the whole entity, including `TenantId` and mobile, email and address, to SUPER_ADMIN, ADMIN, WARDEN and ACCOUNTANT. The legacy list is unpaged. Replace with permission-gated slim DTOs and an audited contact read.
+2. **No foreign or check constraints (open).** `Students`, `BedAllocations` and `Beds` have primary keys and the two active-allocation unique indexes only. Legacy rows may be inconsistent in databases other than the small Development one; run read-only diagnostics before any rollout and never repair automatically.
+3. **Placement can drift (open).** `Allocate` does not verify or update `Student.BedId`; the legacy create accepts an occupied bed (a test asserts it); transfer refuses a mismatch.
+4. **Attendance eligibility ignores allocation (open).** Eligible is `IsActive` plus branch, so a future registered-but-unplaced student must be excluded explicitly.
+5. **Update has no validator (open).** `UpdateStudentRequest` is unvalidated and the columns are unbounded `text`.
+6. **`student.view` and SUPER_ADMIN (open decision).** It is granted to SUPER_ADMIN in the unapplied migration; Raj's platform-only direction may require removing it.
+7. **Frontend client (open).** `apiClient` exposes `get` and `post` only; PUT and PATCH are needed for edit screens.
