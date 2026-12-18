@@ -1435,3 +1435,41 @@ The plan (no code written): Registration creates a person record with no bed and
 8. Status names; duplicate-warning detail; who decides repairs if diagnostics find legacy inconsistencies.
 9. Approval to apply `AddStudentViewPermission` to Development.
 10. `DECISIONS_LOG.md` entries for the above: that file is not changed here (an earlier entry lives on the unpushed branch `docs/sync-main-20261218`).
+
+## Documentation Synchronization 2026-12-19 (after PR #11)
+
+This section supersedes the "Open decisions" list in 'Attendance, Student List and Frontend Foundation - Closure 2026-12-19' where they differ, and the statement there that `DECISIONS_LOG.md` is unchanged. Earlier sections stay as history.
+
+### Verified status
+
+| Item | Status |
+| --- | --- |
+| PR #11 | **Merged into `main`** (merge commit `35bff6b`; head `1e093b6`). CI on the head commit: all six checks passed (PR validation gate, build, PostgreSQL integration tests, disposable migration safety, NuGet audit, secret scanning). Backend 1183/1183 and frontend 100/100 at closure. |
+| RBAC, Attendance, Student List | **Implemented and tested** (`UserAccessScopes` stored only; `staff.view`, `attendance.mark`, `attendance.view`, `student.view`; bulk attendance and branch reads; `GET /api/Student/list`; frontend shell, attendance dashboard and Students list). |
+| Development database | 53 migrations, newest `20261218161329_AddAttendanceViewPermission`. **`20261218180329_AddStudentViewPermission` is NOT applied to Development**; it needs Raj's approval, a fresh backup and a disposable-copy dry run. |
+| Registration / Admission redesign | **NOT implemented.** Planned only. `POST /api/Student` is unchanged and does not allocate a bed. |
+| Student detail, contact view, `student.create`, `student.admit` | **NOT implemented**; awaiting design approval. |
+| Automatic meal attendance, central attendance engine, hardware methods | **NOT implemented**; proposals only. |
+| Themes | **NOT implemented.** |
+| Scope enforcement, authorized support access | **NOT implemented.** |
+
+### Decisions recorded on 2026-12-19 (see `DECISIONS_LOG.md`)
+
+Approved: Light, Dark and System themes (default System); Registration separate from Admission; re-admission retains person, code and history with a new agreement, current plan and pricing; Only Food without Hostel Admission (subscription, advance and partial payments, optional refundable deposit); SUPER_ADMIN is platform-team-only and the customer Business Owner is ADMIN; customer-data support access requires authorization, a reason and an audit; no abrupt legacy access removal; duplicate contacts warn and never auto-block; no automatic legacy-data repair; staff scope enforcement awaits mapping verification. Also approved as principles: permission-first student management with `student.detail`, `student.contact.view` and `student.create`, protected contact data, one active student per bed, available room and bed selection, preserved history.
+
+Proposed, not approved: a central attendance engine (QR, Barcode, RFID, Face, Fingerprint, Entry/Exit, configurable methods) and independent Meal Service Tracking (eligibility, duplicate prevention, manual confirmation, dashboard, audit, future hardware), with meal receipt kept separate from consumption and from hostel attendance.
+
+### Pending design approval
+
+`student.admit`; exact detail and contact permission design and DTOs; contact editing and its audit; role grants (ACCOUNTANT reads contact data through legacy endpoints today); the transactional bed-admission design; the transition of the legacy student endpoints; the final registration fields. Also pending: whether to correct `AddStudentViewPermission` (it grants SUPER_ADMIN) before it is applied to Development.
+
+### Resolved from the previous open list
+
+Items 1 (SUPER_ADMIN direction), 7 (re-admission and Only Food model, prices still open) and 10 (`DECISIONS_LOG.md`) of 'Closure 2026-12-19' are answered by the decisions above. Items 2 to 6, 8 and 9 remain open.
+
+### Next steps (each needs its own go-ahead)
+
+1. Raj reviews the Registration, Admission and permission design; then implement backend first, additive migrations on disposable databases only.
+2. Decide the `student.view` grant to SUPER_ADMIN before applying that migration to Development.
+3. Verify the legacy scope mapping before any scope enforcement.
+4. Design approval for the attendance engine and Meal Service Tracking proposals.

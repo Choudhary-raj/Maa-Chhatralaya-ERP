@@ -854,3 +854,7 @@ Status: the migration `20261218080407_AddStaffViewPermission` is **NOT applied t
 5. **Update has no validator (open).** `UpdateStudentRequest` is unvalidated and the columns are unbounded `text`.
 6. **`student.view` and SUPER_ADMIN (open decision).** It is granted to SUPER_ADMIN in the unapplied migration; Raj's platform-only direction may require removing it.
 7. **Frontend client (open).** `apiClient` exposes `get` and `post` only; PUT and PATCH are needed for edit screens.
+
+## Student Access Follow-up - Status Update 2026-12-19
+
+Item 6 of 'Student Access Follow-up - 2026-12-19' (`student.view` and SUPER_ADMIN) is now framed by the approved direction that SUPER_ADMIN is platform-team-only and that legacy access is not removed abruptly: new student permissions are not granted to SUPER_ADMIN; whether to correct the unapplied migration is pending Raj's go-ahead. Items 1 to 5 and 7 are unchanged and open. Approved principles and pending design are in `DECISIONS_LOG.md`, 'Student Management Permissions: Approved Principles and Pending Design'.

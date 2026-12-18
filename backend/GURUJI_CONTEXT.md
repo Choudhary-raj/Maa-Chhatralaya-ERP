@@ -17,6 +17,27 @@ Annual Fee Structure principles; see the two sections directly below.)
 (Update 2026-12-18: synchronized with the Attendance Correction validation;
 see 'Current State - Attendance Correction (2026-12-18)' directly below.)
 
+(Update 2026-12-19: synchronized after PR #11 and the approved decisions of
+2026-12-19; see 'Current State - After PR #11 (2026-12-19)' directly below.)
+
+## Current State - After PR #11 (2026-12-19)
+
+Supersedes earlier "current" statements about `main`, migration counts and pending student work. Older blocks are kept as history. Sources: `DECISIONS_LOG.md` (entries dated 2026-12-19) and `PROJECT_STATUS.md`, 'Documentation Synchronization 2026-12-19 (after PR #11)'.
+
+Verified:
+- PR #11 is merged into `main` (merge commit `35bff6b`). CI on its head commit passed all six checks. Backend 1183/1183 and frontend 100/100.
+- Implemented and tested: RBAC access scopes (stored only), `staff.view`, attendance (bulk mark, branch reads, `attendance.mark`, `attendance.view`), `student.view` with `GET /api/Student/list`, and the React frontend (sign-in, shell, attendance dashboard, bulk attendance, Students list).
+- Development has 53 migrations. The `AddStudentViewPermission` migration is NOT applied to Development.
+- NOT implemented: the Registration and Admission redesign, student detail, contact view, `student.create`, `student.admit`, automatic meal attendance, any attendance-engine or hardware method, themes, scope enforcement, authorized support access.
+
+Approved on 2026-12-19: Light, Dark and System themes (default System); Registration separate from Admission; re-admission keeps person, code and history with a new agreement, current plan and pricing; Only Food without Hostel Admission (subscription, advance and partial payments, optional refundable deposit); SUPER_ADMIN is platform-team-only and the customer Business Owner is ADMIN; customer-data support access needs authorization, a reason and an audit; no abrupt legacy access removal; duplicate contacts warn and never auto-block; no automatic legacy-data repair; staff scope enforcement waits for verified mapping.
+
+Pending design approval: `student.admit`, detail and contact permission design, contact editing and audit, role grants, transactional bed admission, legacy API transition, final registration fields.
+
+Proposed only (not approved): a central attendance engine with QR, Barcode, RFID, Face, Fingerprint, Entry/Exit and configurable methods, and independent Meal Service Tracking. Meal receipt stays separate from consumption and from hostel attendance.
+
+Rules for any AI: do not treat proposals as decisions; do not use `roleCode` for frontend access; `student.view` never grants private details; never repair legacy data automatically; no commit, push, merge or Development migration without Raj's approval.
+
 ## Current State - Attendance Correction (2026-12-18)
 
 Supersedes the "Pending: attendance correction" line in 'Current State - PR #7

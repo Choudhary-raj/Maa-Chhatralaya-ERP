@@ -56,6 +56,8 @@ The system SHALL support three selectable business modes while preserving histor
 - **SR-101 Session Security:** The system SHALL issue JWT/session tokens, track active login sessions, and enforce immediate logout/session revocation on exit, lock, or password/role change.
 - **SR-102 Role-Based Access Control (RBAC):** Access SHALL be enforced by combining **Role**, **Custom Permission Overrides**, and **Scope Assignment** (such as branch or floor restriction).
 - **SR-103 Concurrent Session Policy:** The system SHALL support a configurable session policy per tenant allowing either **Single Active Session** or **Multiple Concurrent Sessions** (for example, Owner signed in on PC and mobile simultaneously, or strict single-session enforcement).
+- **SR-104 Platform vs Business Roles (approved 2026-12-19; partly implemented):** SUPER_ADMIN is for the platform team only; the customer Business Owner is ADMIN. Platform-team access to customer data SHALL require authorization, a reason and an audit record (NOT IMPLEMENTED). Existing access SHALL NOT be removed abruptly.
+- **SR-105 Student Data Permissions (approved principle 2026-12-19; `student.view` implemented, the rest NOT IMPLEMENTED):** Student access SHALL be permission-first with separate list, detail, contact and create permissions. Contact data SHALL be readable only with its own permission. The list permission SHALL NOT grant private details.
 
 ---
 
@@ -80,6 +82,11 @@ The system SHALL support three selectable business modes while preserving histor
 - **SR-301 Customer Types:** Supported operational types/statuses SHALL include `Resident`, `Mess Customer`, `Former Resident`, `Former Customer`, and `Alumni`.
 - **SR-302 Unique Customer Code:** The system MUST generate a unique Customer Code per tenant and preserve it across mode conversions or re-admissions.
 - **SR-303 Admission Workflow:** The system SHALL enforce state transitions across `Enquiry -> Application -> Reserved -> Confirmed -> Checked-In -> Active -> Checkout -> Archived` (with `Red` occupied state triggered on actual Check-In, not mere token/application).
+- **SR-304 Registration vs Admission (approved 2026-12-19; NOT IMPLEMENTED):** Registration SHALL create the person record without a bed and without hostel-attendance eligibility; Admission SHALL be a separate step that assigns an available bed. See `backend/DECISIONS_LOG.md`, 'Registration and Admission Are Separate; Re-admission Rules'.
+- **SR-305 Re-admission (approved 2026-12-19; NOT IMPLEMENTED):** A re-admission SHALL retain the person, the Customer Code (see SR-302) and the history, and SHALL create a new agreement with the current plan and pricing; earlier agreements and prices SHALL NOT change.
+- **SR-306 Duplicate Contacts (approved 2026-12-19; NOT IMPLEMENTED):** The system SHALL warn about a duplicate mobile or email and SHALL NOT block automatically; an acknowledgement SHALL be audited.
+- **SR-307 Only Food (approved 2026-12-19; NOT IMPLEMENTED):** An Only Food customer SHALL be served without a Hostel Admission or bed, on a subscription, with advance and partial payments allowed and an optional refundable Security Deposit.
+- **SR-308 Legacy Data (approved 2026-12-19):** Legacy student, bed and allocation data SHALL NOT be assumed valid and SHALL NOT be repaired automatically.
 
 ---
 
@@ -97,6 +104,7 @@ The system SHALL support three selectable business modes while preserving histor
 - **SR-500 Attendance Sources:** The system SHALL support `Biometric`, `RFID`, `QR`, `Barcode`, and `Manual` attendance entries.
 - **SR-501 Manual Failover:** Manual attendance entry SHALL remain available whenever automated devices fail or are offline.
 - **SR-502 Morning, Evening & Night Roll Call:** The system SHALL support scheduled roll calls and morning/evening/night attendance tracking.
+- **SR-503 Central Attendance Engine (PROPOSED 2026-12-19; not approved; NOT IMPLEMENTED):** Configurable methods (QR, Barcode, RFID, Face, Fingerprint, manual) and Entry/Exit tracking through one central engine, refining SR-500 and SR-501.
 
 ---
 
@@ -114,6 +122,7 @@ The system SHALL support three selectable business modes while preserving histor
 - **SR-701 Daily Meal Eligibility:** The system SHALL compute daily eligible meal counts per active customer/resident.
 - **SR-702 Leave & Return Integration:** Approved/active leave SHALL automatically deduct affected meals, and marking `Actual Return` SHALL automatically re-enable subsequent eligible meals.
 - **SR-703 Kitchen Cutoff:** Changes or returns before the configured **Kitchen Cutoff** SHALL auto-update counts; post-cutoff additions SHALL require **Manual Extra Plate Approval**.
+- **SR-704 Meal Service Tracking (PROPOSED 2026-12-19; not approved; NOT IMPLEMENTED):** Independent tracking of Breakfast, Lunch, Snacks and Dinner service with eligibility, duplicate prevention, manual confirmation, a dashboard, audit and a future hardware integration point. Meal receipt, actual consumption and hostel attendance SHALL remain separate records.
 
 ---
 
@@ -214,6 +223,7 @@ The system SHALL support three selectable business modes while preserving histor
 - **NFR-005 Backup & Restore:** Support scheduled backups, manual backups, and audited restore operations.
 - **NFR-006 Backup Frequency:** Automated **Daily** backups SHALL be executed and verified.
 - **NFR-007 Recovery Objective (SLA):** Target **RTO <= 4 Hours** (Recovery Time Objective) and **RPO <= 24 Hours** (Recovery Point Objective).
+- **NFR-008 Themes (approved 2026-12-19; NOT IMPLEMENTED):** The user interface SHALL offer Light, Dark and System themes, with System as the default.
 
 ---
 

@@ -1144,3 +1144,15 @@ This section is additive and does not replace earlier sections. It records the f
 - Attendance has `attendance.mark` and `attendance.view` (built-in-role-only) and a stored `Attendance.BranchId` (legacy rows NULL, never backfilled). `BedAllocations` has partial unique indexes: one active allocation per bed and per student.
 - `Src/` is a React 18 / Vite / TypeScript app: in-memory tokens, a permission-gated module registry (`core/erp/modules.tsx`), and modules for Home (attendance dashboard), Bulk Attendance and Students. The UI never decides access by role name.
 - Not implemented: scope enforcement, student detail, registration and admission (planned in `PROJECT_STATUS.md`).
+
+## Planned and Proposed (NOT implemented) - 2026-12-19
+
+Implemented: see 'Student List Permission (student.view) and Frontend (as of 2026-12-19)' above (PR #11, merged).
+
+Approved direction, not built:
+- Registration (person record, no bed, not attendance-eligible) separate from Admission (one transaction that locks the student and the bed, requires an available bed and keeps one active allocation per bed). Re-admission reuses the person and code and starts a new agreement. Legacy rows are never repaired automatically. `Students`, `BedAllocations` and `Beds` currently have primary keys and the two active-allocation unique indexes only.
+- Permission-first student access: `student.view` (built) plus `student.detail`, `student.contact.view` and `student.create` (approved principles; design and role grants pending). SUPER_ADMIN is platform-only and receives none of the new codes; customer-data support access will need authorization, a reason and an audit.
+- Only Food as a subscription without a Hostel Admission.
+- Light, Dark and System themes in `Src/`, default System.
+
+Proposed, not approved: a central attendance engine (QR, Barcode, RFID, Face, Fingerprint, configurable methods, Entry/Exit) and independent Meal Service Tracking, kept separate from meal receipt and from hostel attendance. See `DECISIONS_LOG.md`, 'Central Attendance Engine and Independent Meal Service Tracking'.
