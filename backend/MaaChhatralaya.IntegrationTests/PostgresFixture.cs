@@ -78,7 +78,25 @@ public sealed class PostgresFixture : IAsyncLifetime
             await _respawner!.ResetAsync(connection);
         }
 
+        // A test may drop the active-allocation indexes to seed corrupt legacy data; the table is empty
+        // again here, so every test starts with the indexes in place.
+        await ExecuteAsync(ConnectionString,
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"UX_BedAllocations_Bed_Active\" ON public.\"BedAllocations\" (\"BedId\") WHERE \"IsActive\" = TRUE; " +
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"UX_BedAllocations_Student_Active\" ON public.\"BedAllocations\" (\"StudentId\") WHERE \"IsActive\" = TRUE;");
+
         Data = await TestDataSeeder.SeedAsync(ConnectionString);
+    }
+
+    /// <summary>Simulates legacy data that predates the active-allocation indexes. Restored by the next reset.</summary>
+    public Task AllowDuplicateActiveAllocationsAsync() => ExecuteAsync(ConnectionString,
+        "DROP INDEX IF EXISTS public.\"UX_BedAllocations_Bed_Active\"; DROP INDEX IF EXISTS public.\"UX_BedAllocations_Student_Active\";");
+
+    private static async Task ExecuteAsync(string connectionString, string sql)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     public async Task ProvisionStudentSeriesAsync(long tenantId, string prefix = "MCH")
@@ -226,6 +244,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             ALTER TABLE public."Rooms" OWNER TO maa_chhatralaya_migrator;
             ALTER TABLE public.users OWNER TO maa_chhatralaya_migrator;
             ALTER TABLE public.tenants OWNER TO maa_chhatralaya_migrator;
+            ALTER TABLE public."BedAllocations" OWNER TO maa_chhatralaya_migrator;
             ALTER DEFAULT PRIVILEGES FOR ROLE maa_chhatralaya_migrator
                 IN SCHEMA public GRANT USAGE ON TYPES
                 TO maa_chhatralaya_app;

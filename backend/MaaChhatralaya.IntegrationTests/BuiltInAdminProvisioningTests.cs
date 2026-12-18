@@ -19,11 +19,11 @@ public sealed class BuiltInAdminProvisioningTests(PostgresFixture fixture)
 
     private static readonly string[] AdminPermissions =
     [
-        "finance.balance-transfer", "finance.reporting.read", "rbac.roles.manage",
+        "attendance.mark", "attendance.view", "finance.balance-transfer", "finance.reporting.read", "rbac.roles.manage", "staff.view",
         "structure.floor.create", "structure.floor.deactivate", "structure.floor.reactivate",
         "structure.floor.update", "structure.room.assign-floor", "structure.view",
         "structure.wing.create", "structure.wing.deactivate", "structure.wing.reactivate",
-        "structure.wing.update"
+        "structure.wing.update", "student.view"
     ];
 
     private const string AdminGrants = """
@@ -35,6 +35,16 @@ public sealed class BuiltInAdminProvisioningTests(PostgresFixture fixture)
 
     private const string AllRoles =
         """SELECT concat_ws('|', "RoleId", "TenantId", "RoleCode", "RoleName", "IsSystemRole") FROM system_roles ORDER BY 1""";
+
+    // The later AddStaffViewPermission, AddAttendanceMarkPermission and AddAttendanceViewPermission migrations
+    // legitimately add staff.view, attendance.mark, attendance.view and student.view; every other grant must be left exactly as it was.
+    private const string AllGrantsExceptStaffView =
+        """SELECT concat_ws('|', "RoleId", "TenantId", "PermissionCode") FROM "RolePermissionGrants" WHERE "PermissionCode" NOT IN ('staff.view', 'attendance.mark', 'attendance.view', 'student.view') ORDER BY 1""";
+
+    private const string StaffViewGrants = """
+        SELECT r."RoleCode" FROM "RolePermissionGrants" g JOIN system_roles r ON r."RoleId" = g."RoleId"
+        WHERE g."PermissionCode" = 'staff.view' ORDER BY 1
+        """;
 
     private const string AllGrants =
         """SELECT concat_ws('|', "RoleId", "TenantId", "PermissionCode") FROM "RolePermissionGrants" ORDER BY 1""";
@@ -48,7 +58,7 @@ public sealed class BuiltInAdminProvisioningTests(PostgresFixture fixture)
 
         Assert.Equal(["ADMIN"], await database.QueryAsync("""SELECT "RoleCode" FROM system_roles"""));
         Assert.Equal(AdminPermissions, (await database.QueryAsync(AdminGrants)).Order(StringComparer.Ordinal));
-        Assert.Equal(["13"], await database.QueryAsync("""SELECT count(*)::text FROM "RolePermissionGrants" """));
+        Assert.Equal(["17"], await database.QueryAsync("""SELECT count(*)::text FROM "RolePermissionGrants" """));
     }
 
     [Theory]
@@ -74,12 +84,14 @@ public sealed class BuiltInAdminProvisioningTests(PostgresFixture fixture)
                 """);
         }
         var roles = await database.QueryAsync(AllRoles);
-        var grants = await database.QueryAsync(AllGrants);
+        var grants = await database.QueryAsync(AllGrantsExceptStaffView);
 
         await database.MigrateAsync();
 
         Assert.Equal(roles, await database.QueryAsync(AllRoles));
-        Assert.Equal(grants, await database.QueryAsync(AllGrants));
+        Assert.Equal(grants, await database.QueryAsync(AllGrantsExceptStaffView));
+        // Only the two built-in owner roles gain it; the existing WARDEN does not.
+        Assert.Equal(["ADMIN", "SUPER_ADMIN"], await database.QueryAsync(StaffViewGrants));
     }
 
     [Fact]
@@ -156,7 +168,7 @@ public sealed class BuiltInAdminProvisioningTests(PostgresFixture fixture)
         // Permissions that the application ties to the role itself are not grant rows.
         Assert.Equal(AdminPermissions, mine.RootElement.EnumerateArray()
             .Select(item => item.GetProperty("code").GetString()!)
-            .Where(code => !code.StartsWith("attendance.", StringComparison.Ordinal))
+            .Where(code => !code.StartsWith("attendance.correct", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/rbac/roles")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,

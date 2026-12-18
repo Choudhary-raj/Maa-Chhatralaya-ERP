@@ -179,6 +179,8 @@ public sealed class StudentTransferIntegrationTests
     {
         await _fixture.ResetAndSeedAsync();
         var source = await AddSourceAllocationAsync();
+        // Legacy corruption the indexes now prevent: seed it to keep exercising the defensive check.
+        await _fixture.AllowDuplicateActiveAllocationsAsync();
         await using (var setup = _fixture.CreateDbContext())
         {
             setup.BedAllocations.Add(new BedAllocation

@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IRbacAdministrationRepository, RbacAdministrationRepository>();
         services.AddScoped<IBalanceTransferRepository, BalanceTransferRepository>();
         services.AddScoped<IStaffRepository, StaffRepository>();
+        services.AddScoped<IUserAccessScopeRepository, UserAccessScopeRepository>();
 
         services.AddScoped<
             IUserRepository,

@@ -49,12 +49,16 @@ public class AttendanceRepository
     public async Task<List<Attendance>>
         GetByStudentIdAsync(
             long studentId,
-            long tenantId)
+            long tenantId,
+            long? branchId = null)
     {
+        // The filter uses only the branch stored on the record, never the student's current branch.
+        // Records without a stored branch (legacy) match no branch filter.
         return await _context.Attendances
             .Where(x =>
                 x.StudentId == studentId &&
-                x.TenantId == tenantId)
+                x.TenantId == tenantId &&
+                (branchId == null || x.BranchId == branchId))
             .OrderByDescending(
                 x => x.AttendanceDate)
             .ToListAsync();
@@ -63,12 +67,14 @@ public class AttendanceRepository
     public async Task<List<Attendance>>
         GetByDateAsync(
             DateTime date,
-            long tenantId)
+            long tenantId,
+            long? branchId = null)
     {
         return await _context.Attendances
             .Where(x =>
                 x.AttendanceDate.Date == date.Date &&
-                x.TenantId == tenantId)
+                x.TenantId == tenantId &&
+                (branchId == null || x.BranchId == branchId))
             .ToListAsync();
     }
 
@@ -155,13 +161,15 @@ public async Task<List<Attendance>>
     GetByDateRangeAsync(
         DateTime fromDate,
         DateTime toDate,
-        long tenantId)
+        long tenantId,
+        long? branchId = null)
 {
     return await _context.Attendances
         .Where(x =>
             x.TenantId == tenantId &&
             x.AttendanceDate.Date >= fromDate.Date &&
-            x.AttendanceDate.Date <= toDate.Date)
+            x.AttendanceDate.Date <= toDate.Date &&
+            (branchId == null || x.BranchId == branchId))
         .ToListAsync();
 }
 
@@ -169,13 +177,15 @@ public async Task<List<Attendance>>
     GetMonthlyAttendanceAsync(
         int month,
         int year,
-        long tenantId)
+        long tenantId,
+        long? branchId = null)
 {
     return await _context.Attendances
         .Where(x =>
             x.TenantId == tenantId &&
             x.AttendanceDate.Month == month &&
-            x.AttendanceDate.Year == year)
+            x.AttendanceDate.Year == year &&
+            (branchId == null || x.BranchId == branchId))
         .ToListAsync();
 }
 

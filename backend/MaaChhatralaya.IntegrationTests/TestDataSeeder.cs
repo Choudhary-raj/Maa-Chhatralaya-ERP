@@ -114,7 +114,10 @@ public static class TestDataSeeder
         context.PermissionDefinitions.AddRange(
             new PermissionDefinition { Code = PermissionCodes.TransferBalance, Description = "Transfer balances", CreatedAt = now },
             new PermissionDefinition { Code = PermissionCodes.ReadFinancialReports, Description = "Read financial reports", CreatedAt = now },
-            new PermissionDefinition { Code = PermissionCodes.ManageRoles, Description = "Manage tenant roles", CreatedAt = now });
+            new PermissionDefinition { Code = PermissionCodes.ManageRoles, Description = "Manage tenant roles", CreatedAt = now },
+            new PermissionDefinition { Code = PermissionCodes.MarkAttendance, Description = "Mark student attendance in bulk", CreatedAt = now },
+            new PermissionDefinition { Code = PermissionCodes.ViewAttendance, Description = "View student attendance records and analytics", CreatedAt = now },
+            new PermissionDefinition { Code = PermissionCodes.ViewStudents, Description = "View the tenant student list (tenant-wide; Hostel/Branch scope is not enforced)", CreatedAt = now });
         await context.SaveChangesAsync();
 
         context.RolePermissionGrants.AddRange(
@@ -137,6 +140,30 @@ public static class TestDataSeeder
                 {
                     RoleId = role.RoleId,
                     PermissionCode = PermissionCodes.ManageRoles
+                }));
+        // The default grants of the attendance.mark migration: the roles that mark attendance today.
+        context.RolePermissionGrants.AddRange(
+            roles.Where(role => role.RoleCode is "ADMIN" or "SUPER_ADMIN" or "WARDEN")
+                .Select(role => new RolePermissionGrant
+                {
+                    RoleId = role.RoleId,
+                    PermissionCode = PermissionCodes.MarkAttendance
+                }));
+        // The default grants of the attendance.view migration: the roles that read attendance today.
+        context.RolePermissionGrants.AddRange(
+            roles.Where(role => role.RoleCode is "ADMIN" or "SUPER_ADMIN" or "WARDEN")
+                .Select(role => new RolePermissionGrant
+                {
+                    RoleId = role.RoleId,
+                    PermissionCode = PermissionCodes.ViewAttendance
+                }));
+        // The default grants of the student.view migration: the four roles that read students today.
+        context.RolePermissionGrants.AddRange(
+            roles.Where(role => role.RoleCode is "ADMIN" or "SUPER_ADMIN" or "WARDEN" or "ACCOUNTANT")
+                .Select(role => new RolePermissionGrant
+                {
+                    RoleId = role.RoleId,
+                    PermissionCode = PermissionCodes.ViewStudents
                 }));
         await context.SaveChangesAsync();
 

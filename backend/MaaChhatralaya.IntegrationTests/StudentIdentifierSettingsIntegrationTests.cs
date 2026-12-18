@@ -50,6 +50,8 @@ public sealed class StudentIdentifierSettingsIntegrationTests
     public async Task Prefix_changes_apply_only_to_future_students_and_the_authenticated_tenant()
     {
         await _fixture.ResetAndSeedAsync();
+        // A new admission needs a branch linked to an active hostel.
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantA.TenantId, _fixture.Data.StudentA.BranchId);
         await _fixture.ProvisionStudentSeriesAsync(_fixture.Data.TenantA.TenantId, "MCH");
         await _fixture.ProvisionStudentSeriesAsync(_fixture.Data.TenantB.TenantId, "OTHER");
         using var factory = new ApiFactory(_fixture.ConnectionString);
@@ -149,6 +151,7 @@ public sealed class StudentIdentifierSettingsIntegrationTests
     public async Task Concurrent_student_creation_and_prefix_update_keep_a_consistent_sequence()
     {
         await _fixture.ResetAndSeedAsync();
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantA.TenantId, _fixture.Data.StudentA.BranchId);
         await _fixture.ProvisionStudentSeriesAsync(_fixture.Data.TenantA.TenantId);
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client = await factory.CreateAuthenticatedClientAsync(_fixture.Data.Users["admin-a"]);

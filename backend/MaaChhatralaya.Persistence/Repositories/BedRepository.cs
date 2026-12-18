@@ -99,6 +99,6 @@ public async Task<bool> UpdateOccupancyAsync(
 
     public async Task SaveChangesAsync()
     {
-        await _context.SaveChangesAsync();
+        await BedAllocationConflicts.SaveAsync(_context);
     }
 }

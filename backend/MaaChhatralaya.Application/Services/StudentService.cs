@@ -12,6 +12,7 @@ public class StudentService : IStudentService
 {
     private readonly IStudentRepository _studentRepository;
     private readonly IBranchRepository _branchRepository;
+    private readonly IHostelRepository _hostelRepository;
     private readonly IRoomRepository _roomRepository;
     private readonly IBedRepository _bedRepository;
     private readonly ICurrentUserService _currentUserService;
@@ -24,6 +25,7 @@ public class StudentService : IStudentService
     public StudentService(
         IStudentRepository studentRepository,
         IBranchRepository branchRepository,
+        IHostelRepository hostelRepository,
         IRoomRepository roomRepository,
         IBedRepository bedRepository,
         ICurrentUserService currentUserService,
@@ -35,6 +37,7 @@ public class StudentService : IStudentService
     {
         _studentRepository = studentRepository;
         _branchRepository = branchRepository;
+        _hostelRepository = hostelRepository;
         _roomRepository = roomRepository;
         _bedRepository = bedRepository;
         _currentUserService = currentUserService;
@@ -56,10 +59,19 @@ public class StudentService : IStudentService
                 "The authenticated user does not have a valid tenant context.");
         }
 
-        if (await _branchRepository.GetByIdAsync(
-                student.BranchId, student.TenantId) is null)
+        var branch = await _branchRepository.GetByIdAsync(
+            student.BranchId, student.TenantId)
+            ?? throw new NotFoundException("Branch not found.");
+
+        // A new admission needs an active branch linked to an active hostel of the same tenant.
+        // A branch with no hostel is refused as it is for attendance; no link is ever inferred.
+        var hostel = branch.HostelId is long hostelId
+            ? await _hostelRepository.GetByIdAsync(hostelId, student.TenantId)
+            : null;
+        if (!branch.IsActive || hostel is not { IsActive: true })
         {
-            throw new NotFoundException("Branch not found.");
+            throw new BusinessRuleException(
+                "Admission requires an active branch linked to an active hostel.");
         }
 
         var room = await _roomRepository.GetByIdAsync(
@@ -86,6 +98,14 @@ public class StudentService : IStudentService
         {
             throw new BusinessRuleException(
                 "The bed does not belong to the specified room.");
+        }
+
+        // As for a transfer destination, a new admission cannot use an inactive room or bed.
+        // Availability is not checked here: the bed is allocated by a separate operation.
+        if (!room.IsActive || !bed.IsActive)
+        {
+            throw new BusinessRuleException(
+                "Admission requires an active room and an active bed.");
         }
 
         student.IsActive = true;

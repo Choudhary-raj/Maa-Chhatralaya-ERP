@@ -129,7 +129,7 @@ public sealed class AttendanceCorrectionIntegrationTests(PostgresFixture fixture
         await using (var context = fixture.CreateDbContext())
         {
             Assert.False(await context.RolePermissionGrants.AnyAsync(
-                item => item.PermissionCode.StartsWith("attendance.")));
+                item => item.PermissionCode.StartsWith("attendance.correct")));
         }
         using var client = await app.ClientAsync(fixture, username);
 
@@ -196,12 +196,15 @@ public sealed class AttendanceCorrectionIntegrationTests(PostgresFixture fixture
         Assert.Equal(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
             (await client.GetAsync(Url(id))).StatusCode);
         await AssertCorrectAsync(client, id, false, 0, allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
-        // Every other permission is listed exactly as stored.
+        // Every other permission is listed exactly as stored. staff.view is the other built-in owner
+        // permission: it is listed from the role, never from a row, and has its own tests.
         await using var verify = fixture.CreateDbContext();
         var stored = await verify.RolePermissionGrants
-            .Where(item => item.RoleId == user.RoleId && !item.PermissionCode.StartsWith("attendance."))
+            .Where(item => item.RoleId == user.RoleId && !item.PermissionCode.StartsWith("attendance.correct") &&
+                item.PermissionCode != PermissionCodes.ViewStaff)
             .Select(item => item.PermissionCode).OrderBy(code => code).ToListAsync();
-        Assert.Equal(stored, listed.Where(code => !Codes.Contains(code)).Order(StringComparer.Ordinal));
+        Assert.Equal(stored, listed.Where(code => !Codes.Contains(code) && code != PermissionCodes.ViewStaff)
+            .Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -480,7 +483,7 @@ public sealed class AttendanceCorrectionIntegrationTests(PostgresFixture fixture
         }.ConnectionString;
         const string granted = """
             SELECT count(*) FROM "RolePermissionGrants" AS g JOIN system_roles AS r ON r."RoleId" = g."RoleId"
-            WHERE g."PermissionCode" LIKE 'attendance.%' AND r."RoleCode"
+            WHERE g."PermissionCode" LIKE 'attendance.correct%' AND r."RoleCode"
             """;
         try
         {

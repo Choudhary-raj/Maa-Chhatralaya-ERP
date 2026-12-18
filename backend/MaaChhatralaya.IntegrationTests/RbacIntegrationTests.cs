@@ -188,6 +188,8 @@ public sealed class RbacIntegrationTests
         HttpStatusCode deactivateStatus)
     {
         await _fixture.ResetAndSeedAsync();
+        // A new admission needs a branch linked to an active hostel.
+        await _fixture.LinkBranchToHostelAsync(_fixture.Data.TenantA.TenantId, _fixture.Data.StudentA.BranchId);
         await _fixture.ProvisionStudentSeriesAsync(_fixture.Data.TenantA.TenantId);
         using var factory = new ApiFactory(_fixture.ConnectionString);
         using var client = await factory.CreateAuthenticatedClientAsync(

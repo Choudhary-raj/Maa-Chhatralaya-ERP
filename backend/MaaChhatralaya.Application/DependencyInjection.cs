@@ -83,6 +83,10 @@ public static class DependencyInjection
             StudentService>();
 
         services.AddScoped<
+            IStudentListService,
+            StudentListService>();
+
+        services.AddScoped<
             IBedAllocationService,
             BedAllocationService>();
 
@@ -110,6 +114,7 @@ public static class DependencyInjection
             IAttendanceService,
             AttendanceService>();
         services.AddScoped<IAttendanceCorrectionService, AttendanceCorrectionService>();
+        services.AddScoped<IAccessScopeService, AccessScopeService>();
 
         services.AddScoped<
             IVisitorService,

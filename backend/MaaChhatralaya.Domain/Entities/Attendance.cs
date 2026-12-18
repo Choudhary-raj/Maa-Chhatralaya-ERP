@@ -8,6 +8,9 @@ public class Attendance
 
     public long StudentId { get; set; }
 
+    /// <summary>The student's branch when the record was created. Null for records that predate it; never inferred or changed.</summary>
+    public long? BranchId { get; set; }
+
     public DateTime AttendanceDate { get; set; }
 
     public bool IsPresent { get; set; }

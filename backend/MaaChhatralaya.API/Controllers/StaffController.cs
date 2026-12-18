@@ -1,4 +1,5 @@
 using MaaChhatralaya.API.Models;
+using MaaChhatralaya.Application.Common;
 using MaaChhatralaya.Application.Contracts;
 using MaaChhatralaya.Application.DTOs.Staff;
 using MaaChhatralaya.Domain.Entities;
@@ -37,7 +38,7 @@ public sealed class StaffController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = "SUPER_ADMIN,ADMIN")]
+    [Authorize(Policy = PermissionCodes.ViewStaff)]
     public async Task<IActionResult> GetAll([FromQuery] long? branchId, [FromQuery] bool? isActive)
     {
         var response = await _staffService.GetAllAsync(branchId, isActive);
