@@ -757,10 +757,25 @@ Resolved: the E1/D1 code, tests and migration are committed and merged (PR #7, `
 
 Open:
 
-1. Attendance correction is pending: no API updates or deletes an attendance record, and the rule is not decided.
+1. Attendance correction is pending: no API updates or deletes an attendance record, and the rule is not decided. (Update 2026-12-18: closed by PR #9.)
 2. Migration ownership: the migrating account must own `StudentFeeAssignments`, `Hostels` and `Attendances`. This is unverified for any future environment.
 3. The CI results of PR #7 are not verified.
 4. The one-record-per-day rule is not reconciled with the `attendance_logs` event design in DDS and the API Specification.
+
+## PR #9 and PR #10 Follow-up - 2026-12-18
+
+Open:
+
+1. Account recovery: if a tenant's only ADMIN loses access (for example, no usable email for password reset), a SUPER_ADMIN from another tenant cannot add a second ADMIN. Needs a business decision. The existing first-ADMIN path also has SUPER_ADMIN supply the password.
+2. Possible deadlock between a sign-in and role change or deactivation, which still lock the tenant row `FOR UPDATE`. From code reading; not reproduced or tested for those paths.
+3. No first ADMIN user in Development; Primary ADMIN designation is not validated at runtime.
+4. Scoped Hostel/Branch RBAC is not implemented; delegated attendance correction stays disabled.
+5. An ADMIN cannot create staff logins: `POST /api/User` is SUPER_ADMIN only.
+6. The Designer files of `ProvisionBuiltInAdminRole` and `AddTenantPrimaryAdmin` do not contain the attendance correction model, because they were generated before the merge. The model snapshot is correct. Do not use `dotnet ef migrations remove` on them.
+7. The backup taken before the two latest Development migrations was verified as readable; no restore drill was performed.
+8. Migration ownership (`users`, `tenants`, `Attendances`, `system_roles`) is unverified for any future environment.
+9. Staging and Production validation: neither environment exists.
+10. Attendance correction is described differently in the API Specification (added 2026-12-18; documentation debt, unresolved). `Docs/MASTER/API_SPECIFICATION_v1.0.md` (`POST /api/v1/attendance-logs/{id}/correct`) describes a correction as a new row linked to the original through `correctsLogId`, with the original row never changed. The approved and implemented design (PR #9, `DECISIONS_LOG.md`, 'Attendance Correction') updates the `Attendances` row in place (presence and remarks; `Version` increases by 1), never changes its student, date or creation time, and keeps every change in the append-only `AttendanceCorrections` table and the audit log. The API Specification has not been updated. Resolving this is a documentation change; the implementation is not to be changed to match the specification. Related: item 4 of the PR #7 open list directly above (the `attendance_logs` event design).
 
 ## UserAccessScopes Review Follow-up - 2026-12-18
 
@@ -839,3 +854,7 @@ Status: the migration `20261218080407_AddStaffViewPermission` is **NOT applied t
 5. **Update has no validator (open).** `UpdateStudentRequest` is unvalidated and the columns are unbounded `text`.
 6. **`student.view` and SUPER_ADMIN (open decision).** It is granted to SUPER_ADMIN in the unapplied migration; Raj's platform-only direction may require removing it.
 7. **Frontend client (open).** `apiClient` exposes `get` and `post` only; PUT and PATCH are needed for edit screens.
+
+## Student Access Follow-up - Status Update 2026-12-19
+
+Item 6 of 'Student Access Follow-up - 2026-12-19' (`student.view` and SUPER_ADMIN) is now framed by the approved direction that SUPER_ADMIN is platform-team-only and that legacy access is not removed abruptly: new student permissions are not granted to SUPER_ADMIN; whether to correct the unapplied migration is pending Raj's go-ahead. Items 1 to 5 and 7 are unchanged and open. Approved principles and pending design are in `DECISIONS_LOG.md`, 'Student Management Permissions: Approved Principles and Pending Design'.

@@ -14,6 +14,63 @@ systems. It does not replace the source documents.
 (Update 2026-12-17, later: synchronized with the E1/D1 completion and the
 Annual Fee Structure principles; see the two sections directly below.)
 
+(Update 2026-12-18: synchronized with the Attendance Correction validation;
+see 'Current State - Attendance Correction (2026-12-18)' directly below.)
+
+(Update 2026-12-19: synchronized after PR #11 and the approved decisions of
+2026-12-19; see 'Current State - After PR #11 (2026-12-19)' directly below.)
+
+## Current State - After PR #11 (2026-12-19)
+
+Supersedes earlier "current" statements about `main`, migration counts and pending student work. Older blocks are kept as history. Sources: `DECISIONS_LOG.md` (entries dated 2026-12-19) and `PROJECT_STATUS.md`, 'Documentation Synchronization 2026-12-19 (after PR #11)'.
+
+Verified:
+- PR #11 is merged into `main` (merge commit `35bff6b`). CI on its head commit passed all six checks. Backend 1183/1183 and frontend 100/100.
+- Implemented and tested: RBAC access scopes (stored only), `staff.view`, attendance (bulk mark, branch reads, `attendance.mark`, `attendance.view`), `student.view` with `GET /api/Student/list`, and the React frontend (sign-in, shell, attendance dashboard, bulk attendance, Students list).
+- Development has 53 migrations. The `AddStudentViewPermission` migration is NOT applied to Development.
+- NOT implemented: the Registration and Admission redesign, student detail, contact view, `student.create`, `student.admit`, automatic meal attendance, any attendance-engine or hardware method, themes, scope enforcement, authorized support access.
+
+Approved on 2026-12-19: Light, Dark and System themes (default System); Registration separate from Admission; re-admission keeps person, code and history with a new agreement, current plan and pricing; Only Food without Hostel Admission (subscription, advance and partial payments, optional refundable deposit); SUPER_ADMIN is platform-team-only and the customer Business Owner is ADMIN; customer-data support access needs authorization, a reason and an audit; no abrupt legacy access removal; duplicate contacts warn and never auto-block; no automatic legacy-data repair; staff scope enforcement waits for verified mapping.
+
+Pending design approval: `student.admit`, detail and contact permission design, contact editing and audit, role grants, transactional bed admission, legacy API transition, final registration fields.
+
+Proposed only (not approved): a central attendance engine with QR, Barcode, RFID, Face, Fingerprint, Entry/Exit and configurable methods, and independent Meal Service Tracking. Meal receipt stays separate from consumption and from hostel attendance.
+
+Rules for any AI: do not treat proposals as decisions; do not use `roleCode` for frontend access; `student.view` never grants private details; never repair legacy data automatically; no commit, push, merge or Development migration without Raj's approval.
+
+## Current State - Attendance Correction (2026-12-18)
+
+Supersedes the "Pending: attendance correction" line in 'Current State - PR #7
+(2026-12-17)' below. Sources: `DECISIONS_LOG.md`, 'Attendance Correction' and
+'Hostel/Branch Scoped Access Rules' (both 2026-12-18), and `PROJECT_STATUS.md`,
+'Attendance Correction and Primary ADMIN - 2026-12-18'.
+
+Implemented and validated (PR #9, `3cc0b60`, merged as `5ef0e83`):
+- Only the built-in ADMIN and SUPER_ADMIN roles can correct attendance or view
+  correction history. A reason and the expected record version are required.
+- The attendance record is updated in place (presence and remarks only).
+  Student, date and creation time never change. Every change is kept in the
+  append-only `AttendanceCorrections` history and in the audit log.
+- Validation of `3cc0b60` on 2026-12-18: Release build 0 warnings and 0 errors;
+  no pending EF model changes; 73/73 attendance tests and 841/841 integration
+  tests on disposable Testcontainers databases; the Development database was
+  unchanged by the test run. CI: the "PR Validation" run for `3cc0b60`
+  succeeded (all six checks).
+- Development: migration `20261217173848_AddAttendanceCorrections` is applied
+  (47/47 migrations in total).
+
+Approved but NOT implemented:
+- Delegated staff correction (today and the previous six Hostel-local days,
+  within an assigned Hostel/Branch scope). It stays disabled: a permission
+  grant to any other role does not enable correction today.
+- A primary role plus additional scoped custom roles per user. Today each user
+  still has exactly one role.
+
+Open documentation debt: the API Specification describes correction
+differently from the approved implementation. See `TECHNICAL_DEBT.md`, 'PR #9
+and PR #10 Follow-up - 2026-12-18', item 10. The implementation is not to be
+changed to match it.
+
 ## Current State - PR #7 (2026-12-17)
 
 Supersedes the source-control, migration-count and test-count lines in the two
@@ -26,7 +83,8 @@ sections below and in 'Current State - 2026-12-17'.
 - Implemented: fee assignment amount validation, SUPER_ADMIN protection, Hostel
   time zones, attendance date fix, one attendance per day, dashboard attendance
   figures.
-- Pending: attendance correction.
+- Pending: attendance correction. (Update 2026-12-18: implemented and
+  validated; see 'Current State - Attendance Correction (2026-12-18)' above.)
 - Details: `PROJECT_STATUS.md`, 'PR #7 Implementation Record - 2026-12-17'.
 
 ## E1/D1 Completion - 2026-12-17

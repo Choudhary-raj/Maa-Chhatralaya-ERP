@@ -28,3 +28,13 @@ In parallel, request existing backup and drill records from their owners; this i
 ## Boundaries
 
 This is a read-only analysis and prioritization document. No code, database, infrastructure, deployment or CI settings were changed; no new tests or drills were run. Any sensitive, security-related, database-related or deployment action requires separate explicit approval.
+
+## Product backlog addendum (2026-12-19)
+
+This file ranks production-readiness work (above). Product-feature backlog items recorded on 2026-12-19, separate from that ranking and not scheduled:
+
+- **Approved, design pending:** Student Registration and Admission backend (`student.admit`, detail and contact permissions, contact editing audit, transactional bed admission, legacy API transition, final registration fields). Backend first; then the frontend Details, Registration and Admission screens. See `backend/DECISIONS_LOG.md`.
+- **Approved, not started:** Only Food subscriptions (prices and billing period undecided); Light, Dark and System themes; authorized, audited support access to customer data.
+- **Blocked on verification:** staff Hostel/Branch scope enforcement, until the legacy scope mapping is verified.
+- **Proposed, not approved:** central attendance engine (QR, Barcode, RFID, Face, Fingerprint, Entry/Exit) and independent Meal Service Tracking.
+- **Awaiting Raj:** applying `AddStudentViewPermission` to Development.

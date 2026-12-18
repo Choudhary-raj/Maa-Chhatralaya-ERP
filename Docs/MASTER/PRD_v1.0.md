@@ -1398,3 +1398,46 @@ Business decision approved by Raj, Product Owner (2026-12-17). Documentation onl
 | New students | Receive the new version |
 | History | All versions are preserved |
 | Isolation | Tenant, Hostel and Branch |
+
+Amendment 12 (December 2026)
+
+Business decision approved by Raj, Product Owner (2026-12-19). Documentation only: the functionality is NOT IMPLEMENTED. Amendments 5 to 11 stand.
+
+| Item | Change |
+| Registration and Admission | Separate steps. Registration creates the person record and never occupies a bed or counts for hostel attendance; Admission places the person in an available bed for a stay |
+| Re-admission | Keeps the same person, Customer Code and history. Each re-admission is a new agreement with the current plan and current pricing; earlier agreements and prices are never modified |
+| Bed rule | One active student per bed; only available beds are offered and the server re-checks at admission |
+| Duplicate mobile or email | Warn; never block automatically |
+| Legacy data | Not assumed valid; never repaired automatically |
+
+Amendment 13 (December 2026)
+
+Business decision approved by Raj, Product Owner (2026-12-19). Documentation only: the functionality is NOT IMPLEMENTED. Amendment 5 (service categories) stands.
+
+| Item | Change |
+| Only Food | Served without a Hostel Admission and without a bed |
+| Sale model | Subscription |
+| Payments | Advance and partial payments are allowed |
+| Security Deposit | Optional and, when taken, refundable |
+| Still undecided | Meal prices, billing period, business modes that offer it, leave or missed-meal effect on fees |
+
+Amendment 14 (December 2026)
+
+Business decisions approved by Raj, Product Owner (2026-12-19). Documentation only; NOT IMPLEMENTED unless stated. Amendments 5 to 13 stand.
+
+| Item | Change |
+| Roles | SUPER_ADMIN is for the platform team only; the customer's Business Owner is ADMIN (confirms the 2026-12-18 Platform and Business Administrator decision) |
+| Support access | Platform-team access to customer data requires authorization, a reason and an audit record |
+| Existing access | Not removed abruptly; role gates stay until a permission-first replacement is verified and approved |
+| Student permissions | Permission-first: `student.view` (implemented, list only), `student.detail`, `student.contact.view`, `student.create`; contact data is protected. Admission permission, role grants and contact editing await design approval |
+| Staff scope | Enforcement waits until the legacy scope mapping is verified |
+| Themes | Light, Dark and System; default System |
+
+Amendment 15 (December 2026) - PROPOSED, NOT APPROVED
+
+Proposal recorded by Raj's team (2026-12-19). Not a decision; design approval is pending. NOT IMPLEMENTED.
+
+| Item | Proposal |
+| Central attendance engine | Configurable methods: QR, Barcode, RFID, Face, Fingerprint and manual, plus Entry/Exit tracking (refines the sources already listed for attendance) |
+| Meal Service Tracking | Independent tracking for Breakfast, Lunch, Snacks and Dinner with eligibility, duplicate-service prevention, manual confirmation, a dashboard, audit and a future hardware integration point |
+| Separation | Meal receipt, actual consumption and hostel attendance remain separate records; none updates another automatically |

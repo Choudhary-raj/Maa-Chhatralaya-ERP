@@ -1259,7 +1259,7 @@ Decision:
 
 The 'Annual Fee Structure Principles' above are unchanged. That entry lists stay and meal lines as not decided; this entry settles only the category definitions and the separation of meal and accommodation prices.
 
-Not decided: meal price levels and how meal prices follow Hostel defaults and Branch overrides (including the DDS `meal_plans.monthly_price_amount` column); the billing period and Security Deposit for Only Food; which meal combinations are offered; the effect of leave or missed meals on fees; and which business modes offer which category.
+Not decided: meal price levels and how meal prices follow Hostel defaults and Branch overrides (including the DDS `meal_plans.monthly_price_amount` column); the billing period and Security Deposit for Only Food; which meal combinations are offered; the effect of leave or missed meals on fees; and which business modes offer which category. (Update 2026-12-19: the Only Food subscription model, advance and partial payments and an optional refundable deposit are now decided; see the entry 'Only Food Service Model' dated 2026-12-19. Prices, billing period and the other items remain not decided.)
 
 Impact: Documentation only (PRD, DDS, API Specification, Implementation Plan). NOT IMPLEMENTED: no code, schema, migration or API change. Existing data is unchanged. Prototype wording in `Src/` still says "Stay" in two labels.
 
@@ -1445,7 +1445,7 @@ Decision:
 Impact: Implemented in `1bbc01c` (PR #7), migration `20261217155912_AddAttendanceDailyUniqueness`.
 
 Not decided:
-- How an incorrectly marked record is corrected (pending; no update or delete API exists).
+- How an incorrectly marked record is corrected (pending; no update or delete API exists). (Update 2026-12-18: decided; see 'Attendance Correction' dated 2026-12-18.)
 - How this rule applies to the In/Out event design of `attendance_logs` in DDS and the API Specification, which is not implemented.
 
 ## APPROVED Decision
@@ -1462,3 +1462,174 @@ Decision:
 - Existing last-ADMIN protection and cross-tenant rules are preserved.
 
 Impact: Implemented in the service layer in `656959e` (PR #7). No schema change.
+
+## APPROVED Decision
+
+Date: 2026-12-18 (recorded)
+
+Title: Attendance Correction
+
+Approved by: Raj, Product Owner
+
+Decision:
+- ADMIN and SUPER_ADMIN may correct attendance.
+- A reason is mandatory and the history is kept and audited.
+- The original attendance identity (student and date) is preserved.
+- Delegated staff correction stays disabled until Hostel/Branch scope is enforced.
+
+Impact: Implemented in PR #9 (`3cc0b60`), migration `20261217173848_AddAttendanceCorrections`.
+
+## APPROVED Decision
+
+Date: 2026-12-18 (recorded)
+
+Title: Platform Administrator, Business Administrator and Primary ADMIN
+
+Approved by: Raj, Product Owner
+
+Decision:
+- SUPER_ADMIN is the Platform Administrator. ADMIN is the customer's Business Administrator.
+- Each tenant has one designated Primary ADMIN.
+- Only a Platform SUPER_ADMIN may designate or replace it, with a mandatory reason, audit and session safety.
+- Existing users and roles are not changed by this.
+- The Hostel Manager designation and the separation of SUPER_ADMIN from tenants are deferred.
+
+Impact: Implemented in PR #10 (`cf22f6c`).
+
+Not decided:
+- How a tenant is recovered when its only ADMIN has lost access.
+
+## APPROVED Decision
+
+Date: 2026-12-18 (recorded)
+
+Title: Hostel/Branch Scoped Access Rules
+
+Approved by: Raj, Product Owner
+
+Decision:
+- WARDEN and ACCOUNTANT require an assigned scope.
+- A user has a primary role and may also hold scoped custom roles.
+- Hostel scope includes branches added later.
+- Delegated staff may correct attendance for today and the previous six Hostel-local days.
+- Only ADMIN and SUPER_ADMIN may delegate access. Floor-level scope is deferred.
+- Mappings are verified before enforcement, cross-branch escalation is blocked, new Attendance records carry a BranchId, and the branch of old records is never inferred.
+
+Impact: NOT IMPLEMENTED. No code, schema or migration for scoped access exists. Where this differs from an earlier statement that a user has a single role, this is the approved direction.
+
+## APPROVED Decision
+
+Date: 2026-12-18 (recorded)
+
+Title: Staff List Permission (staff.view)
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Only `GET /api/staff` moves from role-based to permission-first authorization, using the new permission `staff.view`. This is the first endpoint migrated under "Permission-First Authorization Principles" (2026-12-14).
+- ADMIN and SUPER_ADMIN retain access.
+- WARDEN, ACCOUNTANT and STUDENT access is unchanged.
+- Custom roles cannot receive or use `staff.view` until Hostel/Branch scope enforcement exists. The restriction is enforced in authorization and in the role-administration API, not only by omitting default grants.
+- Tenant isolation remains mandatory: the list returns only the authenticated tenant's staff.
+- All other Staff endpoints (create, update, deactivate) are unchanged and stay role-gated.
+
+Impact: Implemented and validated on the local, unmerged branch `feature/user-access-scopes` (migration `20261218080407_AddStaffViewPermission`); not committed and NOT applied to Development at the time of recording. Scope enforcement remains NOT implemented. Delegating `staff.view` to custom roles needs separately approved work.
+
+## APPROVED Decision
+
+Date: 2026-12-19 (recorded)
+
+Title: Registration and Admission Are Separate; Re-admission Rules
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Registration (creating the person record) is separate from Admission (placing the person in a bed for a stay). Registration never occupies a bed and never makes a person eligible for hostel attendance.
+- Re-admission retains the same person, the same Student Code and the full history. Each re-admission is a new agreement with the current plan and the current pricing; earlier agreements and prices are never modified.
+- One active student per bed. Room and bed selection offers only available beds, and the server re-checks availability inside the admission transaction.
+- Duplicate mobile or email: the system warns and never blocks automatically. The user may proceed, and the acknowledgement is audited.
+- Historical records (students, allocations, attendance, fees) are preserved. Nothing is deleted.
+- Legacy data is not assumed valid and is never repaired automatically. Diagnostics are read-only; any repair is a separately approved task.
+
+Impact: NOT IMPLEMENTED. No code, schema or migration exists for this. `POST /api/Student` still admits without allocating a bed. See 'Student Management Permissions: Approved Principles and Pending Design' below.
+
+## APPROVED Decision
+
+Date: 2026-12-19 (recorded)
+
+Title: Only Food Service Model
+
+Approved by: Raj, Product Owner
+
+Decision:
+- An Only Food customer is served without a Hostel Admission and holds no bed.
+- Only Food is sold as a subscription.
+- Advance and partial payments are allowed.
+- A Security Deposit is optional and, when taken, refundable.
+
+Not decided: meal prices, the billing period, which business modes offer Only Food, and the effect of leave or missed meals on fees (still open in 'Annual Fee Structure Principles' and the Meal Plan entries above).
+
+Impact: Documentation only. NOT IMPLEMENTED: Only Food, meal plans and subscriptions have no code, schema or API. PRD Amendment 13 records it.
+
+## APPROVED Decision
+
+Date: 2026-12-19 (recorded)
+
+Title: Platform Team vs Customer Business Owner; Support Access to Customer Data
+
+Approved by: Raj, Product Owner
+
+Decision:
+- SUPER_ADMIN is for the platform team only. The customer's Business Owner is ADMIN. This confirms 'Platform Administrator, Business Administrator and Primary ADMIN' (2026-12-18).
+- Customer-data support access by the platform team requires authorization, a stated reason and an audit record. SUPER_ADMIN must not gain wider customer-data access without these controls.
+- Existing access is not removed abruptly. Today's role gates, including SUPER_ADMIN on existing endpoints, stay until a permission-first replacement is verified and Raj approves the transition.
+- New student permissions are not granted to SUPER_ADMIN.
+
+Impact: NOT IMPLEMENTED. No authorized-support-access mechanism exists. The unapplied migration `20261218180329_AddStudentViewPermission` still grants `student.view` to SUPER_ADMIN; whether to correct it before it is applied to Development is pending Raj's go-ahead.
+
+## APPROVED Decision
+
+Date: 2026-12-19 (recorded)
+
+Title: Student Management Permissions: Approved Principles and Pending Design
+
+Approved by: Raj, Product Owner (principles); the items under 'Pending design approval' are NOT approved
+
+Decision (approved):
+- Student management is permission-first: separate permissions `student.detail`, `student.contact.view` and `student.create`, alongside the implemented `student.view` (list only; it never grants private details).
+- Sensitive personal data is protected: contact data (mobile, email, address) is never part of the list or the detail view and is read only with `student.contact.view`.
+- Authorization never uses `roleCode` in the frontend. The backend is the authority. Branch filters are not scope enforcement.
+- Staff Hostel/Branch scope enforcement waits until the legacy scope mapping is verified (restates 'Hostel/Branch Scoped Access Rules', 2026-12-18).
+- The Light, Dark and System themes decision (2026-12-19) is recorded in 'Light, Dark and System Themes'.
+
+Pending design approval (NOT approved, NOT implemented): the admission permission `student.admit`; the exact detail and contact permission design and DTOs; contact editing and its audit; which roles receive which grants (ACCOUNTANT reads contact data through legacy endpoints today); the transactional bed-admission design; the transition of the legacy student endpoints; and the final registration fields.
+
+Impact: Documentation only. The implemented student surface is `student.view` and `GET /api/Student/list` (PR #11). The raw-entity endpoints remain role-gated and unchanged. See `PROJECT_STATUS.md`, 'Documentation Synchronization 2026-12-19'.
+
+## APPROVED Decision
+
+Date: 2026-12-19 (recorded)
+
+Title: Light, Dark and System Themes
+
+Approved by: Raj, Product Owner
+
+Decision:
+- The application will offer Light, Dark and System themes. The default is System.
+
+Impact: NOT IMPLEMENTED. The `Src/` frontend has no theme switch yet.
+
+## PROPOSED (not approved)
+
+Date: 2026-12-19 (recorded)
+
+Title: Central Attendance Engine and Independent Meal Service Tracking
+
+Status: PROPOSED and NOT YET IMPLEMENTED. No decision has been taken; design approval is pending.
+
+Proposal:
+- A central attendance engine with configurable methods: QR, Barcode, RFID, Face, Fingerprint and manual, plus Entry/Exit tracking. This refines SRS SR-500 and SR-501, which already list the sources and the manual fallback.
+- Independent Meal Service Tracking for Breakfast, Lunch, Snacks and Dinner, with meal eligibility, duplicate-service prevention, manual confirmation, a dashboard, audit and a future hardware integration point.
+- Meal receipt (what was delivered or collected) stays separate from actual consumption and from hostel attendance. Each has its own record and none updates another automatically.
+
+Impact: Documentation only. No code, schema, API or hardware integration exists. Existing attendance (PR #11) and the existing meal requirements SR-700 to SR-703 are unchanged.
