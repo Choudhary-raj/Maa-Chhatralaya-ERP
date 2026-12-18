@@ -991,3 +991,78 @@ Before any separately approved rollout:
 - Verify that the migration account owns `StudentFeeAssignments`, `Hostels` and `Attendances`. Without ownership of `Attendances` the index creation fails ("must be owner of table").
 - Check for negative assigned amounts and for duplicate attendance per tenant, student and date. Either makes its migration fail; the migrations change no rows.
 - Take and verify a backup.
+
+## UserAccessScopes Migration - 2026-12-18
+
+Migration `20261218054418_AddUserAccessScopes` is generated and tested only on disposable PostgreSQL databases. It is **NOT applied to Development** (47 migrations, no `UserAccessScopes` table, verified read-only on 2026-12-18) or any other database, and the code is uncommitted on `feature/user-access-scopes`. Applying it needs separate approval. Decision: 'Hostel/Branch Scoped Access Rules' (2026-12-18), on the unpushed `docs/sync-main-20261218` branch.
+
+Order: apply after the existing 47 migrations; it depends on `users`, `system_roles`, `Hostels` and `branches`.
+
+What it does: creates one table with composite tenant foreign keys, two check constraints and two partial unique indexes; creates the functions `reject_ineligible_access_scope_role()` and `protect_user_access_scope_history()` with triggers `TR_UserAccessScopes_RoleEligibility` and `TR_UserAccessScopes_ProtectHistory`; and grants privileges. It is purely additive: no existing table, row, key or grant changes, and no backfill is needed.
+
+Database grants to `maa_chhatralaya_app` (the runtime role must exist):
+- `SELECT` and `INSERT` on the table.
+- `UPDATE` on only the two columns `RevokedByUserId` and `RevokedAtUtc`.
+- `USAGE` on the identity sequence.
+- No `DELETE`, no other `UPDATE`, no `TRUNCATE`. The history trigger also refuses DELETE and any update other than a one-time revocation, even for the table owner.
+
+Before any separately approved rollout:
+- Take and verify a backup (`pg_dump`).
+- Verify that the migration account can reference `users`, `system_roles`, `Hostels` and `branches`, can create functions and triggers, and can grant to `maa_chhatralaya_app`.
+- Confirm the runtime role name in the target environment; the migration grants to `maa_chhatralaya_app`.
+- Deploy the application version that contains the API only after the migration is applied. Older versions simply lack the endpoints.
+
+Rollback restriction: the Down migration locks the table and **refuses to run if any scope row exists** ("Access scopes exist; rolling back would destroy delegation history."). It can only drop the table and both functions while the table is empty. Once a scope has been granted, rollback needs a separately approved access review and data export. This follows the `AttendanceCorrections` precedent.
+
+Residual risks: privileged SQL, `TRUNCATE` by the table owner or a superuser, and older writers can bypass application checks; the runtime role cannot. Nothing reads the table for access decisions, so the migration cannot change who can access anything.
+
+## staff.view Migration - 2026-12-18
+
+Migration `20261218080407_AddStaffViewPermission`. It sorts after `20261218054418_AddUserAccessScopes`, so the two apply in that order. Status: **not applied to Development or any other database.**
+
+### Pending migrations
+
+Development is at 47 migrations (last `20261217192750_AddTenantPrimaryAdmin`). **Two migrations are pending there:**
+
+1. `20261218054418_AddUserAccessScopes` (see "UserAccessScopes Migration - 2026-12-18" above).
+2. `20261218080407_AddStaffViewPermission`.
+
+Applying them requires separate approval from Raj and a verified `pg_dump` backup first. Never apply to Development or a shared database as part of a code review or test run.
+
+### What Up does
+
+- Inserts one `PermissionDefinitions` row, `staff.view`, with `ON CONFLICT DO NOTHING`.
+- Inserts one global `RolePermissionGrants` row (`TenantId` NULL) for each global system role coded ADMIN or SUPER_ADMIN, with `ON CONFLICT DO NOTHING`.
+- Purely additive: no table or column changes, no backfill, no update or delete of any existing definition, grant or role, no change to any other role (WARDEN, ACCOUNTANT, STUDENT and custom roles gain nothing). It is safe to rerun. Verified on a scratch database: roles, definitions and all other grants were identical before and after.
+- A database with no ADMIN or SUPER_ADMIN role yet gets only the definition. A freshly provisioned database ends with 14 ADMIN grants (13 plus this one).
+
+### Rollout safety
+
+- Order: apply `AddUserAccessScopes` first, then `AddStaffViewPermission`; the migrator does this by name.
+- The migration takes no table-wide lock beyond the inserts and needs no downtime.
+- Authorization of the new code does not depend on the grant rows: built-in owners hold `staff.view` by definition. By code reading, a built-in owner keeps access even if the rows are missing; the test suite exercises both cases, always with the definition row present.
+- Deploying the new application against a database that lacks the access-scope table breaks only the `/api/AccessScopes` endpoints, so apply both migrations before deploying this code.
+- Older application builds ignore the `staff.view` rows and still use role names on `GET /api/staff`.
+
+### Down behavior and risks
+
+- Down deletes **every** `RolePermissionGrants` row with `PermissionCode = 'staff.view'`, then the `staff.view` definition. It touches nothing else.
+- It does not refuse. Unlike `AddUserAccessScopes`, whose Down refuses once scope history exists, this Down always runs.
+- Risks:
+  - It removes all `staff.view` rows, including any added after Up (for example by privileged SQL). Because stored rows never confer this permission, nothing loses access, but the rows are not recoverable from the migration.
+  - Rolling back both migrations runs this Down first, then the `AddUserAccessScopes` Down, which refuses while any scope row exists. EF applies each migration in its own transaction, so this rollback is already committed when the second one refuses, and the database stays at `20261218054418_AddUserAccessScopes` with the definition and rows removed.
+  - If the new application keeps running after a rollback, ADMIN and SUPER_ADMIN still reach the Staff list through the built-in rule, but role and permission listings no longer show the definition.
+- Take the backup before applying or rolling back.
+
+### Pre-apply checklist
+
+1. Raj's approval for Development (or the target database).
+2. A verified `pg_dump` backup.
+3. Confirm the migrator account can write `PermissionDefinitions` and `RolePermissionGrants`.
+4. After applying, run read-only checks: `staff.view` definition count 1, exactly two grant rows (ADMIN, SUPER_ADMIN, global), no other grant changed.
+
+## Attendance Migrations Applied, Student Permission Pending - 2026-12-19
+
+Applied to Development on 2026-12-18, one at a time after a verified backup and a dry run on a disposable restored copy: `AddUserAccessScopes`, `AddStaffViewPermission`, `AddActiveBedAllocationUniqueness`, `AddAttendanceBranchIdentity`, `AddAttendanceMarkPermission`, `AddAttendanceViewPermission`. Development history is 53. Legacy `Attendance.BranchId` stays NULL; it is never backfilled.
+
+Pending for Development: `20261218180329_AddStudentViewPermission` (data only: one definition and grants to shared roles ADMIN, SUPER_ADMIN, WARDEN and ACCOUNTANT that exist at migration time; Down deletes by code). Apply only after Raj's explicit approval, a fresh verified `pg_dump` backup and a disposable-copy dry run. Development currently has only the SUPER_ADMIN and ADMIN roles. Open decision: whether SUPER_ADMIN should receive `student.view` at all (see `PROJECT_STATUS.md`).

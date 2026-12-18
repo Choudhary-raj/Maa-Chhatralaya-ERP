@@ -1041,3 +1041,81 @@ Attendance:
 
 SUPER_ADMIN protection:
 - Enforced in the RBAC service: only a SUPER_ADMIN may change a SUPER_ADMIN user, and the last active SUPER_ADMIN of a tenant cannot be removed. User profile updates pass through the same check.
+
+## User Access Scopes Foundation (as of 2026-12-18)
+
+Status: implemented and validated on disposable databases; uncommitted on `feature/user-access-scopes`. Migration `20261218054418_AddUserAccessScopes` is NOT applied to Development. Decision: 'Hostel/Branch Scoped Access Rules' (2026-12-18), recorded in `DECISIONS_LOG.md` on the unpushed `docs/sync-main-20261218` branch and not yet on `main`.
+
+Purpose: record which Hostel or Branch a user holds a role over. This is data only. **Scope enforcement is NOT implemented** and **staff attendance-correction delegation stays disabled** (correction is limited to the built-in ADMIN and SUPER_ADMIN roles).
+
+### Schema (table `UserAccessScopes`, additive)
+
+- Columns: `UserAccessScopeId`, `TenantId`, `UserId`, `RoleId`, `HostelId?`, `BranchId?`, `GrantedByUserId`, `GrantedAtUtc`, `RevokedByUserId?`, `RevokedAtUtc?`.
+- Composite tenant foreign keys (all RESTRICT) tie `UserId`, `GrantedByUserId`, `RevokedByUserId`, `HostelId` and `BranchId` to the row's `TenantId`. `RoleId` is a simple foreign key to `system_roles` (RESTRICT) because global roles have no tenant key.
+- Checks: `CK_UserAccessScopes_ExactlyOneTarget` (exactly one of `HostelId`, `BranchId`) and `CK_UserAccessScopes_Revocation` (both revocation columns null, or both set with revoke time not before grant time).
+- Partial unique indexes over active rows: `UX_UserAccessScopes_ActiveHostel` and `UX_UserAccessScopes_ActiveBranch`. Revoked rows stay as history and do not block a new grant.
+- Trigger `TR_UserAccessScopes_RoleEligibility` (before insert): the role must be the global system WARDEN or ACCOUNTANT role, or a non-system role of the row's own tenant. ADMIN, SUPER_ADMIN, STUDENT and other tenants' roles are refused by the database.
+- Trigger `TR_UserAccessScopes_ProtectHistory`: refuses DELETE and any update except the one-time revocation.
+- A Hostel scope stores only the HostelId. It is resolved against branches at read time, so Branches added later are covered without new rows.
+
+### API (`api/AccessScopes`)
+
+- `GET` list (optional `userId`, `includeRevoked`), `GET readiness`, `POST` assign (`userId`, `roleId`, exactly one of `hostelId` or `branchId`), `POST {scopeId}/revoke`.
+- Gate: `[Authorize(Roles = "SUPER_ADMIN,ADMIN")]`, plus a service recheck against the database (active actor, role matches the token, built-in ADMIN or SUPER_ADMIN role). No permission code exists for this, so delegation cannot itself be delegated.
+- Assign rules: target user active; `RoleId` equals the user's current primary role; role eligible as above; Hostel or Branch exists in the tenant and is active. The target Staff table is never consulted and no mapping is inferred.
+- Readiness (read-only): active WARDEN, ACCOUNTANT and custom-role users with no active scope for their current role, and stale scopes (user inactive, primary role changed, Hostel or Branch inactive). `scopesEnforced` is always false.
+
+### Tenant isolation
+
+- The tenant always comes from the caller's token, never the request. A tenant query filter applies as a second layer.
+- Another tenant's user, Hostel, Branch or scope returns 404 and never appears in lists or readiness; composite foreign keys reject cross-tenant rows in the database.
+- Assign runs under the same tenant lock (`LockTenantAsync`) as role changes and deactivations, so the user's role and status cannot change between the check and the insert.
+
+### Revocation and audit
+
+- Revoke sets `RevokedByUserId` and `RevokedAtUtc` and never deletes. A second revoke returns 409; a revoked scope can be granted again.
+- Each assign and revoke writes an `AuditLogs` row (module `RBAC`, `AssignAccessScope` or `RevokeAccessScope`, entity `UserAccessScope`) inside the same transaction. An audit failure rolls the change back.
+
+### Not Implemented
+
+- Scope enforcement of any endpoint, and permission-policy migration of role-gated endpoints, which must come before enforcement.
+- Staff attendance-correction delegation (disabled until enforcement exists and mappings are verified).
+- Floor scope, Finance scope, additional scoped roles per user, and cleanup of stale scopes after a primary-role change.
+- Applying the migration to Development or any other database.
+
+## Staff List Permission (staff.view) (as of 2026-12-18)
+
+This section is additive and does not replace earlier sections. It records the first endpoint migrated under the 2026-12-14 "Permission-First Authorization Principles" decision (see `DECISIONS_LOG.md`, not modified here). Status: implemented and validated, uncommitted, not applied to Development.
+
+### Authorization model
+
+- `GET /api/staff` requires policy `staff.view`. The policy is a `PermissionRequirement` evaluated by `PermissionAuthorizationHandler`, like the structure, finance and attendance-correction permissions.
+- `staff.view` is in `PermissionCodes.BuiltInOwnerPermissions`: the built-in global system ADMIN and SUPER_ADMIN roles hold it by definition, active and in their own tenant, whether or not a grant row exists.
+- `staff.view` is also in the new `PermissionCodes.OwnerOnlyPermissions`. For these codes `IsGrantedAsync` ignores stored `RolePermissionGrants` rows entirely, so no other role can hold the permission through data. This is a code-level restriction, not just an absence of default grants.
+- Reason: nothing yet limits a delegated holder to the Hostel or Branch it was meant for. A custom role holding `staff.view` would list the staff of every branch in the tenant. The restriction is lifted only by separately approved work once scope enforcement exists.
+
+### RBAC administration
+
+- Granting `staff.view` to a role (`PUT /api/rbac/roles/{id}/permissions/staff.view`) returns 409 after the role is resolved, so another tenant's role is still 404 and a built-in role is still refused. Nothing is written and nothing is audited.
+- Cloning a role copies its permissions except owner-only ones. The clone audit entry lists what was actually copied.
+- Revoking is allowed so a stray row can be removed. Effective-permission listings show `staff.view` only for built-in owners, never from a stray row.
+- Other permissions are unaffected, including the attendance correction permissions, which keep their existing rule.
+
+### Unchanged
+
+- Tenant isolation: the Staff service and query filter are untouched; a caller sees only their own tenant's staff.
+- `POST /api/staff`, `PUT /api/staff/{id}` and `PATCH /api/staff/{id}/deactivate` keep `[Authorize(Roles = "SUPER_ADMIN,ADMIN")]`. The controller therefore has a split gate: a permission on the list, role names on the writes.
+- WARDEN, ACCOUNTANT and STUDENT access is unchanged (denied). No JWT claim, session or existing grant changed.
+
+### Not Implemented
+
+- Hostel or Branch scope enforcement, so the Staff list is not filtered by scope.
+- Delegation of `staff.view` to custom roles.
+- Permission migration of the other Staff endpoints or of any other role-gated endpoint.
+
+## Student List Permission (student.view) and Frontend (as of 2026-12-19)
+
+- `GET /api/Student/list` is authorized by the `student.view` permission policy (tenant-wide, built-in-role-only; its role list is separate from the attendance list). It returns a slim, tenant-scoped, paged row (id, code, name, branch, room, bed, active) with no contact data. Branch filtering narrows results only; Hostel/Branch scope is **not enforced**.
+- Attendance has `attendance.mark` and `attendance.view` (built-in-role-only) and a stored `Attendance.BranchId` (legacy rows NULL, never backfilled). `BedAllocations` has partial unique indexes: one active allocation per bed and per student.
+- `Src/` is a React 18 / Vite / TypeScript app: in-memory tokens, a permission-gated module registry (`core/erp/modules.tsx`), and modules for Home (attendance dashboard), Bulk Attendance and Students. The UI never decides access by role name.
+- Not implemented: scope enforcement, student detail, registration and admission (planned in `PROJECT_STATUS.md`).
