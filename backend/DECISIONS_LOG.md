@@ -1516,3 +1516,21 @@ Decision:
 - Mappings are verified before enforcement, cross-branch escalation is blocked, new Attendance records carry a BranchId, and the branch of old records is never inferred.
 
 Impact: NOT IMPLEMENTED. No code, schema or migration for scoped access exists. Where this differs from an earlier statement that a user has a single role, this is the approved direction.
+
+## APPROVED Decision
+
+Date: 2026-12-18 (recorded)
+
+Title: Staff List Permission (staff.view)
+
+Approved by: Raj, Product Owner
+
+Decision:
+- Only `GET /api/staff` moves from role-based to permission-first authorization, using the new permission `staff.view`. This is the first endpoint migrated under "Permission-First Authorization Principles" (2026-12-14).
+- ADMIN and SUPER_ADMIN retain access.
+- WARDEN, ACCOUNTANT and STUDENT access is unchanged.
+- Custom roles cannot receive or use `staff.view` until Hostel/Branch scope enforcement exists. The restriction is enforced in authorization and in the role-administration API, not only by omitting default grants.
+- Tenant isolation remains mandatory: the list returns only the authenticated tenant's staff.
+- All other Staff endpoints (create, update, deactivate) are unchanged and stay role-gated.
+
+Impact: Implemented and validated on the local, unmerged branch `feature/user-access-scopes` (migration `20261218080407_AddStaffViewPermission`); not committed and NOT applied to Development at the time of recording. Scope enforcement remains NOT implemented. Delegating `staff.view` to custom roles needs separately approved work.

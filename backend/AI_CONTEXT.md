@@ -1414,5 +1414,24 @@ Supersedes the source-control, migration-count and test-count lines in the 2026-
 - Development database: 44 migrations applied.
 - Integration tests: 801/801 (local, disposable databases). CI results not verified.
 - Implemented: fee assignment amount validation, SUPER_ADMIN protection, Hostel time zones, attendance date fix, one attendance per day, dashboard attendance figures.
-- Pending: attendance correction.
+- Pending: attendance correction. (Update 2026-12-18: implemented and validated; see 'Current State - Attendance Correction (2026-12-18)' below.)
 - Details: `PROJECT_STATUS.md`, 'PR #7 Implementation Record - 2026-12-17'.
+
+## Current State - Attendance Correction (2026-12-18)
+
+Supersedes the "Pending: attendance correction" line in 'Current State - PR #7 (2026-12-17)' above. Sources: `DECISIONS_LOG.md`, 'Attendance Correction' and 'Hostel/Branch Scoped Access Rules' (both 2026-12-18); `PROJECT_STATUS.md`, 'Attendance Correction and Primary ADMIN - 2026-12-18'; `ARCHITECTURE.md`, 'Attendance Correction (as of 2026-12-18)'.
+
+Implemented and validated (PR #9, `3cc0b60`, merged as `5ef0e83`):
+- API: `POST` and `GET /api/Attendance/{attendanceId}/corrections`, permissions `attendance.correct` and `attendance.correction.view`.
+- Only the built-in ADMIN and SUPER_ADMIN roles may use it. A reason and the expected record version are required; a stale or concurrent correction returns 409.
+- The `Attendances` row is updated in place (presence and remarks only; `Version` increases by 1). Student, attendance date and creation time never change. Each change, with old and new values, reason, user and UTC time, is kept in the append-only `AttendanceCorrections` table and in the audit log, in the same transaction.
+- Validation of `3cc0b60` on 2026-12-18: Release build 0 warnings and 0 errors; no pending EF model changes; 73/73 attendance tests (40 of them correction tests) and 841/841 integration tests on disposable Testcontainers databases; the Development database was unchanged by the test run. CI: the "PR Validation" run for `3cc0b60` succeeded (all six checks).
+- The 870/870 figure for `main` at `7e7e37a` is the result recorded in `PROJECT_STATUS.md`. It was not re-run by this validation.
+- Development: migration `20261217173848_AddAttendanceCorrections` is applied (47/47 migrations in total). One correction exists there from the approved runtime check; correction history is permanent.
+
+Approved but NOT implemented (`DECISIONS_LOG.md`, 'Hostel/Branch Scoped Access Rules'):
+- Delegated staff correction for today and the previous six Hostel-local days, within an assigned Hostel/Branch scope. It stays disabled: a grant of the correction permissions to any other role does not enable correction.
+- A user holding a primary role plus additional scoped custom roles. Today each user still has exactly one role.
+
+Open documentation debt (do not change the implementation to match):
+- The API Specification describes correction as a new linked record that leaves the original unchanged. The approved implementation updates the record in place and keeps the history separately. See `TECHNICAL_DEBT.md`, 'PR #9 and PR #10 Follow-up - 2026-12-18', item 10.

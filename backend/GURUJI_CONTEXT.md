@@ -14,6 +14,42 @@ systems. It does not replace the source documents.
 (Update 2026-12-17, later: synchronized with the E1/D1 completion and the
 Annual Fee Structure principles; see the two sections directly below.)
 
+(Update 2026-12-18: synchronized with the Attendance Correction validation;
+see 'Current State - Attendance Correction (2026-12-18)' directly below.)
+
+## Current State - Attendance Correction (2026-12-18)
+
+Supersedes the "Pending: attendance correction" line in 'Current State - PR #7
+(2026-12-17)' below. Sources: `DECISIONS_LOG.md`, 'Attendance Correction' and
+'Hostel/Branch Scoped Access Rules' (both 2026-12-18), and `PROJECT_STATUS.md`,
+'Attendance Correction and Primary ADMIN - 2026-12-18'.
+
+Implemented and validated (PR #9, `3cc0b60`, merged as `5ef0e83`):
+- Only the built-in ADMIN and SUPER_ADMIN roles can correct attendance or view
+  correction history. A reason and the expected record version are required.
+- The attendance record is updated in place (presence and remarks only).
+  Student, date and creation time never change. Every change is kept in the
+  append-only `AttendanceCorrections` history and in the audit log.
+- Validation of `3cc0b60` on 2026-12-18: Release build 0 warnings and 0 errors;
+  no pending EF model changes; 73/73 attendance tests and 841/841 integration
+  tests on disposable Testcontainers databases; the Development database was
+  unchanged by the test run. CI: the "PR Validation" run for `3cc0b60`
+  succeeded (all six checks).
+- Development: migration `20261217173848_AddAttendanceCorrections` is applied
+  (47/47 migrations in total).
+
+Approved but NOT implemented:
+- Delegated staff correction (today and the previous six Hostel-local days,
+  within an assigned Hostel/Branch scope). It stays disabled: a permission
+  grant to any other role does not enable correction today.
+- A primary role plus additional scoped custom roles per user. Today each user
+  still has exactly one role.
+
+Open documentation debt: the API Specification describes correction
+differently from the approved implementation. See `TECHNICAL_DEBT.md`, 'PR #9
+and PR #10 Follow-up - 2026-12-18', item 10. The implementation is not to be
+changed to match it.
+
 ## Current State - PR #7 (2026-12-17)
 
 Supersedes the source-control, migration-count and test-count lines in the two
@@ -26,7 +62,8 @@ sections below and in 'Current State - 2026-12-17'.
 - Implemented: fee assignment amount validation, SUPER_ADMIN protection, Hostel
   time zones, attendance date fix, one attendance per day, dashboard attendance
   figures.
-- Pending: attendance correction.
+- Pending: attendance correction. (Update 2026-12-18: implemented and
+  validated; see 'Current State - Attendance Correction (2026-12-18)' above.)
 - Details: `PROJECT_STATUS.md`, 'PR #7 Implementation Record - 2026-12-17'.
 
 ## E1/D1 Completion - 2026-12-17
