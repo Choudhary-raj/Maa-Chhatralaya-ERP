@@ -22,17 +22,23 @@ public static class PermissionCodes
     /// <summary>
     /// Reading the paged student list. Tenant-wide: it is NOT limited to a Hostel or Branch, because scoped access
     /// is not enforced yet (the branchId parameter of the list is a filter, not an access restriction). Granted by
-    /// migration to the built-in roles that read students today (ADMIN, SUPER_ADMIN, WARDEN, ACCOUNTANT) and not
+    /// migration to the built-in customer roles that read students today (ADMIN, WARDEN, ACCOUNTANT), never SUPER_ADMIN, and not
     /// delegable to custom roles (see <see cref="IsBuiltInRoleOnly"/>).
     /// </summary>
     public const string ViewStudents = "student.view";
 
     /// <summary>
-    /// The shared roles that hold <see cref="ViewStudents"/>: the four roles the legacy student read gate allows.
+    /// Customer-data read permissions the platform-only SUPER_ADMIN must never hold. Only these are skipped when a
+    /// SUPER_ADMIN assigns a shared built-in customer role; add every new customer-data permission here.
+    /// </summary>
+    public static readonly IReadOnlyList<string> PlatformExcludedCustomerDataPermissions = [ViewStudents];
+
+    /// <summary>
+    /// The shared roles that hold <see cref="ViewStudents"/>: the three customer roles of the legacy read gate (SUPER_ADMIN is platform-only and excluded).
     /// Kept apart from <see cref="BuiltInRoleOnlyRoleCodes"/>, which ACCOUNTANT must not join (it reads no attendance).
     /// </summary>
     public static readonly IReadOnlyList<string> StudentViewBuiltInRoleCodes =
-        ["ADMIN", "SUPER_ADMIN", "WARDEN", "ACCOUNTANT"];
+        ["ADMIN", "WARDEN", "ACCOUNTANT"];
 
     /// <summary>True when only shared built-in roles can hold the permission (no delegation, cloning or stray grants).</summary>
     public static bool IsBuiltInRoleOnly(string code) =>

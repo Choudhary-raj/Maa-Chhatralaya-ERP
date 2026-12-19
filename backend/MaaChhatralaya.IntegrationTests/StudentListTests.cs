@@ -43,7 +43,7 @@ public sealed class StudentListTests(PostgresFixture fixture)
     {
         Assert.Equal(Code, PermissionCodes.ViewStudents);
         Assert.True(PermissionCodes.IsBuiltInRoleOnly(Code));
-        Assert.Equal(["ADMIN", "SUPER_ADMIN", "WARDEN", "ACCOUNTANT"], PermissionCodes.BuiltInRoleCodesFor(Code));
+        Assert.Equal(["ADMIN", "WARDEN", "ACCOUNTANT"], PermissionCodes.BuiltInRoleCodesFor(Code));
         Assert.DoesNotContain(Code, PermissionCodes.OwnerOnlyPermissions);
         Assert.DoesNotContain(Code, PermissionCodes.BuiltInOwnerPermissions);
         // The attendance permissions keep exactly their approved role list: ACCOUNTANT did not join it.
@@ -56,7 +56,7 @@ public sealed class StudentListTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task The_migration_defines_it_and_grants_it_to_exactly_the_four_roles_that_read_students_today()
+    public async Task The_migration_defines_it_and_grants_it_to_exactly_the_three_customer_roles_and_never_to_SUPER_ADMIN()
     {
         await fixture.ResetAndSeedAsync();
         await using var context = fixture.CreateDbContext();
@@ -68,7 +68,7 @@ public sealed class StudentListTests(PostgresFixture fixture)
                              where grant.PermissionCode == Code
                              select new { role.RoleCode, grant.TenantId, role.IsSystemRole, RoleTenant = role.TenantId })
             .ToListAsync();
-        Assert.Equal(["ACCOUNTANT", "ADMIN", "SUPER_ADMIN", "WARDEN"],
+        Assert.Equal(["ACCOUNTANT", "ADMIN", "WARDEN"],
             holders.Select(item => item.RoleCode).Order().ToList());
         Assert.All(holders, item =>
         {
@@ -115,7 +115,6 @@ public sealed class StudentListTests(PostgresFixture fixture)
     }
 
     [Theory]
-    [InlineData("superadmin-a", true)]
     [InlineData("admin-a", true)]
     [InlineData("warden-a", true)]
     [InlineData("accountant-a", true)]
@@ -131,6 +130,18 @@ public sealed class StudentListTests(PostgresFixture fixture)
         // The same users hold exactly the same access on the legacy read, so nobody gained or lost anything.
         Assert.Equal(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
             (await client.GetAsync("/api/Student")).StatusCode);
+    }
+
+    [Fact]
+    public async Task SUPER_ADMIN_is_platform_only_and_does_not_hold_the_permission_while_the_legacy_read_stays()
+    {
+        using var factory = await StartAsync();
+        using var client = await factory.CreateAuthenticatedClientAsync(fixture.Data.Users["superadmin-a"]);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(List)).StatusCode);
+        Assert.DoesNotContain(Code, await CodesAsync(client, "/api/rbac/me/permissions"));
+        // Existing access is not removed abruptly: the role-gated legacy read is unchanged.
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/Student")).StatusCode);
     }
 
     [Fact]
@@ -169,7 +180,7 @@ public sealed class StudentListTests(PostgresFixture fixture)
         using var factory = await StartAsync();
         foreach (var (username, expected) in new[]
                  {
-                     ("superadmin-a", true), ("admin-a", true), ("warden-a", true), ("accountant-a", true),
+                     ("superadmin-a", false), ("admin-a", true), ("warden-a", true), ("accountant-a", true),
                      ("student-a", false)
                  })
         {
@@ -190,7 +201,7 @@ public sealed class StudentListTests(PostgresFixture fixture)
         using var response = await admin.PutAsync($"/api/rbac/roles/{role.RoleId}/permissions/{Code}", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Contains("built-in ADMIN, SUPER_ADMIN, WARDEN and ACCOUNTANT", await response.Content.ReadAsStringAsync());
+        Assert.Contains("built-in ADMIN, WARDEN and ACCOUNTANT", await response.Content.ReadAsStringAsync());
         Assert.Empty(await StoredGrantsAsync(role.RoleId));
         // Another permission is still grantable, so the rule is specific to this one.
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync(
@@ -199,7 +210,6 @@ public sealed class StudentListTests(PostgresFixture fixture)
 
     [Theory]
     [InlineData("ADMIN")]
-    [InlineData("SUPER_ADMIN")]
     [InlineData("WARDEN")]
     [InlineData("ACCOUNTANT")]
     [InlineData("CUSTOM_WITH_STRAY")]
@@ -504,8 +514,8 @@ public sealed class StudentListTests(PostgresFixture fixture)
         using var factory = await StartAsync();
         await SeedListAsync();
         var secondB = await fixture.AddStudentAsync(fixture.Data.TenantB.TenantId);
-        using var tenantA = await factory.CreateAuthenticatedClientAsync(fixture.Data.Users["superadmin-a"]);
-        using var tenantB = await factory.CreateAuthenticatedClientAsync(fixture.Data.Users["superadmin-b"]);
+        using var tenantA = await factory.CreateAuthenticatedClientAsync(fixture.Data.Users["admin-a"]);
+        using var tenantB = await factory.CreateAuthenticatedClientAsync(await AddTenantBAdminAsync());
 
         var listA = await GetPageAsync(tenantA, "pageSize=100");
         Assert.Equal(AllCodes, listA.Codes);
@@ -534,7 +544,7 @@ public sealed class StudentListTests(PostgresFixture fixture)
             await context.Students.IgnoreQueryFilters().Where(item => item.TenantId == fixture.Data.TenantB.TenantId)
                 .ExecuteDeleteAsync();
         }
-        using var tenantB = await factory.CreateAuthenticatedClientAsync(fixture.Data.Users["superadmin-b"]);
+        using var tenantB = await factory.CreateAuthenticatedClientAsync(await AddTenantBAdminAsync());
 
         var page = await GetPageAsync(tenantB, "");
 
@@ -589,7 +599,7 @@ public sealed class StudentListTests(PostgresFixture fixture)
     private const string Migration = "20261218180329_AddStudentViewPermission";
 
     [Fact]
-    public async Task The_migration_adds_one_definition_and_four_grants_is_rerunnable_and_reverts_cleanly()
+    public async Task The_migration_adds_one_definition_and_three_grants_is_rerunnable_and_reverts_cleanly()
     {
         var databaseName = $"student_view_{Guid.NewGuid():N}";
         await ExecuteAsync(fixture.ConnectionString, $"CREATE DATABASE {databaseName}");
@@ -630,7 +640,7 @@ public sealed class StudentListTests(PostgresFixture fixture)
 
             await migrator.MigrateAsync(Migration);
 
-            var expected = new[] { "ACCOUNTANT|null", "ADMIN|null", "SUPER_ADMIN|null", "WARDEN|null" };
+            var expected = new[] { "ACCOUNTANT|null", "ADMIN|null", "WARDEN|null" };
             Assert.Equal(expected, await QueryAsync(connectionString, grants));
             Assert.Equal([Code], await QueryAsync(connectionString, definitions));
             Assert.Equal(rolesBefore, await QueryAsync(connectionString, roles));
@@ -690,6 +700,23 @@ public sealed class StudentListTests(PostgresFixture fixture)
 
     private sealed record ListPage(
         string Raw, int Page, int PageSize, int TotalCount, int TotalPages, long[] Ids, string[] Codes);
+
+    // SUPER_ADMIN no longer holds student.view, so tenant B (seeded with a SUPER_ADMIN only) gets a built-in ADMIN user.
+    private async Task<User> AddTenantBAdminAsync()
+    {
+        var admin = fixture.Data.Users["admin-a"];
+        await using var context = fixture.CreateDbContext();
+        var role = await context.SystemRoles.IgnoreQueryFilters().SingleAsync(item => item.RoleId == admin.RoleId);
+        var user = new User
+        {
+            TenantId = fixture.Data.TenantB.TenantId, Username = "admin-b-list", FullName = "admin-b-list",
+            Email = "admin-b-list@integration.test", PasswordHash = admin.PasswordHash,
+            RoleId = role.RoleId, Role = role, IsActive = true, CreatedAt = DateTime.UtcNow, LastPasswordChangeUtc = DateTime.UtcNow
+        };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+        return user;
+    }
 
     private async Task<ApiFactory> StartAsync()
     {

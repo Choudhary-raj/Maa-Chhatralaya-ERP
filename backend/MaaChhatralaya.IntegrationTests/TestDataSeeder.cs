@@ -157,9 +157,9 @@ public static class TestDataSeeder
                     RoleId = role.RoleId,
                     PermissionCode = PermissionCodes.ViewAttendance
                 }));
-        // The default grants of the student.view migration: the four roles that read students today.
+        // The default grants of the student.view migration: the three customer roles that read students today (not SUPER_ADMIN).
         context.RolePermissionGrants.AddRange(
-            roles.Where(role => role.RoleCode is "ADMIN" or "SUPER_ADMIN" or "WARDEN" or "ACCOUNTANT")
+            roles.Where(role => role.RoleCode is "ADMIN" or "WARDEN" or "ACCOUNTANT")
                 .Select(role => new RolePermissionGrant
                 {
                     RoleId = role.RoleId,
