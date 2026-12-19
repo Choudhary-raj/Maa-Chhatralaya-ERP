@@ -858,3 +858,18 @@ Status: the migration `20261218080407_AddStaffViewPermission` is **NOT applied t
 ## Student Access Follow-up - Status Update 2026-12-19
 
 Item 6 of 'Student Access Follow-up - 2026-12-19' (`student.view` and SUPER_ADMIN) is now framed by the approved direction that SUPER_ADMIN is platform-team-only and that legacy access is not removed abruptly: new student permissions are not granted to SUPER_ADMIN; whether to correct the unapplied migration is pending Raj's go-ahead. Items 1 to 5 and 7 are unchanged and open. Approved principles and pending design are in `DECISIONS_LOG.md`, 'Student Management Permissions: Approved Principles and Pending Design'.
+
+## SUPER_ADMIN Role Assignment Exception - 2026-12-19
+
+Source: `DECISIONS_LOG.md`, 'SUPER_ADMIN Role Assignment Without Customer-Data Permissions (Option A)'. Branch `fix/student-view-no-super-admin`; the change is not committed, pushed or merged.
+
+Resolves item 6 of 'Student Access Follow-up - 2026-12-19' (`student.view` and SUPER_ADMIN) in code only: the unapplied migration no longer grants `student.view` to SUPER_ADMIN, and a narrow exception in `RbacAdministrationService.ValidateAssignableRoleAsync` keeps SUPER_ADMIN able to bootstrap the first ADMIN and assign shared built-in roles. Validation: 322/322 targeted tests, Release build 0 warnings and 0 errors, no pending EF model changes. The full suite was not run.
+
+Open:
+
+1. **Excluded list needs review for every new customer-data permission.** `PermissionCodes.PlatformExcludedCustomerDataPermissions` holds only `student.view`. A future permission that SUPER_ADMIN must not hold (for example `student.detail`, `student.contact.view`, `student.create`, `student.admit`) must be added deliberately and approved; otherwise SUPER_ADMIN cannot assign the roles that hold it. Nothing detects a missed addition other than the role-assignment tests.
+2. **Migration not applied to Development.** `20261218180329_AddStudentViewPermission` (now corrected) is NOT applied; it needs Raj's approval, a fresh backup and a disposable-copy dry run first.
+3. **Not in CI and no full-suite run.** Only targeted classes were run locally; CI has not run this change.
+4. **Exception scope is a code list.** The assignable roles are the fixed set ADMIN, WARDEN, ACCOUNTANT and STUDENT; a new shared built-in role needs an explicit decision on whether it joins the list.
+5. **No direct test of Primary ADMIN role change under the exception.** The protection is covered by the existing Primary ADMIN tests, which passed.
+6. **ACCOUNTANT still reads contact data through the legacy endpoints** (unchanged, tracked in the Student Access follow-ups).

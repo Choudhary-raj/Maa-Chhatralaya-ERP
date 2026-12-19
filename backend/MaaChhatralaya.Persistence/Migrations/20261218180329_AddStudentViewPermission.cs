@@ -10,8 +10,8 @@ namespace MaaChhatralaya.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // Additive only: one definition and one global grant for each built-in role that reads students today
-            // (ADMIN, SUPER_ADMIN, WARDEN, ACCOUNTANT), so no existing access changes. STUDENT and every other role
+            // Additive only: one definition and one global grant for each built-in customer role that reads students today
+            // (ADMIN, WARDEN, ACCOUNTANT). SUPER_ADMIN is platform-only and is deliberately NOT granted (Raj, 2026-12-19). STUDENT and every other role
             // gain nothing. The permission is tenant-wide, not Hostel/Branch scoped. Rerunning is harmless.
             migrationBuilder.Sql(
                 """
@@ -23,7 +23,7 @@ namespace MaaChhatralaya.Persistence.Migrations
                 SELECT role."RoleId", NULL, 'student.view'
                 FROM public.system_roles AS role
                 WHERE role."TenantId" IS NULL AND role."IsSystemRole" = TRUE
-                  AND role."RoleCode" IN ('ADMIN', 'SUPER_ADMIN', 'WARDEN', 'ACCOUNTANT')
+                  AND role."RoleCode" IN ('ADMIN', 'WARDEN', 'ACCOUNTANT')
                 ON CONFLICT DO NOTHING;
                 """);
         }

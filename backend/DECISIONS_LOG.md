@@ -1633,3 +1633,22 @@ Proposal:
 - Meal receipt (what was delivered or collected) stays separate from actual consumption and from hostel attendance. Each has its own record and none updates another automatically.
 
 Impact: Documentation only. No code, schema, API or hardware integration exists. Existing attendance (PR #11) and the existing meal requirements SR-700 to SR-703 are unchanged.
+
+## APPROVED Decision
+
+Date: 2026-12-19 (recorded)
+
+Title: SUPER_ADMIN Role Assignment Without Customer-Data Permissions (Option A)
+
+Approved by: Raj, Product Owner (Option A, with strict security conditions)
+
+Decision:
+- SUPER_ADMIN is platform-only. Customer-data permissions are not granted to it automatically. `student.view` is therefore not granted to SUPER_ADMIN (the unapplied migration `20261218180329_AddStudentViewPermission` now grants it only to the shared ADMIN, WARDEN and ACCOUNTANT roles).
+- Removing that grant would have stopped SUPER_ADMIN from assigning the built-in roles, because every role assignment requires the actor to hold all of the role's permissions. To keep platform bootstrap working, a narrow authority exception applies: when SUPER_ADMIN assigns a shared built-in customer role (ADMIN, WARDEN, ACCOUNTANT or STUDENT), including the first-ADMIN bootstrap of a tenant, the authority check skips only the permissions explicitly listed as excluded customer-data permissions (`PermissionCodes.PlatformExcludedCustomerDataPermissions`, currently `student.view` only).
+- The exception is not a general bypass. Still enforced: the role-administration permission (ManageRoles), tenant isolation and the cross-tenant first-ADMIN limit, Primary ADMIN and last-ADMIN protection, audit entries, the authority check for every other permission of the role, and the full authority check for custom roles and for ordinary permission delegation. Only SUPER_ADMIN may assign shared roles; ADMIN restrictions are unchanged. The exception never gives SUPER_ADMIN the permission and never lets a custom role take it.
+- Future customer-data permissions require explicit review: each new customer-data permission that SUPER_ADMIN must not hold has to be added to the excluded list on purpose, and Raj approves that addition. Otherwise SUPER_ADMIN could not assign the roles that hold it.
+- Existing role-gated endpoints (including SUPER_ADMIN on the legacy student reads) are unchanged; access is not removed abruptly.
+
+Validation evidence (branch `fix/student-view-no-super-admin`, uncommitted at the time of recording): 322 of 322 targeted tests passed (student list, permission and migration, access scope, RBAC, Primary ADMIN, SUPER_ADMIN protection and tenant filter classes, plus 9 new regression tests in `PlatformRoleAssignmentTests`); with the exception disabled, 5 of those 9 failed. Release build: 0 warnings, 0 errors. EF model: no pending changes. The full test suite was NOT run and no CI result exists for this change.
+
+Impact: Code, tests and the corrected migration exist only on this local branch: not committed, not pushed, not merged. `AddStudentViewPermission` is NOT applied to Development (53 migrations there); that still needs Raj's approval, a fresh backup and a disposable-copy dry run. Refines 'Platform Team vs Customer Business Owner; Support Access to Customer Data' (2026-12-19), which stays valid.

@@ -23,6 +23,12 @@ public sealed class RbacAdministrationService(
         "SUPER_ADMIN", "ADMIN", "WARDEN", "ACCOUNTANT", "STUDENT"
     };
 
+    // Shared built-in customer roles a SUPER_ADMIN may assign without holding their customer-data permissions; SUPER_ADMIN itself is excluded.
+    private static readonly HashSet<string> PlatformAssignableRoleCodes = new(StringComparer.Ordinal)
+    {
+        "ADMIN", "WARDEN", "ACCOUNTANT", "STUDENT"
+    };
+
     public async Task<List<PermissionDefinition>> GetDefinitionsAsync()
     {
         await RequireManagerAsync();
@@ -196,7 +202,7 @@ public sealed class RbacAdministrationService(
             {
                 throw new BusinessRuleException(
                     code == PermissionCodes.ViewStudents
-                        ? "This permission is reserved for the built-in ADMIN, SUPER_ADMIN, WARDEN and ACCOUNTANT roles until " +
+                        ? "This permission is reserved for the built-in ADMIN, WARDEN and ACCOUNTANT roles until " +
                           "Hostel/Branch scope is enforced, so it cannot be granted to a custom role."
                         : "This permission is reserved for the built-in ADMIN, SUPER_ADMIN and WARDEN roles until " +
                           "Hostel/Branch scope is enforced, so it cannot be granted to a custom role.");
@@ -354,7 +360,18 @@ public sealed class RbacAdministrationService(
             throw new BusinessRuleException("The tenant role has an invalid reserved code.");
         }
         var grants = await repository.GetEffectiveGrantsAsync(targetTenantId ?? actor.TenantId, role.RoleId);
-        await RequireAuthorityAsync(actor, grants.Select(item => item.PermissionCode));
+        var requested = grants.Select(item => item.PermissionCode);
+        // Platform exception (Raj, 2026-12-19): only for the platform-only SUPER_ADMIN assigning a shared built-in customer
+        // role (incl. the first-ADMIN bootstrap), and only for the customer-data read permissions it must never hold.
+        // Every other permission of the role is still checked, so this is no general bypass; custom roles and ordinary
+        // delegation use the full check. Role-administration permission, tenant checks, primary-ADMIN protection and
+        // audit run in the callers and are unchanged.
+        if (role is { TenantId: null, IsSystemRole: true } && IsSuperAdmin(actor) &&
+            PlatformAssignableRoleCodes.Contains(role.RoleCode))
+        {
+            requested = requested.Where(code => !PermissionCodes.PlatformExcludedCustomerDataPermissions.Contains(code));
+        }
+        await RequireAuthorityAsync(actor, requested);
     }
 
     // Runs under the tenant lock that designation also takes, so neither can slip past the other.
